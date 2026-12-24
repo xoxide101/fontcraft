@@ -1,6 +1,6 @@
 # FontCraft — handoff and project map
 
-Last update: December 24, 2026 (Build 29).
+Last update: December 24, 2026 (Build 33).
 
 This page is the short way into the project. It says where the work lives, what
 the app does now, how to check a change, how to ship it, and what comes next.
@@ -32,27 +32,27 @@ GitHub Pages serves the same folder that holds the code. There is no build
 output and no second copy to keep in step. A push to `main` changes the live
 site. `index.html` must stay at the repo root for Pages to find it.
 
-## State of the work (Build 32)
+## State of the work (Build 33)
 
-- `build.json`: app `fontcraft`, version 1, revision 33, build 32. The bottom
-  bar reads `Build <build>` (32); the badge reads `v1 · Build 32`. `#build-rev`
-  has a static fallback (` · Build 32`), so the build number also shows on
+- `build.json`: app `fontcraft`, version 1, revision 34, build 33. The bottom
+  bar reads `Build <build>` (33); the badge reads `v1 · Build 33`. `#build-rev`
+  has a static fallback (` · Build 33`), so the build number also shows on
   `file://`; both numbers are the build number.
-- Tests: 376, all pass (`npm test` in this folder): `model` 26, `sfnt` 7,
+- Tests: 379, all pass (`npm test` in this folder): `model` 26, `sfnt` 7,
   `ttf` 14, `vector` 8, `curve` 15, `trace` 7, `woff` 9, `spacing` 12,
   `zip` 7, `starter` 5, `send` 6, `fontlib` 20, `clean` 23, `snap` 7,
   `langs` 5, `palette` 5, `specimen` 6, `style` 5, `classify` 8, `scripts` 8,
   `backup` 6, `preflight` 6, `sourcecopy` 6, `fontinfo` 8, `cmfind` 8,
   `organize` 9, `compare` 12, `category` 9, `collection` 7, `features` 4,
   `pairing` 9, `appfont` 10, `quicklook` 11, `ufo` 11, `builtin` 4, `view` 8,
-  `unicode` 14, `imgfont` 7, `stroke` 18, `brush` 6.
+  `unicode` 14, `imgfont` 7, `stroke` 18, `brush` 9.
 - No build step, no backend, no API keys. Static HTML, CSS and classic JS.
   `AGENTS.md` at the repo root tells coding agents the layout, rules and ship
   steps.
 - The page still opens offline by double-click on `index.html` (classic
   scripts, no ES modules; no network calls on load). The first download of a
   Craft Fonts entry and the **Library…** dialog need a network link.
-- Module `?v=` marks: `js/app.js` at `?v=35`; `js/stroke.js` at `?v=31`; `js/brush.js` at `?v=1`;
+- Module `?v=` marks: `js/app.js` at `?v=36`; `js/stroke.js` at `?v=31`; `js/brush.js` at `?v=2`;
   `css/fontcraft.css` at `?v=28`; `js/unicode.js`, `js/imgfont.js` at `?v=24`; `js/builtin.js` at `?v=23`;
   `js/quicklook.js`, `js/ufo.js`, `js/zip.js` at
   `?v=22`; `js/appfont.js` at `?v=20`; `js/compare.js`, `js/pairing.js` at
@@ -64,8 +64,80 @@ site. `index.html` must stay at the repo root for Pages to find it.
   `?v=11`; `js/clean.js` at `?v=10`; `js/fontlib.js` at `?v=9`; `js/ttf.js`,
   `js/woff.js`, `js/spacing.js`, `js/vendor/brotli-encode.js` at `?v=8`;
   `js/starter.js`, `js/send.js` at `?v=7`; `js/vector.js`, `js/trace.js`,
-  `js/sfnt.js`, `js/view.js` at `?v=5`; `js/model.js` at `?v=6`; the rest at
+  `js/sfnt.js`, `js/view.js` at `?v=5`; `js/model.js` at `?v=7`; the rest at
   `?v=3`. 43 classic scripts.
+- Build 33 check (flare and curl ends for the brush; 379 tests pass = 348 +
+  `stroke` 18 + `model` 26 + `brush` 9): `npm test` 379 pass, 0 fail.
+  `test/brush.test.js` 3 new tests and 1 grown: `cleanOptions` defaults
+  `{ nib: 30, width: 70, thin: 0.2, flare: 0, curl: 0 }`, clamps flare 500 → 100,
+  curl −3 → 0, rounds 12.6 → 13; `flare runs the open ends out into pointed
+  tails` (vertical 1000-unit stroke at width 100, flare 80: bbox y −241…1241
+  vs 0…1000 plain, x within ±140, one point at the tip, 824 points vs 722,
+  ints); `curl turns the open ends round into spirals` (curl 80: x ±169 vs
+  ±45 plain, symmetric within 6, 824 points, ints); `flare and curl leave
+  closed strokes and dots alone` (deep equal to plain options); the Hack
+  letters test now runs 4 option sets (defaults, flare 100, curl 100, both)
+  with the same counts A 3, e 1, 3 1, O 2, 8 2, a 2 ribbons and ≤ 2048
+  points. `model` 26: the brush test now covers `flare: 120 → 100`,
+  `curl: -5 → 0`, defaults 0 / 0 and an unknown style `sketch` dropped.
+  `node --check` OK on `js/brush.js`, `js/model.js`, `js/app.js`. Node contact
+  sheets viewed (deleted): Hack A, g, e, y, 3, a at nib 30 / width 70 / thin
+  20% — flare 60/100 gives flared wedge tails with sharp points (A crossbar
+  ends, e and a tails, g descender), curl 60/100 gives curly tendrils at the
+  open ends, flare 50 + curl 40 and 100 + 100 give mixed tails and curls; the
+  first flare tuning (swell 2.0, peak at 0.6) looked like arrowheads, so the
+  swell went to 1.1 with the peak at 0.85 and a longer tail (3.0 widths per
+  flare). Dev preview host (`?b33=1`..`2`, Hack project, glyph 8 = two
+  rectangles): `Hack — FontCraft`, badge / bottom bar / about `Build 33`, 43
+  local scripts, 0 local modules (the host adds its beacon script),
+  `js/brush.js?v=2`, `js/app.js?v=36`, `js/model.js?v=7`, CSS `?v=28`,
+  `FontCraftBrush` loaded, sliders `30/70/20/0/0`, outputs `30° / 70 / 20% /
+  0% / 0%`. `#layer-brush`: flash `Brush drawn in the art layer from the
+  Follow line: 2 ribbons · nib 30°, 70 units wide, thin 20%. The outlines
+  are unchanged.`, saved `art` = `{ style: 'brush', line: 'follow', visible:
+  true, brush: { nib: 30, width: 70, thin: 0.2, flare: 0, curl: 0 }, strokes:
+  2 }`, `fill: true`, 2 × `closed: true`, 1,444 points, contours `2:233`
+  unchanged. Flare 70 / Curl 50 → ui `brush` `{ 30, 70, 20, 70, 50 }`,
+  outputs `70% / 50%`; `#layer-brush-btn` → flash `… 2 ribbons · nib 30°, 70
+  units wide, thin 20%, flare 70%, curl 50%. The outlines are unchanged.`,
+  stored brush 30 / 70 / 0.2 / 70 / 50, 1,648 points, contours same.
+  Screenshot viewed (`tmp/dev-b33.png`, deleted): the two ribbons of glyph 8
+  with flared, curling ends, Brush block with 5 sliders, flash line and hint.
+  Sliders back to defaults + `#layer-brush`: 1,444 points, brush flare 0 /
+  curl 0. Flare 60 + `#layer-brush-btn`: flash `…, flare 60%`, 1,648 points;
+  Ctrl+Z → `Undone.`, art back to flare 0 / curl 0, 1,444 points; `#layer-refresh`
+  → `Art layer refreshed from the outlines (Brush): 2 ribbons · nib 30°, 70
+  units wide, thin 20%. The outlines are unchanged.` (same brush and points);
+  reload: art kept, sliders `30/70/20/60/0`. Live check (signed-in browser
+  tab, Riviera project, 195 glyphs; picked ☂ U+2602 = glyph `uni2602`, 1
+  shape): fresh URL `index.html?b33=1`: `Riviera — FontCraft`, badge / bottom
+  bar / about `Build 33`, 43 local scripts, `js/app.js?v=36`,
+  `js/model.js?v=7`, `js/brush.js?v=2`, `js/stroke.js?v=31`, CSS `?v=28`,
+  `FontCraftBrush` loaded, sliders `30/70/20/0/0`. `#layer-brush`: flash
+  `Brush drawn in the art layer from the Follow line: 2 ribbons · nib 30°, 70
+  units wide, thin 20%. The outlines are unchanged.`, panel `Art · Brush · 2
+  ribbons`, saved `uni2602.art` = `{ style: 'brush', line: 'follow', visible:
+  true, brush: { nib: 30, width: 70, thin: 0.2, flare: 0, curl: 0 }, strokes:
+  2 }`, ribbons 314 + 464 points, contours `1:426` unchanged. Flare 80 / Curl
+  60 → ui `brush` `{ 30, 70, 20, 80, 60 }`; `#layer-brush-btn` → flash `… 2
+  ribbons · nib 30°, 70 units wide, thin 20%, flare 80%, curl 60%. The
+  outlines are unchanged.`, stored brush 30 / 70 / 0.2 / 80 / 60, ribbons 416
+  + 566 points, contours same; screenshot viewed (`tmp/live-b33.png`,
+  deleted). `#layer-refresh` → `Art layer refreshed from the outlines
+  (Brush): 2 ribbons · nib 30°, 70 units wide, thin 20%, flare 80%, curl 60%.
+  The outlines are unchanged.`; art eye off → `Art layer hidden. The outlines
+  are unchanged.`, ` · hidden`, `visible: false`; on → `Art layer shown: 2
+  ribbons · nib 30°, 70 units wide, thin 20%, flare 80%, curl 60%.`; Remove →
+  `Art layer removed. The live center line is back; the outlines were never
+  changed.`, panel `No layer yet`, 0 art layers. Then the test state was put
+  back in the same page: sliders to `30/70/20/0/0`, `U+1F601` typed in the
+  Find box, 😁 cell clicked → picked 128513; the project string equals the
+  backup byte for byte (26,831 chars) and the ui equals the backup plus the
+  default `brush` `{ 30, 70, 20, 0, 0 }`. Fresh page `index.html?b33=2`:
+  `Riviera — FontCraft`, Build 33, picked 😁 U+1F601, 195 glyphs, 0 art
+  layers, 😁 contours `1:910`, `No layer yet`, sliders `30/70/20/0/0`. curl:
+  live `build.json` revision 34, build 33; live `index.html`, `js/app.js`,
+  `js/model.js`, `js/brush.js` sha256 match the repo.
 - Build 32 check (brush ribbon for the art layer; 376 tests pass = 348 +
   `stroke` 18 + `model` 26 + `brush` 6): `npm test` 376 pass, 0 fail.
   `test/brush.test.js` 6 new tests: options defaults/clamps; a downstroke is
@@ -2309,7 +2381,7 @@ saved in the project file.
     js/ttf.js               writes a .ttf: ten tables, checksums, source merge, kern + GPOS
     js/vector.js            curve flattening, Remove overlap, Subtract, Intersect, Exclude
     js/curve.js             curve and path math: Curve tool, Add/Convert/Delete point, Simplify, Flip, Rotate, shape anchors (anchorOf, movePoint)
-    js/brush.js             brush ribbon for the art layer (Build 32): the Follow line of a letter as filled ribbon paths — broad nib, down/up pressure, taper, rings, dab
+    js/brush.js             brush ribbon for the art layer (Build 32; swash ends Build 33): the Follow line of a letter as filled ribbon paths — broad nib, down/up pressure, taper, rings, dab; flare and curl tails at the open ends
     js/stroke.js            center stroke line of a glyph (Build 27; pen strokes Build 28; lines trimmed where they meet Build 29; follow line Build 30): raster fill, Zhang-Suen thinning, spur prune, chain graph, crossing test for bridges, junction pairing, corners, cusp merge, follow-line direction, writing order, RDP + Chaikin, stats
     js/builtin.js           built-in default fonts catalogue and loader; data in js/builtin/hack-*.js (base64 TrueType, loaded on demand)
     js/unicode.js           Unicode code points, codes, ranges and the block list for Add characters (Build 24)
@@ -2350,8 +2422,8 @@ saved in the project file.
     build.json, VERSION     the build number and one note per build
     launcher.json           entry for the Craft Hub (name, icon, group, order)
     package.json            npm test -> node --test
-    test/model.test.js      26 tests for js/model.js (Build 31: art layer clean, round trip, bounds, export ignores it; Build 32: fill, brush style and settings)
-    test/brush.test.js      6 tests for js/brush.js (options, thick down / thin up / along the nib, taper and points, ring winding, dab, Hack ribbons)
+    test/model.test.js      26 tests for js/model.js (Build 31: art layer clean, round trip, bounds, export ignores it; Build 32: fill, brush style and settings; Build 33: flare and curl)
+    test/brush.test.js      9 tests for js/brush.js (options, thick down / thin up / along the nib, taper and points, ring winding, flare tails, curl spirals, closed strokes and dots untouched, dab, Hack ribbons with swash ends)
     test/sfnt.test.js       7 tests for js/sfnt.js (incl. extra name records and OS/2 facts)
     test/ttf.test.js        14 tests for js/ttf.js (incl. kern and GPOS)
     test/vector.test.js     8 tests for js/vector.js (clipper wrapper + booleans)
@@ -2480,7 +2552,7 @@ stroke cache (`strokeCache`, `strokeVersion`) stay in memory.
     open index.html                  # double-click works offline
     python3 -m http.server 8000      # or open http://localhost:8000/
     for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/builtin.js js/unicode.js js/imgfont.js js/fontlib.js js/clean.js js/snap.js js/langs.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/category.js js/collection.js js/compare.js js/pairing.js js/appfont.js js/quicklook.js js/ufo.js js/stroke.js js/brush.js js/app.js; do node --check "$f"; done
-    npm test                         # node --test: 376 tests
+    npm test                         # node --test: 379 tests
 
 Optional external check of an exported file (fontTools):
 
@@ -2492,7 +2564,7 @@ The live repo root is the app folder.
 
 1. Make the change in this folder. If a script or stylesheet changed, bump its
    `?v=` mark in `index.html` (see the marks list under State of the work
-   above; Build 32 is `?v=35` for `app.js`, `?v=31` for `stroke.js`, `?v=1` for `brush.js`, `?v=28` for the CSS, `?v=24` for `unicode.js` and `imgfont.js`, `?v=6` for `model.js`, `?v=23` for `builtin.js`, `?v=22` for `ufo.js`, `zip.js` and `quicklook.js`, `?v=12` for `curve.js`, `?v=5` for `view.js`). `AGENTS.md` has the same notes in short form.
+   above; Build 33 is `?v=36` for `app.js`, `?v=31` for `stroke.js`, `?v=2` for `brush.js`, `?v=28` for the CSS, `?v=24` for `unicode.js` and `imgfont.js`, `?v=7` for `model.js`, `?v=23` for `builtin.js`, `?v=22` for `ufo.js`, `zip.js` and `quicklook.js`, `?v=12` for `curve.js`, `?v=5` for `view.js`). `AGENTS.md` has the same notes in short form.
 2. Bump `"revision"` in `build.json`, add a line at the top of `VERSION`, and
    update `README.md` and `docs/SPEC.md` where the change is described.
 3. Run the checks above and `npm test`.
@@ -2580,6 +2652,7 @@ root git is a different repo: never stage or commit FontCraft there.
 | docs | `870d651` | Build 31 row, the two fix rows, the Build 31 checks (Node tests, dev preview host, live checks and fixes) and the docs for the art layer and the Layers panel |
 | 32 | `20b605b` | Brush ribbon for the art layer: new `js/brush.js` (`?v=1`, `FontCraftBrush.ribbon`: Follow line → closed filled ribbons; nib angle + pressure width `width × (thin + (1 − thin) × |cross(t, nib)| × (0.35 + 0.65 × down))`, taper to 12% over min(0.16 × length, 1.1 × width), rings with opposite winding for closed strokes, 14-point dab for a dot; defaults 30 / 70 / 0.2, ≤ 720 points per ribbon); `js/model.js` (`?v=6`) keeps `fill: true`, `style: 'brush'`, `brush: { nib, width, thin }`; `js/app.js` (`?v=35`) adds `state.brush` (saved as `brush` in `fontcraft.ui.v1`), `brushOptions`, `setBrush`, `applyBrushToArt`, `strokeFor(glyph, kind)`, brush refresh, filled-path drawing, label `Art layer · brush`, brush sliders `#brush-nib`, `#brush-width`, `#brush-thin`, `#layer-brush`, ribbon `#layer-brush-btn`, View `art-brush`; CSS `?v=28`; tests 376 (`brush` 6, `model` 26) |
 | docs | `b6ac7cd` | Build 32 row, the Build 32 checks (Node tests and contact sheets, dev preview host, live check) and the docs for the brush ribbon |
+| 33 | `f2b875d` | Flare and curl swash ends for the brush ribbon: `js/brush.js` (`?v=2`) `flare`, `curl` options (0…100 %, defaults 0 / 0) — `endSwash` tail at each open end toward the nib edge direction, log spiral that closes up (`SPIRAL` 0.72, `CURL_TURN` 0.95), length `width × (0.35 + 3.0 × flare + 4.2 × curl)` capped at half the stroke, swell `1 + 1.1 × flare × sin(π × min(1, u / 0.85))`, width clamped to 1.6 × turning radius, join width `0.28 + 0.72 × (1 − curl)`; closed strokes and dots unchanged; `js/model.js` (`?v=7`) `cleanBrush` keeps `flare`, `curl`; `js/app.js` (`?v=36`) sliders `#brush-flare`, `#brush-curl`, flash `, flare N%, curl N%`, state and saved `brush` include both; `index.html` two Brush rows, Build 33 (43 scripts); CSS stays `?v=28`; tests 379 (`brush` 9, `model` 26) |
 
 ## Docs index
 

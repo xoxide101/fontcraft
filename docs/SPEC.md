@@ -1049,6 +1049,22 @@ Built in Builds 2–10 (marked ✓); the rest come in later builds.
 
 47. ✓ **Brush ribbon for the art layer (Build 32):** the first art style draws the Follow line of the letter as a brush ribbon into the art layer (`js/brush.js`, `FontCraftBrush.ribbon(paths, { nib, width, thin })`). The ribbon is a broad nib with pressure: at each point the width is `width × (thin + (1 − thin) × edge)` with `edge = |cross(tangent, nib edge)| × (0.35 + 0.65 × down)`, so strokes are thick on downstrokes, thin on upstrokes and thinnest where the path runs along the nib edge (nib angle `0` to `180°`); open strokes taper at both ends; a closed stroke becomes a ring (outer edge and a hole with opposite winding); a dot (a filled shape with no stroke) becomes a round dab. The Layers panel has three **Brush** sliders (`Nib angle`, `Width`, `Thin`) and **Brush to art layer** (also the ribbon **Brush** button and View › `Brush to art layer` / `art-brush`): it takes the Follow line (`strokeFor(glyph, 'follow')`), writes filled ribbon paths (`closed: true`, `fill: true`) into `glyph.art` as `{ name: 'Art', visible: true, line: 'follow', style: 'brush', brush: { nib, width, thin }, strokes }` in one Undo step, and never changes the outlines. The canvas fills filled paths in the accent colour (nonzero, margin with a paper keyline) and labels a brush layer `Art layer · brush`; the panel reads `Art · Brush · N ribbons`. **Refresh** redraws the ribbon from the outlines with the stored brush; **Brush** redraws it with the slider values; **Remove** deletes it. The art layer with `fill`, `style` and `brush` is saved with the project (`Model.cleanArt` / `cleanBrush`) and ignored by every export. Slider values are saved as `brush: { nib, width, thin }` (thin in percent) in `fontcraft.ui.v1`.
 
+48. ✓ **Flare and curl ends for the brush ribbon (Build 33):** the brush has two more
+    settings: **Flare** (0 to 100 %, default 0) and **Curl** (0 to 100 %, default 0), the
+    last two sliders in the Layers **Brush** block. They shape the open ends of a
+    stroke only: at each end the ribbon runs on into a swash that turns toward the
+    nib edge direction that agrees with the end of the stroke. Flare makes the tail
+    swell and taper to a sharp point; Curl lengthens it and winds it round into a
+    shrinking spiral (up to about 340° at 100 %), kept inside the turn by clamping
+    the width to the turning radius. With a swash the stroke meets the tail at a
+    join width that narrows as Curl grows (88 % of the stroke width with no curl,
+    28 % at full curl). Closed strokes and dots have no ends, so Flare and Curl do
+    not change them. Both values are whole percents; they are saved in
+    `glyph.art.brush` (`{ nib, width, thin, flare, curl }`) with the project and as
+    `brush` in `fontcraft.ui.v1`. **Brush to art layer** draws with the sliders;
+    **Refresh** redraws with the brush saved in the art layer. The outlines are
+    never changed and font export ignores the layer.
+
 ## 6. Export
 
 - **UFO package (Build 22, built):** `js/ufo.js` writes the plists and

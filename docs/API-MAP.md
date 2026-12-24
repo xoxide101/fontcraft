@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 24, 2026 (Build 32).
+Last update: December 24, 2026 (Build 33).
 
 FontCraft keeps the font project in one plain object and loads its scripts as
 classic UMD-style files: in the browser each sets a `window.FontCraft*`
@@ -47,7 +47,7 @@ global; in Node `require('./js/…')` returns the same API.
 Script order in `index.html`: model, sfnt, ttf, vendor/craft-polyclip, vector,
 curve, trace, craft-fonts, view, vendor/brotli-encode, woff, spacing, zip,
 starter, send, fontlib, clean, snap, langs, palette, specimen, style,
-classify, scripts, backup, preflight, sourcecopy, fontinfo, cmfind, organize, compare, stroke (Build 27; pen strokes Build 28; lines trimmed where they meet Build 29; follow line Build 30; art layer Build 31; brush ribbon Build 32), app.
+classify, scripts, backup, preflight, sourcecopy, fontinfo, cmfind, organize, compare, stroke (Build 27; pen strokes Build 28; lines trimmed where they meet Build 29; follow line Build 30; art layer Build 31; brush ribbon Build 32; swash ends Build 33), app.
 
 ## `js/model.js`
 
@@ -81,7 +81,7 @@ classify, scripts, backup, preflight, sourcecopy, fontinfo, cmfind, organize, co
 | `ellipseContour(cx, cy, rx, ry)` | node[] | Closed ellipse: 4 on-curve points + 4 off-curve controls, clockwise |
 | `glyphBounds(glyph)` | `{ xMin, yMin, xMax, yMax }` or `null` | Box around all contour nodes (the art layer is ignored) |
 | `cleanArt(raw)` | art or `null` | Build 31: the art layer `{ name, visible, line, strokes }`; `name` ≤ 40 chars (default `Art`), `visible` default true, `line` `'shape'` or `'follow'`, at most 128 strokes × 2048 points `{ x, y }` clamped to ±16384; `null` when it has no stroke. Build 32: a stroke keeps `fill: true` (only when true); `style: 'brush'` adds `brush` |
-| `cleanBrush(raw)` | `{ nib, width, thin }` | Build 32: brush settings: `nib` 0…180, `width` 10…400 (whole numbers), `thin` 0…0.8 rounded to 2 places; defaults 30 / 70 / 0.2 |
+| `cleanBrush(raw)` | `{ nib, width, thin, flare, curl }` | Build 32: brush settings: `nib` 0…180, `width` 10…400 (whole numbers), `thin` 0…0.8 rounded to 2 places; defaults 30 / 70 / 0.2. Build 33: `flare` and `curl` 0…100 (whole percents), defaults 0 / 0 |
 | `cleanFont(raw)` | font or `null` | Check and clamp a project; keeps a native `unitsPerEm`, clamps metrics to `min(32767, upm × 2)`, validates `designer`, `licence`, `source`, and each glyph's art layer |
 | `serializeFont(font)` | string | Clean, then write pretty JSON |
 | `parseFont(text)` | font or `null` | Read `.fontcraft.json` text |
@@ -122,6 +122,7 @@ Build 32: a stroke may have `fill: true` (a closed filled shape, as the brush
 ribbons are), and the art layer may be a style: `"style": "brush"` with
 `"brush": { "nib": 30, "width": 70, "thin": 0.2 }` (nib degrees, width in
 font units, thin as a part of the width). Other style names are dropped.
+Build 33 adds `flare` and `curl` (0…100 whole percents) to `brush`.
 
 ## `js/sfnt.js`
 
@@ -398,18 +399,25 @@ N ribbons · nib X°, W units wide, thin T%. The outlines are unchanged.`).
 `drawGlyphCanvas` fills filled paths first (nonzero, accent 0.86, paper
 keyline 1.2 px) then draws open line strokes, with the label `Art layer ·
 brush` for a brush layer. `strokeFor(glyph, kind)` accepts a forced line.
+Build 33 adds `flare` and `curl` (percent, default 0) to `state.brush`, the
+sliders `#brush-flare` and `#brush-curl`, and `…, flare N%, curl N%` (only
+when not 0) in `brushFlash`; `applyBrushToArt` passes both to `Brush.ribbon`
+and to the stored `art.brush`.
 
 ## `js/brush.js`
 
-The brush ribbon for the art layer (Build 32). `window.FontCraftBrush`; in
+The brush ribbon for the art layer (Build 32; swash ends Build 33).
+`window.FontCraftBrush`; in
 Node `require('./js/brush.js')` (no other module needed). It turns the center
 line paths of `js/stroke.js` (the Follow line) into closed, filled ribbon
 paths in font units. Fresh JavaScript, no copied code.
 
-- `DEFAULTS { nib: 30, width: 70, thin: 0.2 }`; `LIMITS { nib: [0, 180],
-  width: [10, 400], thin: [0, 0.8] }`; `cleanOptions(options)` clamps and
-  fills the defaults.
-- `ribbon(paths, { nib?, width?, thin? })` → `[{ closed: true, fill: true,
+- `DEFAULTS { nib: 30, width: 70, thin: 0.2, flare: 0, curl: 0 }`; `LIMITS {
+  nib: [0, 180], width: [10, 400], thin: [0, 0.8], flare: [0, 100], curl: [0,
+  100] }`; `cleanOptions(options)` clamps and fills the defaults (flare and
+  curl as whole percents).
+- `ribbon(paths, { nib?, width?, thin?, flare?, curl? })` → `[{ closed: true,
+  fill: true,
   points: [{ x, y }] }]`. Skips a path with no points; a closed one-point
   path is skipped.
   1. **Smooth line:** the path is flattened like the canvas draws it — the
@@ -424,14 +432,33 @@ paths in font units. Fresh JavaScript, no copied code.
      thin) × edge)`. On a straight downstroke the edge is 1 at nib 30°; an
      upstroke is thin; along the nib it is `thin × width`.
   4. **Taper:** an open stroke tapers over `min(0.16 × length, 1.1 × width)`
-     at both ends down to `TIP` 0.12 of the width.
+     at both ends down to `TIP` 0.12 of the width. With a swash (step 7) the
+     end tapers to `joinF = 0.28 + 0.72 × (1 − curl)` instead.
   5. **Edges:** left and right edge = the path point ± half the width along
      the normal. Open stroke: left edge forward + right edge back in one
      closed ring. Closed stroke: the left loop and the right loop with
      opposite winding (outer edge and hole); a loop with area < 4 is dropped.
   6. **Dot:** a one-point path becomes a 14-point round dab of radius 0.36 ×
      width.
-  7. Coordinates are rounded to whole font units; loops with fewer than 3
+  7. **Swash (Build 33, open strokes only):** with `flare > 0` or `curl > 0`
+     each open end gets a tail (`endSwash`, `SWASH_STEPS` 26 samples). The
+     tail starts at the end point with width `wJoin = base width × joinF`
+     (continuous with the stroke edges), heading out along the tangent `t`,
+     and turns by `total = toNib + curl × 2π × CURL_TURN (0.95)` toward the
+     nib edge direction `u` with `dot(u, t) ≥ 0` (`toNib` = angle from `t` to
+     it; sign `s` = side of that turn). The heading follows a log spiral that
+     closes up: `θ(u) = θ0 + s × total × ln(1 − SPIRAL·u) / ln(1 − SPIRAL)`
+     (`SPIRAL` 0.72), so the turn tightens toward the tip. Length `Ls =
+     width × (SWASH_BASE 0.35 + SWASH_FLARE 3.0 × flare + SWASH_CURL 4.2 ×
+     curl)`, at most `max(0.8 × width, 0.5 × length)`. Width at `u`: `wJoin ×
+     (1 − u)^0.85 × (1 + SWELL 1.1 × flare × sin(π × min(1, u / SWELL_AT
+     0.85)))`, clamped to 1.6 × the turning radius `R = −ln(1 − SPIRAL) × Ls
+     × (1 − SPIRAL·u) / (SPIRAL × total)`; it ends at width 0, so the tail
+     ends in one sharp point. With no curl the tail is a long swelled wedge;
+     with curl it winds about 340° at 100 %. A tail is dropped when its
+     length is under 1 unit. Closed strokes and dots have no ends and ignore
+     flare and curl.
+  8. Coordinates are rounded to whole font units; loops with fewer than 3
      points or area < 2 are dropped.
 - `flatten(points, closed)` is exported for tests; `ribbon` is deterministic.
 
@@ -1496,4 +1523,6 @@ Build 31 adds no ui key (`showOutlines` is a session view setting); it adds
 thin }`, thin in percent) to `fontcraft.ui.v1`; the ribbons live in
 `glyph.art` too; `js/model.js` is `?v=6`, `js/brush.js` is `?v=1` (loaded
 after `js/stroke.js` and before `js/app.js`), `js/app.js` is `?v=35` and the
-CSS is `?v=28`.
+CSS is `?v=28`. Build 33 adds `flare` and `curl` to `brush` in
+`fontcraft.ui.v1` and in `glyph.art`; `js/brush.js` is `?v=2`, `js/model.js`
+is `?v=7`, `js/app.js` is `?v=36`; the CSS stays `?v=28`.
