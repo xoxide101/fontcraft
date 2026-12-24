@@ -81,6 +81,8 @@
   const Stroke = window.FontCraftStroke;
   const Brush = window.FontCraftBrush; // Build 32: brush ribbon for the art layer (js/brush.js)
   const Card = window.FontCraftCard; // Build 34: card behind the letter for the art layer (js/card.js)
+  const Icons = window.FontCraftIcons; // Build 35: button icons from data-ico (js/icons.js)
+  const PointMenu = window.FontCraftPointMenu; // Build 35: the right-click menu of the canvas (js/pointmenu.js)
   // Build 18: font collections, the category of a font file and its GSUB features (tuna-fonts).
   const Collection = window.FontCraftCollection;
   const Category = window.FontCraftCategory;
@@ -189,6 +191,8 @@
   let checkFace = null;
   let sendBuild = null;
   let cellMenuCp = null;
+  let pointMenuHit = null; // Build 35: what the open point menu acts on
+  let hoverHit = null; // Build 35: what the pointer rests on (point, handle, anchor, outline or shape)
   let snapGuides = null; // { guideX, guideY } shown while a point snaps (this drag)
   let strokeVersion = 0; // Build 27: bumped when the outlines change
   const strokeCache = { key: '', paths: [] }; // Build 27: last center stroke line
@@ -357,7 +361,7 @@
     if (state.tool === 'erase') {
       return 'Erase: click a point to remove it, or click inside a shape to remove the whole shape.';
     }
-    return 'Select: click a point and drag to move it. Click a shape or its anchor (the diamond) and drag to move the whole shape. Delete removes the picked point.';
+    return 'Select: click a point and drag to move it. Right-click a point, handle, anchor or outline for its menu. Click a shape or its anchor (the diamond) and drag to move the whole shape. Delete removes the picked point.';
   }
 
   function setStatus(text) {
@@ -420,6 +424,7 @@
     const canvas = $('glyph-canvas');
     if (!canvas) return;
     if (spaceDown) { canvas.style.cursor = 'grab'; return; }
+    if (hoverHit) { canvas.style.cursor = 'pointer'; return; }
     canvas.style.cursor = state.tool === 'select' ? 'default'
       : state.tool === 'erase' || state.tool === 'delete' ? 'cell'
       : state.tool === 'convert' ? 'pointer'
@@ -778,6 +783,8 @@
     state.active = null;
     gesture = null;
     hover = null;
+    hoverHit = null;
+    closePointMenu();
     snapGuides = null;
     state.tracePreview = null;
   }
@@ -4292,6 +4299,216 @@
     return hitContour(px, py);
   }
 
+  // ---- Build 35: hover highlight and the right-click point menu ----
+
+  /* An on-curve point with a handle on each side (a smooth point). */
+  function nodeIsSmooth(nodes, i) {
+    const n = nodes ? nodes.length : 0;
+    if (!n || i < 0 || i >= n || nodes[i].on === false) return false;
+    return nodes[(i - 1 + n) % n].on === false && nodes[(i + 1) % n].on === false;
+  }
+
+  /* The shape whose anchor (the diamond in the middle) is under the pointer, or -1. */
+  function hitAnchor(px, py) {
+    const glyph = currentGlyph();
+    if (!glyph) return -1;
+    let best = -1;
+    let bestD = SHAPE_HIT_PX;
+    for (let c = glyph.contours.length - 1; c >= 0; c--) {
+      const a = Curve.anchorOf(glyph.contours[c]);
+      if (!a) continue;
+      const p = mapUnit(a.x, a.y);
+      const d = Math.hypot(px - p.x, py - p.y);
+      if (d <= bestD) { bestD = d; best = c; }
+    }
+    return best;
+  }
+
+  /* The outline line under the pointer: { kind:'curve', contour, x, y, seg, t } or null. */
+  function hitCurve(px, py) {
+    const glyph = currentGlyph();
+    if (!glyph) return null;
+    const ux = (px - view.originX) / view.scale;
+    const uy = (view.baselineY - py) / view.scale;
+    const maxDist = NODE_HIT_PX / Math.max(0.0001, view.scale);
+    for (let c = glyph.contours.length - 1; c >= 0; c--) {
+      const nodes = glyph.contours[c];
+      if (!nodes || nodes.length < 2) continue;
+      const near = Curve.nearestPoint(Curve.normalize(nodes), ux, uy, maxDist);
+      if (near) return { kind: 'curve', contour: c, x: near.x, y: near.y, seg: near.seg, t: near.t };
+    }
+    return null;
+  }
+
+  /* What sits under the pointer, best first: a point or handle, a shape
+   * anchor, an outline line, then the inside of a shape (opts.shape). */
+  function hitAt(px, py, opts) {
+    const glyph = currentGlyph();
+    if (!glyph) return null;
+    const o = opts || {};
+    if (o.node !== false) {
+      const on = hitNode(px, py);
+      if (on) {
+        const node = glyph.contours[on.contour] && glyph.contours[on.contour][on.node];
+        return { kind: node && node.on === false ? 'handle' : 'node', contour: on.contour, node: on.node };
+      }
+    }
+    if (o.anchor) {
+      const anchor = hitAnchor(px, py);
+      if (anchor >= 0) return { kind: 'anchor', contour: anchor };
+    }
+    if (o.curve) {
+      const curve = hitCurve(px, py);
+      if (curve) return curve;
+    }
+    if (o.shape) {
+      const shape = hitContour(px, py);
+      if (shape >= 0) return { kind: 'shape', contour: shape };
+    }
+    return null;
+  }
+
+  /* What the current tool can act on under the pointer, or null for none. */
+  function hoverOptions() {
+    if (state.tool === 'select') return { anchor: true, curve: true, shape: true };
+    if (state.tool === 'erase') return { shape: true };
+    if (state.tool === 'add') return { node: false, curve: true };
+    if (state.tool === 'delete' || state.tool === 'convert') return { anchor: false };
+    return null;
+  }
+
+  function sameHit(a, b) {
+    if (!a || !b) return a === b;
+    if (a.kind !== b.kind || a.contour !== b.contour || a.node !== b.node) return false;
+    if (a.kind === 'curve') return Math.abs(a.x - b.x) < 3 && Math.abs(a.y - b.y) < 3;
+    return true;
+  }
+
+  function closePointMenu() {
+    const menu = $('point-menu');
+    if (menu) menu.hidden = true;
+    pointMenuHit = null;
+  }
+
+  function pointMenuInfo(hit, glyph) {
+    const nodes = glyph && glyph.contours[hit.contour];
+    return {
+      smooth: hit.kind === 'node' ? nodeIsSmooth(nodes, hit.node) : false,
+      shapes: glyph ? glyph.contours.length : 0,
+      contours: glyph ? glyph.contours.length : 0,
+      clipboard: !!state.clipboard,
+      glyph: !!glyph,
+      name: glyph ? glyph.name : ''
+    };
+  }
+
+  function openPointMenu(hit, clientX, clientY) {
+    const menu = $('point-menu');
+    if (!menu || !PointMenu) return;
+    const glyph = currentGlyph();
+    const info = pointMenuInfo(hit, glyph);
+    const rows = PointMenu.items(hit, info);
+    if (!rows.length) { closePointMenu(); return; }
+    closeCellMenu();
+    menu.textContent = '';
+    pointMenuHit = hit;
+    const head = document.createElement('div');
+    head.className = 'ctx-head';
+    head.textContent = PointMenu.title(hit, info);
+    menu.appendChild(head);
+    rows.forEach(function (row) {
+      if (row.sep) {
+        const sep = document.createElement('div');
+        sep.className = 'ctx-sep';
+        sep.setAttribute('role', 'separator');
+        menu.appendChild(sep);
+        return;
+      }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ctx-item';
+      btn.setAttribute('role', 'menuitem');
+      btn.dataset.cmd = row.cmd;
+      const label = document.createElement('span');
+      label.textContent = row.label;
+      btn.appendChild(label);
+      if (row.key) {
+        const k = document.createElement('kbd');
+        k.className = 'ctx-key';
+        k.textContent = row.key;
+        btn.appendChild(k);
+      }
+      if (row.disabled) btn.disabled = true;
+      if (row.hint) btn.title = row.hint;
+      btn.addEventListener('click', function () {
+        const at = pointMenuHit;
+        closePointMenu();
+        if (at) runPointCommand(row.cmd, at);
+      });
+      menu.appendChild(btn);
+    });
+    menu.hidden = false;
+    menu.style.left = '0px';
+    menu.style.top = '0px';
+    const rect = menu.getBoundingClientRect();
+    menu.style.left = Math.max(6, Math.min(clientX, window.innerWidth - rect.width - 6)) + 'px';
+    menu.style.top = Math.max(6, Math.min(clientY, window.innerHeight - rect.height - 6)) + 'px';
+  }
+
+  /* Right-click on the canvas: pick what was hit and open its menu. */
+  function onCanvasMenu(e) {
+    e.preventDefault();
+    closeCellMenu();
+    const glyph = currentGlyph();
+    const pt = eventPoint(e);
+    let hit = glyph ? hitAt(pt.px, pt.py, { anchor: true, curve: true, shape: state.tool === 'select' }) : null;
+    if (!hit) hit = { kind: 'empty' };
+    if (hit.kind === 'node' || hit.kind === 'handle') {
+      state.selected = { contour: hit.contour, node: hit.node };
+      state.selectedShape = hit.contour;
+    } else if (hit.kind !== 'empty') {
+      state.selected = null;
+      state.selectedShape = hit.contour;
+    }
+    syncOutlinePick();
+    updateHandleBlock();
+    drawGlyphCanvas();
+    openPointMenu(hit, e.clientX, e.clientY);
+  }
+
+  function runPointCommand(cmd, hit) {
+    if (cmd === 'fit') { fitView(); return; }
+    if (cmd === 'zoom-in') { zoomBy(1); return; }
+    if (cmd === 'zoom-out') { zoomBy(-1); return; }
+    if (cmd === 'copy-outline') { copyOutline(); return; }
+    if (cmd === 'paste-outline') { pasteOutline(); return; }
+    if (cmd === 'simplify') { simplifyOutline(); return; }
+    if (cmd === 'merge') { mergeOutlines(); return; }
+    if (cmd === 'select-shape') {
+      if (!currentGlyph() || !currentGlyph().contours[hit.contour]) return;
+      state.selected = null;
+      state.selectedShape = hit.contour;
+      syncOutlinePick();
+      updateHandleBlock();
+      drawGlyphCanvas();
+      flash('Shape ' + (hit.contour + 1) + ' selected. Drag its anchor or the inside of the shape to move it.');
+      return;
+    }
+    if (cmd === 'reverse') { reverseContour(hit.contour); return; }
+    if (cmd === 'delete-shape') { deleteShapeAt(hit.contour); return; }
+    if (cmd === 'delete-point') { deleteNodeAt(hit.contour, hit.node); return; }
+    if (cmd === 'convert') { convertNodeAt(hit.contour, hit.node); return; }
+    if (cmd === 'add-point') { addPointAt(hit); return; }
+    if (cmd === 'handle-block') {
+      const block = $('handle-block');
+      updateHandleBlock();
+      if (block && block.scrollIntoView) block.scrollIntoView({ block: 'center' });
+      const fields = $('handle-fields');
+      const angle = $('handle-angle');
+      if (angle && fields && !fields.hidden) { angle.focus(); angle.select(); }
+    }
+  }
+
   // ---- centre desk: canvas ----
 
   function traceContour(ctx, nodes, map) {
@@ -4895,6 +5112,36 @@
       }
     }
 
+    // Build 35: a ring on what the pointer rests on (point, handle, anchor
+    // or outline line), so a click or right-click lands on the right spot.
+    if (state.showOutlines && glyph && hoverHit && !gesture) {
+      const hh = hoverHit;
+      let at = null;
+      let radius = 9;
+      let dashed = false;
+      if (hh.kind === 'node' || hh.kind === 'handle') {
+        const node = glyph.contours[hh.contour] && glyph.contours[hh.contour][hh.node];
+        if (node) { at = map(node.x, node.y); radius = hh.kind === 'handle' ? 6.5 : 9; }
+      } else if (hh.kind === 'anchor') {
+        const a = Curve.anchorOf(glyph.contours[hh.contour]);
+        if (a) { at = mapUnit(a.x, a.y); radius = 11; }
+      } else if (hh.kind === 'curve') {
+        at = map(hh.x, hh.y);
+        radius = 7;
+        dashed = true;
+      }
+      if (at) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(at.x, at.y, radius, 0, Math.PI * 2);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = col.accent;
+        if (dashed) ctx.setLineDash([3, 3]);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
     // Snap guides: the metric line or the other point a dragged or placed
     // point lines up with (Shift's snap guides).
     if (snapGuides) {
@@ -4974,6 +5221,8 @@
     state.selectedShape = null;
     syncOutlinePick();
     hover = null;
+    hoverHit = null;
+    closePointMenu();
     gesture = null;
     updateRibbon();
     drawGlyphCanvas();
@@ -4994,6 +5243,8 @@
 
   function onPointerDown(e) {
     const canvas = $('glyph-canvas');
+    closePointMenu();
+    hoverHit = null;
     // Pan: hold Space and drag, or drag with the middle button.
     if (e.button === 1 || (e.button === 0 && spaceDown)) {
       e.preventDefault();
@@ -5330,6 +5581,14 @@
       hover = null;
       requestDraw();
     }
+    // Build 35: a ring on what the pointer rests on, and a hand cursor.
+    const opts = hoverOptions();
+    const next = opts ? hitAt(pt.px, pt.py, opts) : null;
+    if (!sameHit(next, hoverHit)) {
+      hoverHit = next;
+      applyCursor();
+      requestDraw();
+    }
   }
 
   function commitGesture(before) {
@@ -5420,21 +5679,107 @@
     afterChange();
   }
 
-  function deleteSelectedNode() {
-    if (!state.selected) return;
+  /* Remove the point of contour `contourIndex` at `nodeIndex`. A shape left
+   * with fewer than two points is removed too. One Undo step. */
+  function deleteNodeAt(contourIndex, nodeIndex) {
     const glyph = editableGlyph();
     if (!glyph) return;
-    const sel = state.selected;
+    const contour = glyph.contours[contourIndex];
+    const raw = contour && contour[nodeIndex];
+    if (!raw) return;
+    // Curve.deletePoint counts in the normalized list (a contour with two
+    // off-curve points in a row has an implied on-curve point between them),
+    // so find the picked node there by its place, not by the raw index.
+    const nml = Curve.normalize(contour);
+    let at = -1;
+    for (let i = 0; i < nml.length; i++) {
+      if (nml[i].on === (raw.on !== false) && nml[i].x === raw.x && nml[i].y === raw.y) { at = i; break; }
+    }
+    const next = Curve.deletePoint(contour, at >= 0 ? at : nodeIndex);
     mutate(function () {
-      const contour = glyph.contours[sel.contour];
-      if (!contour) return;
-      const next = Curve.deletePoint(contour, sel.node);
-      if (next.length < 2) glyph.contours.splice(sel.contour, 1);
-      else glyph.contours[sel.contour] = next;
+      if (next.length < 2) glyph.contours.splice(contourIndex, 1);
+      else glyph.contours[contourIndex] = next;
     });
     state.selected = null;
+    if (state.selectedShape === contourIndex) state.selectedShape = null;
     if (state.active != null && !glyph.contours[state.active]) state.active = null;
+    hoverHit = null;
     afterChange();
+    flash(next.length < 2 ? 'Removed the last point: the shape is gone.' : 'Removed a point.');
+  }
+
+  function deleteSelectedNode() {
+    if (!state.selected) return;
+    deleteNodeAt(state.selected.contour, state.selected.node);
+  }
+
+  /* Build 35: the commands of the right-click point menu. */
+
+  /* Change an on-curve point between a corner and a smooth point. */
+  function convertNodeAt(contourIndex, nodeIndex) {
+    const glyph = editableGlyph();
+    if (!glyph) return;
+    const contour = glyph.contours[contourIndex];
+    const node = contour && contour[nodeIndex];
+    if (!node) return;
+    if (!node.on) {
+      flash('Convert changes an on-curve point (a square). Pick a square point.');
+      return;
+    }
+    const nml = Curve.normalize(contour);
+    let idx = -1;
+    for (let i = 0; i < nml.length; i++) {
+      if (nml[i].on && nml[i].x === node.x && nml[i].y === node.y) { idx = i; break; }
+    }
+    if (idx < 0) return;
+    const res = Curve.togglePoint(nml, idx);
+    mutate(function () { glyph.contours[contourIndex] = res.nodes; });
+    state.selected = null;
+    state.active = null;
+    hoverHit = null;
+    afterChange();
+    flash(res.kind === 'smooth' ? 'Point is smooth: two mirrored handles.' : 'Point is a corner: its handles are gone.');
+  }
+
+  /* Add a point on the outline where the pointer found it (hit.seg and hit.t
+   * come from Curve.nearestPoint). The curve keeps its shape. */
+  function addPointAt(hit) {
+    const glyph = editableGlyph();
+    if (!glyph) return;
+    const contour = glyph.contours[hit.contour];
+    if (!contour) return;
+    const next = Curve.addPoint(Curve.normalize(contour), hit.seg, hit.t);
+    if (next.length > Model.LIMITS.nodesPerContour) {
+      flash('This shape already has the most points it can hold.');
+      return;
+    }
+    mutate(function () { glyph.contours[hit.contour] = next; });
+    let idx = 0;
+    let bestD = Infinity;
+    next.forEach(function (n, i) {
+      const d = Math.hypot(n.x - hit.x, n.y - hit.y);
+      if (d < bestD) { bestD = d; idx = i; }
+    });
+    state.selected = { contour: hit.contour, node: idx };
+    state.selectedShape = hit.contour;
+    state.active = null;
+    hoverHit = null;
+    afterChange();
+    flash('Added a point at ' + Math.round(hit.x) + ', ' + Math.round(hit.y) + '.');
+  }
+
+  /* Remove one whole shape; the other shapes stay as they are. */
+  function deleteShapeAt(index) {
+    const glyph = editableGlyph();
+    if (!glyph || !glyph.contours[index]) return;
+    const count = glyph.contours.length;
+    mutate(function () { glyph.contours.splice(index, 1); });
+    state.selected = null;
+    state.selectedShape = null;
+    state.active = null;
+    hoverHit = null;
+    afterChange();
+    flash('Removed shape ' + (index + 1) + ' (' + (count - 1) + (count === 2 ? ' shape' : ' shapes') + ' left). The other shapes are unchanged.');
   }
 
   // ---- Build 24: the whole Unicode range (Add characters) ----
@@ -6238,6 +6583,8 @@
   }
 
   function refresh() {
+    closePointMenu();
+    hoverHit = null;
     strokeVersion++;
     renderGrid();
     updateInspector();
@@ -9128,19 +9475,29 @@
   });
   $('shape-kind').addEventListener('change', function () { setShape($('shape-kind').value); });
 
+  // Build 35: put the icon of every data-ico button in front of its label.
+  if (Icons && Icons.apply) Icons.apply(document);
+
   const canvas = $('glyph-canvas');
   canvas.addEventListener('pointerdown', onPointerDown);
   canvas.addEventListener('pointermove', onPointerMove);
   canvas.addEventListener('pointerup', onPointerUp);
   canvas.addEventListener('pointercancel', onPointerUp);
+  canvas.addEventListener('contextmenu', onCanvasMenu);
   canvas.addEventListener('pointerleave', function () {
     if (state.tool === 'pen' && hover && !gesture) {
       hover = null;
       requestDraw();
     }
+    if (hoverHit && !gesture) {
+      hoverHit = null;
+      applyCursor();
+      requestDraw();
+    }
   });
   // Wheel: Ctrl+wheel zooms at the pointer; wheel and Shift+wheel pan.
   canvas.addEventListener('wheel', function (e) {
+    closePointMenu();
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault();
       const rect = canvas.getBoundingClientRect();
@@ -9157,6 +9514,7 @@
   document.addEventListener('click', function (e) {
     if (e.target && e.target.closest && !e.target.closest('#menubar')) closeMenus();
     if (e.target && e.target.closest && !e.target.closest('#cell-menu')) closeCellMenu();
+    if (e.target && e.target.closest && !e.target.closest('#point-menu')) closePointMenu();
   });
 
   $('insp-advance').addEventListener('focus', function () { editBefore = Model.serializeFont(state.font); });
@@ -9216,7 +9574,7 @@
     const mod = e.ctrlKey || e.metaKey;
     const key = (e.key || '').toLowerCase();
     const dialogOpen = !!document.querySelector('dialog[open]');
-    if (e.key === 'Escape') { closeMenus(); closeCellMenu(); }
+    if (e.key === 'Escape') { closeMenus(); closeCellMenu(); closePointMenu(); }
     if (mod && key === 'k') {
       // Command palette: works from the canvas and from text fields.
       e.preventDefault();

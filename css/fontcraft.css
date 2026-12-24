@@ -251,7 +251,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .btn.primary:hover:not(:disabled) { color: var(--accent-ink); filter: brightness(1.06); }
 .btn.icon { display: grid; place-items: center; min-width: 30px; padding: 4px 7px; }
+/* Build 35: icons on the buttons. The SVG comes from js/icons.js (data-ico). */
+.btn-ico { display: inline-block; width: 14px; height: 14px; vertical-align: -2.5px; margin-right: 5px; flex: 0 0 auto; }
 .btn.icon svg { display: block; }
+.btn:not(.icon):not(select) { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.btn .btn-ico { margin-right: 0; vertical-align: 0; }
+.btn:has(> .btn-ico) { white-space: normal; }
 select.btn { padding: 4px 6px; }
 .btn:focus-visible, .tab:focus-visible, .glyph-cell:focus-visible, input:focus-visible {
   outline: 2px solid var(--accent);
@@ -532,7 +537,10 @@ select.btn { padding: 4px 6px; }
   gap: 1px;
 }
 .ctx-item {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
   width: 100%;
   padding: 6px 9px;
   border: none;
@@ -546,6 +554,12 @@ select.btn { padding: 4px 6px; }
   white-space: nowrap;
 }
 .ctx-item:hover { background: var(--panel-2); color: var(--accent); }
+/* Build 35: point menu rows (a key on the right, a disabled row, groups). */
+.ctx-item:disabled { opacity: 0.45; cursor: default; }
+.ctx-item:disabled:hover { background: transparent; color: var(--fg); }
+.ctx-key { padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel-2); font: 10.5px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--muted); }
+.ctx-head { padding: 4px 9px 5px; font-size: 11.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.ctx-sep { height: 1px; margin: 4px 6px; background: var(--line); flex: 0 0 auto; }
 .field input[type="number"] { font-variant-numeric: tabular-nums; }
 .hint { margin: 0; font-size: 11.5px; line-height: 1.45; color: var(--muted); }
 
