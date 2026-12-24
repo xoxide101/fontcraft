@@ -4335,31 +4335,38 @@
       const nodes = glyph.contours[c];
       if (!nodes || nodes.length < 2) continue;
       const near = Curve.nearestPoint(Curve.normalize(nodes), ux, uy, maxDist);
-      if (near) return { kind: 'curve', contour: c, x: near.x, y: near.y, seg: near.seg, t: near.t };
+      if (near) return { kind: 'curve', contour: c, x: near.x, y: near.y, seg: near.seg, t: near.t, dist: near.dist };
     }
     return null;
   }
 
-  /* What sits under the pointer, best first: a point or handle, a shape
-   * anchor, an outline line, then the inside of a shape (opts.shape). */
+  /* What sits under the pointer: a point or handle, a shape anchor, an
+   * outline line, then the inside of a shape (opts.shape). The outline line
+   * wins over a point when the pointer is clearly nearer to the line than to
+   * the point (2 px), so a right-click on a line between two close points
+   * opens the outline menu with Add point here. */
   function hitAt(px, py, opts) {
     const glyph = currentGlyph();
     if (!glyph) return null;
     const o = opts || {};
+    let on = null;
+    let onD = Infinity;
+    let onNode = null;
     if (o.node !== false) {
-      const on = hitNode(px, py);
+      on = hitNode(px, py);
       if (on) {
-        const node = glyph.contours[on.contour] && glyph.contours[on.contour][on.node];
-        return { kind: node && node.on === false ? 'handle' : 'node', contour: on.contour, node: on.node };
+        onNode = glyph.contours[on.contour] && glyph.contours[on.contour][on.node];
+        if (onNode) { const p = mapUnit(onNode.x, onNode.y); onD = Math.hypot(px - p.x, py - p.y); }
       }
-    }
-    if (o.anchor) {
-      const anchor = hitAnchor(px, py);
-      if (anchor >= 0) return { kind: 'anchor', contour: anchor };
     }
     if (o.curve) {
       const curve = hitCurve(px, py);
-      if (curve) return curve;
+      if (curve && (!on || curve.dist * view.scale + 2 < onD)) return curve;
+    }
+    if (on) return { kind: onNode && onNode.on === false ? 'handle' : 'node', contour: on.contour, node: on.node };
+    if (o.anchor) {
+      const anchor = hitAnchor(px, py);
+      if (anchor >= 0) return { kind: 'anchor', contour: anchor };
     }
     if (o.shape) {
       const shape = hitContour(px, py);
@@ -5426,17 +5433,9 @@
     if (state.tool === 'delete') {
       const hit = hitNode(pt.px, pt.py);
       if (!hit) return;
-      const contour = glyph.contours[hit.contour];
-      if (!contour) return;
-      const next = Curve.deletePoint(contour, hit.node);
-      mutate(function () {
-        if (next.length < 2) glyph.contours.splice(hit.contour, 1);
-        else glyph.contours[hit.contour] = next;
-      });
-      state.selected = null;
-      state.active = null;
-      afterChange();
-      flash('Removed a point.');
+      // Build 35: same path as the point menu (finds the node in the
+      // normalized list, so a contour with implied midpoints is safe).
+      deleteNodeAt(hit.contour, hit.node);
       return;
     }
 
