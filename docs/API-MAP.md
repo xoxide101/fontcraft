@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 24, 2026 (Build 31).
+Last update: December 24, 2026 (Build 32).
 
 FontCraft keeps the font project in one plain object and loads its scripts as
 classic UMD-style files: in the browser each sets a `window.FontCraft*`
@@ -14,6 +14,7 @@ global; in Node `require('./js/…')` returns the same API.
 | `js/vector.js` | `window.FontCraftVector` | `require('./js/vector.js')` |
 | `js/curve.js` | `window.FontCraftCurve` | `require('./js/curve.js')` |
 | `js/stroke.js` | `window.FontCraftStroke` | `require('./js/stroke.js')` |
+| `js/brush.js` | `window.FontCraftBrush` | `require('./js/brush.js')` |
 | `js/trace.js` | `window.FontCraftTrace` | `require('./js/trace.js')` |
 | `js/vendor/craft-polyclip.js` | `window.polygonClipping` | `require('./js/vendor/craft-polyclip.js')` |
 | `js/craft-fonts.js` | `window.FontCraftCatalog` | `require('./js/craft-fonts.js')` |
@@ -46,7 +47,7 @@ global; in Node `require('./js/…')` returns the same API.
 Script order in `index.html`: model, sfnt, ttf, vendor/craft-polyclip, vector,
 curve, trace, craft-fonts, view, vendor/brotli-encode, woff, spacing, zip,
 starter, send, fontlib, clean, snap, langs, palette, specimen, style,
-classify, scripts, backup, preflight, sourcecopy, fontinfo, cmfind, organize, compare, stroke (Build 27; pen strokes Build 28; lines trimmed where they meet Build 29; follow line Build 30; art layer Build 31), app.
+classify, scripts, backup, preflight, sourcecopy, fontinfo, cmfind, organize, compare, stroke (Build 27; pen strokes Build 28; lines trimmed where they meet Build 29; follow line Build 30; art layer Build 31; brush ribbon Build 32), app.
 
 ## `js/model.js`
 
@@ -79,7 +80,8 @@ classify, scripts, backup, preflight, sourcecopy, fontinfo, cmfind, organize, co
 | `rectangleContour(x0, y0, x1, y1)` | node[] | Closed rectangle, 4 on-curve nodes, clockwise (y up), clamped |
 | `ellipseContour(cx, cy, rx, ry)` | node[] | Closed ellipse: 4 on-curve points + 4 off-curve controls, clockwise |
 | `glyphBounds(glyph)` | `{ xMin, yMin, xMax, yMax }` or `null` | Box around all contour nodes (the art layer is ignored) |
-| `cleanArt(raw)` | art or `null` | Build 31: the art layer `{ name, visible, line, strokes }`; `name` ≤ 40 chars (default `Art`), `visible` default true, `line` `'shape'` or `'follow'`, at most 128 strokes × 2048 points `{ x, y }` clamped to ±16384; `null` when it has no stroke |
+| `cleanArt(raw)` | art or `null` | Build 31: the art layer `{ name, visible, line, strokes }`; `name` ≤ 40 chars (default `Art`), `visible` default true, `line` `'shape'` or `'follow'`, at most 128 strokes × 2048 points `{ x, y }` clamped to ±16384; `null` when it has no stroke. Build 32: a stroke keeps `fill: true` (only when true); `style: 'brush'` adds `brush` |
+| `cleanBrush(raw)` | `{ nib, width, thin }` | Build 32: brush settings: `nib` 0…180, `width` 10…400 (whole numbers), `thin` 0…0.8 rounded to 2 places; defaults 30 / 70 / 0.2 |
 | `cleanFont(raw)` | font or `null` | Check and clamp a project; keeps a native `unitsPerEm`, clamps metrics to `min(32767, upm × 2)`, validates `designer`, `licence`, `source`, and each glyph's art layer |
 | `serializeFont(font)` | string | Clean, then write pretty JSON |
 | `parseFont(text)` | font or `null` | Read `.fontcraft.json` text |
@@ -115,6 +117,11 @@ control. Outer contours run clockwise, holes counter-clockwise.
 Build 31: a glyph may also carry `art`: `{ "name": "Art", "visible": true, "line": "follow", "strokes": [{ "closed": false, "points": [{ "x": 892, "y": 1495 }, …] }] }`,
 the art layer of the letter. The key is absent when the letter has no art
 layer. Export (TTF, WOFF, WOFF2, UFO, Send) reads only `contours`.
+
+Build 32: a stroke may have `fill: true` (a closed filled shape, as the brush
+ribbons are), and the art layer may be a style: `"style": "brush"` with
+`"brush": { "nib": 30, "width": 70, "thin": 0.2 }` (nib degrees, width in
+font units, thin as a part of the width). Other style names are dropped.
 
 ## `js/sfnt.js`
 
@@ -376,6 +383,57 @@ again and records the kind; `removeArt()` deletes `glyph.art`;
 art layer; with a layer it draws `art.strokes` when `state.showStroke` and
 `art.visible` (also during drags), with the label `Art layer · writing
 order`. View items `art-apply`, `art-refresh`, `art-remove`, `outlines`.
+Build 32 adds the brush ribbon: `applyBrushToArt()` (`Brush to art layer`, the
+ribbon `#layer-brush-btn` and View › `Brush to art layer` / `art-brush`) takes
+the Follow line (`copyLinePaths(strokeFor(glyph, 'follow'))`),
+`Brush.ribbon(paths, { nib, width, thin })` makes the ribbons, and one
+`mutate` sets `glyph.art = { name: 'Art', visible: true, line: 'follow',
+style: 'brush', brush: { nib, width, thin }, strokes }` (one Undo step).
+`refreshArtFromLine()` redraws a brush layer from the outlines with its stored
+brush; `brushOptions()` / `setBrush()` read and clamp `state.brush { nib,
+width, thin }` (thin in percent, saved as `brush` in `fontcraft.ui.v1`);
+`artFlash` / `artLineName` / `updateLayersPanel` name brush layers (`Art ·
+Brush · N ribbons`, flash `Brush drawn in the art layer from the Follow line:
+N ribbons · nib X°, W units wide, thin T%. The outlines are unchanged.`).
+`drawGlyphCanvas` fills filled paths first (nonzero, accent 0.86, paper
+keyline 1.2 px) then draws open line strokes, with the label `Art layer ·
+brush` for a brush layer. `strokeFor(glyph, kind)` accepts a forced line.
+
+## `js/brush.js`
+
+The brush ribbon for the art layer (Build 32). `window.FontCraftBrush`; in
+Node `require('./js/brush.js')` (no other module needed). It turns the center
+line paths of `js/stroke.js` (the Follow line) into closed, filled ribbon
+paths in font units. Fresh JavaScript, no copied code.
+
+- `DEFAULTS { nib: 30, width: 70, thin: 0.2 }`; `LIMITS { nib: [0, 180],
+  width: [10, 400], thin: [0, 0.8] }`; `cleanOptions(options)` clamps and
+  fills the defaults.
+- `ribbon(paths, { nib?, width?, thin? })` → `[{ closed: true, fill: true,
+  points: [{ x, y }] }]`. Skips a path with no points; a closed one-point
+  path is skipped.
+  1. **Smooth line:** the path is flattened like the canvas draws it — the
+     control points joined through their midpoints with quadratic curves
+     (`FLAT_STEPS` 6 samples each) and the loop closed for a closed path.
+  2. **Samples:** evenly spaced along the line, `STEP_MIN` 2 units apart and at
+     most `SAMPLES` 360 per stroke (so a ribbon has at most 720 points).
+  3. **Width:** at each sample the tangent `t` gives `nibFactor = |tx·sin φ −
+     ty·cos φ|` (0 when the path runs along the nib edge, φ = nib degrees) and
+     `down = (1 − ty) / 2` (1 straight down, 0 straight up, 0.5 sideways);
+     `edge = nibFactor × (0.35 + 0.65 × down)`, `w = width × (thin + (1 −
+     thin) × edge)`. On a straight downstroke the edge is 1 at nib 30°; an
+     upstroke is thin; along the nib it is `thin × width`.
+  4. **Taper:** an open stroke tapers over `min(0.16 × length, 1.1 × width)`
+     at both ends down to `TIP` 0.12 of the width.
+  5. **Edges:** left and right edge = the path point ± half the width along
+     the normal. Open stroke: left edge forward + right edge back in one
+     closed ring. Closed stroke: the left loop and the right loop with
+     opposite winding (outer edge and hole); a loop with area < 4 is dropped.
+  6. **Dot:** a one-point path becomes a 14-point round dab of radius 0.36 ×
+     width.
+  7. Coordinates are rounded to whole font units; loops with fewer than 3
+     points or area < 2 are dropped.
+- `flatten(points, closed)` is exported for tests; `ribbon` is deterministic.
 
 ## `js/trace.js`
 
@@ -1432,3 +1490,10 @@ key: the trimmed lines come from the outlines; `js/stroke.js` is `?v=30`
 (`js/app.js` stays `?v=31`). Build 30 adds `line` (`'shape'` or `'follow'`,
 default `'shape'`) to `fontcraft.ui.v1` and no other key; the follow line
 comes from the outlines, `js/stroke.js` is `?v=31` and `js/app.js` is `?v=32`.
+Build 31 adds no ui key (`showOutlines` is a session view setting); it adds
+`glyph.art` to the project (the art layer) and `js/model.js` moves to `?v=5`
+(`js/app.js` `?v=34`, CSS `?v=27`). Build 32 adds `brush` (`{ nib, width,
+thin }`, thin in percent) to `fontcraft.ui.v1`; the ribbons live in
+`glyph.art` too; `js/model.js` is `?v=6`, `js/brush.js` is `?v=1` (loaded
+after `js/stroke.js` and before `js/app.js`), `js/app.js` is `?v=35` and the
+CSS is `?v=28`.
