@@ -96,10 +96,28 @@ site. `index.html` must stay at the repo root for Pages to find it.
   through the middle, in writing order. Numbered dots mark where each stroke
   starts.`; vertical stroke from the top, horizontal from the left; canvas
   screenshot viewed (`tmp/app-b28-drawn.png`, `tmp/app-b28-zoomed.png`).
+  Live check (signed-in browser tab on https://xoxide101.github.io/fontcraft/:
+  `?b28=2`, Riviera project, picked 😁 U+1F601, 1 shape · 32 points): title
+  `Riviera — FontCraft`, project `Riviera`, badge ` · Build 28`, bottom
+  `Build 28`, about `FontCraft v1 · Build 28`; 42 scripts, 0 modules,
+  `js/stroke.js?v=29`, `js/app.js?v=31`, `FontCraftStroke` loaded; center
+  stroke active; canvas accent pixels 738 on, 665 off after `S`, 738 again
+  after `S`; flash `Center stroke line on: 1 dot at the center of the filled
+  shape.`; canvas label `Center stroke · writing order`; the letters A, B,
+  E, H, x, 8 are not in the Riviera project (`not in the font`), so the
+  multi-stroke pen lines on live were not seen this build; picked 😁
+  restored through the character search (`U+1F601`), ui saved `picked`
+  128513, `stroke` true, `ribbon` true, `zoom` 1 (the Riviera project was
+  not changed). Screenshot viewed: `tmp/live-b28.png` (the live window with
+  the center stroke dot in the traced circle and the new label). curl:
+  `build.json` revision 29, build 28 after about 60 s; live `index.html`,
+  `js/stroke.js`, `js/app.js`, `build.json`, `docs/HANDOFF.md`,
+  `test/stroke.test.js` sha256 match the repo.
   Not checked: real Hack A–Z / a–z / 0–9 in the browser this build (the dev
   page had no Hack bytes in that browser; the Node contact sheets cover
-  them); offline `file://` in a browser this build; other fonts; browsers
-  other than Chromium.
+  them); multi-stroke glyphs in the live Riviera project (it holds only the
+  traced emoji); offline `file://` in a browser this build; other fonts;
+  browsers other than Chromium.
 - Build 27 check (cloud browser from this chat's preview, Chromium, on the
   local preview host, viewport 1280×800 and 600×760): title bar `FontCraft —
   Hack`, `Search commands` + `Ctrl K`, `Works offline`, `FontCraft v1 · Build
@@ -2284,6 +2302,8 @@ root git is a different repo: never stage or commit FontCraft there.
 | 27 | `abb08b8` | Windows 11 look, window controls and the center stroke line: `js/stroke.js` (`FontCraftStroke`: `skeleton`, `stats`, `pathLength`) draws a smooth center line through the middle of every stroke of a glyph (nonzero fill raster, Zhang-Suen thinning, spur pruning, endpoint extension, Chaikin smoothing; accent line with a paper halo; ribbon Center stroke, View › Center stroke line, `S`; saved as `stroke`); Windows 11 title bar (`FontCraft — <project>`, search-style command button, window controls) with a desktop shell for minimize (taskbar button and clock) and close (FontCraft icon) and Fullscreen API maximize; collapsible ribbon (`Ctrl+F1`, chevron, saved `ribbon`); zoom slider (25%–800%); Fluent restyle of the light and dark tokens; `app.js` `?v=29`, CSS `?v=26`, `stroke.js` `?v=27`; tests 361 (`stroke` 13). |
 | fix | `facc4dc` | Build 27 fix: `Stroke.pathLength` counts the closing edge of a closed loop once (Hack O 3,613 units, was 3,697); `Stroke.stats` adds `lines` and `dots`, so a filled shape with no stroke (a solid disc) flashes `1 dot at the center of the filled shape.`; `stroke.js` `?v=28`, `app.js` `?v=30`; tests 363 (`stroke` 15) |
 | docs | `199c463` | Build 27 row, the Build 27 fix row, the Build 27 checks and the docs for the Windows 11 look, window controls, ribbon, zoom slider and center stroke line |
+| 28 | `25aab65` | Center stroke line follows the pen: `js/stroke.js` reads the skeleton as a graph — near junctions merged (4.5 × half stroke width), arms at a junction paired straightest first (≥ 66°), corners split chains (square corners end a stroke, pointed corners stay, a ring with two corners cut for D), direction rules (cornered strokes start leftmost, smooth strokes at the top, 5/J/j high, loops counter-clockwise from the top), writing order (dots last, top, left, stems before bars), a self-crossing stroke split at its sharpest corner (4), tiny chains become dots; `stats` reports `strokes`; numbered start discs and label `Center stroke · writing order` (`js/app.js` `?v=31`, `js/stroke.js` `?v=29`, CSS `?v=26`); tests 364 (`stroke` 16). |
+| docs | `PENDINGDOCS` | Build 28 row, the Build 28 checks (Node contact sheets, dev preview host, live check) and the docs for the pen strokes |
 
 ## Docs index
 
