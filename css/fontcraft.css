@@ -448,6 +448,33 @@ select.btn { padding: 4px 6px; }
   font-size: 12px;
   font-weight: 700;
 }
+/* Build 31: the Layers panel of the letter (outlines layer and art layer). */
+.layer-row {
+  display: grid;
+  grid-template-columns: 26px auto minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+.layer-name { font-weight: 600; }
+.layer-info { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.layer-eye {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--fg);
+  cursor: pointer;
+}
+.layer-eye:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.layer-eye:disabled { opacity: 0.4; cursor: default; }
+.layer-eye .slash { display: none; }
+.layer-eye.off { color: var(--muted); }
+.layer-eye.off .slash { display: block; }
 .field {
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr);

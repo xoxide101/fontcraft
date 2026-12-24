@@ -157,6 +157,7 @@
     showGrid: true, // Build 23: the font-unit grid reference on the canvas
     showStroke: true, // Build 27: the center stroke line on the canvas
     strokeLine: 'shape', // Build 30: kind of center line: 'shape' (true shape) or 'follow' (pen path for calligraphy)
+    showOutlines: true, // Build 31: the outlines of the letter are shown (Layers panel); the art layer is separate
     ribbonOpen: true, // Build 27: the ribbon is shown (Ctrl+F1 collapses it)
     refFont: '', // Build 23: built-in reference font id ('' = none)
     selectedShape: null, // Build 23: picked shape (contour index) on the canvas
@@ -529,6 +530,11 @@
         { label: 'Line: true shape', cmd: 'line-shape', hint: 'The line that shows the true shape: lines stop where they meet, and square corners end a stroke (A, E, K)', check: function () { return state.strokeLine === 'shape'; } },
         { label: 'Line: follow (calligraphy)', cmd: 'line-follow', hint: 'The line to follow with a brush or nib: the pen path in writing order (e, 3 and r differ from the true shape)', check: function () { return state.strokeLine === 'follow'; } },
         { sep: true },
+        { label: 'Apply line to art layer', cmd: 'art-apply', hint: 'Put a copy of the center line in the art layer of this letter: a layer separate from the outlines, saved with the project' },
+        { label: 'Refresh art layer from outlines', cmd: 'art-refresh', hint: 'Copy the center line into the art layer again, for example after the outlines change' },
+        { label: 'Remove art layer', cmd: 'art-remove', hint: 'Delete the art layer of this letter; the outlines stay' },
+        { label: 'Show outlines', cmd: 'outlines', hint: 'Show or hide the outlines of the letter (see the art layer alone)', check: function () { return state.showOutlines; } },
+        { sep: true },
         { label: 'Preview…', cmd: 'preview', hint: 'Tester, Waterfall and Compare with the font from this project' },
         { label: 'Languages…', cmd: 'languages', hint: 'Language coverage: the characters each language needs, what is missing, and Generate (Shift Languages)' },
         { label: 'Appearance…', cmd: 'appearance', hint: 'Colour theme, accent colour and interface font: System, Light, Dark, Solarized Light, Dracula, Nord, Gruvbox, One Dark, GitHub Light, Tokyo Night, Catppuccin Mocha or Rosé Pine Dawn' },
@@ -709,6 +715,10 @@
       case 'stroke': toggleStroke(); break;
       case 'line-shape': setStrokeLine('shape'); break;
       case 'line-follow': setStrokeLine('follow'); break;
+      case 'art-apply': applyLineToArt(); break;
+      case 'art-refresh': refreshArtFromLine(); break;
+      case 'art-remove': removeArt(); break;
+      case 'outlines': toggleOutlines(); break;
       case 'ribbon': toggleRibbon(); break;
       case 'fit': fitView(); break;
       case 'grid': toggleGrid(); break;
@@ -1422,6 +1432,12 @@
   function strokeOnFlash() {
     const name = strokeLabel();
     const glyph = currentGlyph();
+    // Build 31: when the letter has an art layer, the layer is the line.
+    const art = glyphArt(glyph);
+    if (art) {
+      if (!art.visible) return 'The art layer is hidden. Show it in Layers to see the line.';
+      return 'Line on: ' + (art.line === 'follow' ? 'follow line' : 'true shape line') + ' in the art layer: ' + artFlash(art) + '. A fixed copy; the outlines are separate.';
+    }
     const paths = glyph && glyph.contours.length ? strokeFor(glyph) : [];
     const st = Stroke.stats(paths);
     if (!st.paths) {
@@ -1442,8 +1458,13 @@
 
   function toggleStroke() {
     state.showStroke = !state.showStroke;
+    const art = glyphArt(currentGlyph());
+    if (state.showStroke && art && !art.visible) {
+      mutate(function () { art.visible = true; });
+    }
     syncMenuChecks();
     updateRibbon();
+    updateLayersPanel();
     drawGlyphCanvas();
     scheduleSave();
     if (!state.showStroke) { flash(strokeLabel() + ' off.'); return; }
@@ -1453,11 +1474,154 @@
   function setStrokeLine(line) {
     state.strokeLine = line === 'follow' ? 'follow' : 'shape';
     state.showStroke = true; // picking a kind of line shows it
+    if (glyphArt(currentGlyph())) {
+      // Build 31: the art layer is a fixed copy; Refresh copies the new line.
+      syncMenuChecks();
+      updateRibbon();
+      drawGlyphCanvas();
+      scheduleSave();
+      flash((state.strokeLine === 'follow' ? 'Follow line' : 'True shape line') + ' selected. Use Refresh in Layers to copy it into the art layer.');
+      return;
+    }
     syncMenuChecks();
     updateRibbon();
     drawGlyphCanvas();
     scheduleSave();
     flash(strokeOnFlash());
+  }
+
+  // ---- Build 31: the art layer of a letter ----
+
+  /* The art layer of a glyph, or null. It is stored apart from the outlines
+   * (glyph.art) and font export never reads it. */
+  function glyphArt(glyph) {
+    return glyph && glyph.art && Array.isArray(glyph.art.strokes) && glyph.art.strokes.length ? glyph.art : null;
+  }
+
+  function copyLinePaths(paths) {
+    return paths.map(function (path) {
+      return { closed: !!path.closed, points: path.points.map(function (q) { return { x: q.x, y: q.y }; }) };
+    });
+  }
+
+  function artLineName(art) {
+    return art.line === 'follow' ? 'Follow line' : 'True shape line';
+  }
+
+  function artFlash(art) {
+    const st = Stroke.stats(art.strokes);
+    return st.strokes + (st.strokes === 1 ? ' stroke' : ' strokes') +
+      (st.dots ? ' and ' + st.dots + (st.dots === 1 ? ' dot' : ' dots') : '') + ' · ' +
+      st.length.toLocaleString('en-US') + ' units';
+  }
+
+  /* Copy the live center line into the art layer of this letter (one Undo
+   * step). The outlines are not touched. */
+  function applyLineToArt() {
+    const glyph = currentGlyph();
+    if (!glyph) { flash('This character has no outlines yet: draw outlines first.'); return; }
+    if (glyphArt(glyph)) { flash('This letter has an art layer. Use Refresh to copy the line again, or Remove to delete the layer.'); return; }
+    const paths = copyLinePaths(strokeFor(glyph));
+    if (!paths.length) { flash('This letter has no line yet: draw outlines first.'); return; }
+    const target = editableGlyph();
+    const line = state.strokeLine === 'follow' ? 'follow' : 'shape';
+    mutate(function () {
+      target.art = { name: 'Art', visible: true, line: line, strokes: paths };
+    });
+    state.showStroke = true;
+    syncMenuChecks();
+    updateRibbon();
+    refresh();
+    scheduleSave();
+    flash('Line applied to the art layer: ' + artFlash(glyphArt(currentGlyph())) + '. The layer is saved with this letter; the outlines are unchanged.');
+  }
+
+  /* Copy the center line into the art layer again (for example after the
+   * outlines changed). The outlines are not touched. */
+  function refreshArtFromLine() {
+    const glyph = currentGlyph();
+    const art = glyphArt(glyph);
+    if (!art) { flash('This letter has no art layer yet. Use Apply line to make one.'); return; }
+    const paths = copyLinePaths(strokeFor(glyph));
+    if (!paths.length) { flash('This letter has no line to copy: draw outlines first.'); return; }
+    const line = state.strokeLine === 'follow' ? 'follow' : 'shape';
+    mutate(function () {
+      art.strokes = paths;
+      art.line = line;
+      art.visible = true;
+    });
+    state.showStroke = true;
+    syncMenuChecks();
+    updateRibbon();
+    refresh();
+    scheduleSave();
+    flash('Art layer refreshed from the outlines (' + artLineName(art) + '): ' + artFlash(art) + '. The outlines are unchanged.');
+  }
+
+  function removeArt() {
+    const glyph = currentGlyph();
+    const art = glyphArt(glyph);
+    if (!art) { flash('This letter has no art layer.'); return; }
+    mutate(function () { delete glyph.art; });
+    syncMenuChecks();
+    updateRibbon();
+    refresh();
+    scheduleSave();
+    flash('Art layer removed. The live center line is back; the outlines were never changed.');
+  }
+
+  function toggleArt() {
+    const art = glyphArt(currentGlyph());
+    if (!art) { flash('This letter has no art layer yet. Use Apply line to make one.'); return; }
+    const show = !art.visible;
+    mutate(function () { art.visible = show; });
+    if (show) state.showStroke = true;
+    syncMenuChecks();
+    updateRibbon();
+    refresh();
+    scheduleSave();
+    flash(show ? 'Art layer shown: ' + artFlash(art) + '.' : 'Art layer hidden. The outlines are unchanged.');
+  }
+
+  function toggleOutlines() {
+    state.showOutlines = !state.showOutlines;
+    syncMenuChecks();
+    updateLayersPanel();
+    drawGlyphCanvas();
+    flash(state.showOutlines ? 'Outlines shown.' : 'Outlines hidden: only the art layer shows.');
+  }
+
+  function updateLayersPanel() {
+    if (!$('layers-block')) return;
+    const glyph = currentGlyph();
+    const art = glyphArt(glyph);
+    const shapes = glyph ? glyph.contours.length : 0;
+    $('layer-outlines-info').textContent = shapes ? shapes + (shapes === 1 ? ' shape' : ' shapes') : 'none yet';
+    const eyeO = $('layer-outlines-eye');
+    eyeO.disabled = !glyph;
+    eyeO.classList.toggle('off', !state.showOutlines);
+    eyeO.setAttribute('aria-pressed', state.showOutlines ? 'true' : 'false');
+    eyeO.title = state.showOutlines ? 'Hide the outlines (see the art layer alone)' : 'Show the outlines';
+    const eyeA = $('layer-art-eye');
+    eyeA.disabled = !art;
+    eyeA.classList.toggle('off', !(art && art.visible));
+    eyeA.setAttribute('aria-pressed', art && art.visible ? 'true' : 'false');
+    eyeA.title = art && art.visible ? 'Hide the art layer' : 'Show the art layer';
+    $('layer-art-row').classList.toggle('empty', !art);
+    if (art) {
+      const st = Stroke.stats(art.strokes);
+      $('layer-art-info').textContent = art.name + ' · ' + artLineName(art) + ' · ' + st.strokes +
+        (st.strokes === 1 ? ' stroke' : ' strokes') + (art.visible ? '' : ' · hidden');
+    } else {
+      $('layer-art-info').textContent = 'No layer yet';
+    }
+    $('layer-apply').hidden = !!art;
+    $('layer-apply-btn').hidden = !!art;
+    $('layer-refresh').hidden = !art;
+    $('layer-remove').hidden = !art;
+    $('layer-hint').textContent = art
+      ? 'The art layer is a fixed copy, saved with this letter and never exported. Refresh copies the line again; the outlines are never changed.'
+      : 'Apply line copies the center line into the art layer: a layer separate from the outlines, saved with this letter and never exported.';
   }
 
   function applyRibbon() {
@@ -4118,7 +4282,7 @@
     // Built-in reference font: a faint ghost of the picked character behind
     // the outlines (Default fonts… › Reference).
     let refGhostDrawn = false;
-    if (glyph && ref.sfnt) {
+    if (state.showOutlines && glyph && ref.sfnt) {
       const k = (font.unitsPerEm || 1000) / (ref.sfnt.unitsPerEm || 1000);
       const rgid = ref.sfnt.hasCp(state.picked) ? ref.sfnt.gidForCp(state.picked) : 0;
       const rcontours = rgid ? ref.sfnt.contours(rgid) : [];
@@ -4148,7 +4312,7 @@
     }
 
     // The outlines of the glyph.
-    if (glyph && glyph.contours.length) {
+    if (state.showOutlines && glyph && glyph.contours.length) {
       ctx.save();
       ctx.beginPath();
       for (const nodes of glyph.contours) traceContour(ctx, nodes, map);
@@ -4162,7 +4326,7 @@
     }
 
     // The picked shape: a soft accent wash and a dashed outline around it.
-    if (glyph && state.selectedShape != null && glyph.contours[state.selectedShape]) {
+    if (state.showOutlines && glyph && state.selectedShape != null && glyph.contours[state.selectedShape]) {
       ctx.save();
       ctx.beginPath();
       traceContour(ctx, glyph.contours[state.selectedShape], map);
@@ -4183,9 +4347,16 @@
     // where each stroke starts. It is hidden while a drag changes the outlines
     // and returns when the drag ends. Build 30: the line is the true shape
     // line or, with the Follow line option, the pen path for calligraphy.
+    // Build 31: when the letter has an art layer, the layer is the line: a
+    // fixed copy, drawn when the line is on and the layer is shown, and kept
+    // still while a drag changes the outlines.
     const dragChangesGlyph = gesture && gesture.kind !== 'pan';
-    if (state.showStroke && glyph && glyph.contours.length && !dragChangesGlyph) {
-      const paths = strokeFor(glyph);
+    const art = glyph ? glyphArt(glyph) : null;
+    const linePaths = !state.showStroke || !glyph ? []
+      : (art ? (art.visible ? art.strokes : [])
+        : (glyph.contours.length && !dragChangesGlyph ? strokeFor(glyph) : []));
+    if (linePaths.length) {
+      const paths = linePaths;
       if (paths.length) {
         const traceStrokePath = function (path) {
           const pts = path.points;
@@ -4272,7 +4443,7 @@
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.fillStyle = col.accent;
-        ctx.fillText(state.strokeLine === 'follow' ? 'Follow line · writing order' : 'Center stroke · writing order', left + 12, top + 10 + (refGhostDrawn ? 16 : 0));
+        ctx.fillText(art ? 'Art layer · writing order' : (state.strokeLine === 'follow' ? 'Follow line · writing order' : 'Center stroke · writing order'), left + 12, top + 10 + (refGhostDrawn ? 16 : 0));
         ctx.restore();
       }
     }
@@ -4356,7 +4527,7 @@
     }
 
     // Handle lines: an off-curve control joins its on-curve neighbours.
-    if (glyph) {
+    if (state.showOutlines && glyph) {
       ctx.save();
       ctx.setLineDash([]);
       ctx.strokeStyle = col.accent;
@@ -4391,7 +4562,7 @@
 
     // Shape anchors: one diamond in the middle of each outline; drag it (or
     // the inside of the shape) in the Select tool to move the whole shape.
-    if (glyph && state.tool === 'select') {
+    if (state.showOutlines && glyph && state.tool === 'select') {
       for (let c = 0; c < glyph.contours.length; c++) {
         const a = Curve.anchorOf(glyph.contours[c]);
         if (!a) continue;
@@ -4416,7 +4587,7 @@
 
     // Points of every outline. A point that rests exactly on a metric line
     // gets a soft halo; the first point of each outline has a small dot.
-    if (glyph) {
+    if (state.showOutlines && glyph) {
       const metricsList = Snap ? Snap.metricLines(state.font) : [];
       for (let c = 0; c < glyph.contours.length; c++) {
         const nodes = glyph.contours[c];
@@ -5755,6 +5926,7 @@
     $('status-mid').textContent = (font.family || 'Untitled font') + ' · ' + font.style + ' · ' + font.unitsPerEm + ' upm';
     updateCategories();
     updateSourceBlock();
+    updateLayersPanel();
     updateGlyphRows();
   }
 
@@ -8630,6 +8802,13 @@
   // Build 27: center stroke, ribbon and the Windows 11 window controls.
   $('stroke-btn').addEventListener('click', toggleStroke);
   if ($('stroke-line')) $('stroke-line').addEventListener('change', function () { setStrokeLine($('stroke-line').value); });
+  // Build 31: the Layers panel and the art layer of the letter.
+  if ($('layer-outlines-eye')) $('layer-outlines-eye').addEventListener('click', toggleOutlines);
+  if ($('layer-art-eye')) $('layer-art-eye').addEventListener('click', toggleArt);
+  if ($('layer-apply')) $('layer-apply').addEventListener('click', applyLineToArt);
+  if ($('layer-apply-btn')) $('layer-apply-btn').addEventListener('click', applyLineToArt);
+  if ($('layer-refresh')) $('layer-refresh').addEventListener('click', refreshArtFromLine);
+  if ($('layer-remove')) $('layer-remove').addEventListener('click', removeArt);
   $('ribbon-collapse').addEventListener('click', toggleRibbon);
   $('win-min').addEventListener('click', function () { setWindowState('min'); });
   $('win-max').addEventListener('click', toggleMaximize);

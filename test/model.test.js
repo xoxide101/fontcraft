@@ -299,3 +299,85 @@ test('parseFont returns null for broken or foreign text', () => {
   assert.equal(minimal.format, 'fontcraft.font');
   assert.equal(Object.keys(minimal.glyphs).length, 1);
 });
+
+test('cleanFont keeps the art layer apart from the outlines', () => {
+  const font = Model.createFont({ family: 'Art test' });
+  const glyph = Model.glyphFor(font, 65);
+  glyph.contours.push(Model.rectangleContour(50, 0, 350, 700));
+  const raw = JSON.parse(Model.serializeFont(font));
+  raw.glyphs.A.art = {
+    name: '  Ink  ',
+    visible: false,
+    line: 'follow',
+    strokes: [
+      { closed: true, points: [{ x: 10.4, y: 20.6 }, { x: 99999, y: -5 }, { x: 'bad', y: 1 }] },
+      { closed: 'yes', points: [{ x: 1, y: 2 }] },
+      { points: [{ x: 'no', y: 'no' }] },
+      'bad stroke'
+    ]
+  };
+  const clean = Model.cleanFont(raw);
+  const art = clean.glyphs.A.art;
+  assert.deepEqual(art, {
+    name: 'Ink',
+    visible: false,
+    line: 'follow',
+    strokes: [
+      { closed: true, points: [{ x: 10, y: 21 }, { x: 16384, y: -5 }] },
+      { closed: false, points: [{ x: 1, y: 2 }] }
+    ]
+  });
+  assert.deepEqual(clean.glyphs.A.contours, glyph.contours);
+  assert.deepEqual(clean.glyphs.B.contours, []);
+  assert.equal('art' in clean.glyphs.B, false);
+  do {
+    var parsed = Model.parseFont(Model.serializeFont(raw));
+    assert.deepEqual(parsed.glyphs.A.art, art);
+    assert.deepEqual(parsed.glyphs.A.contours, glyph.contours);
+  } while (false);
+});
+
+test('the art layer does not change the outlines or the bounds, and bad art is dropped', () => {
+  const font = Model.createFont();
+  const glyph = Model.glyphFor(font, 65);
+  glyph.contours.push(Model.rectangleContour(50, 0, 350, 700));
+  const raw = JSON.parse(Model.serializeFont(font));
+  raw.glyphs.A.art = {
+    name: '',
+    visible: true,
+    line: 'other',
+    strokes: [{ closed: false, points: [{ x: -4000, y: 2400 }, { x: 50, y: 0 }] }]
+  };
+  const clean = Model.cleanFont(raw);
+  assert.equal(clean.glyphs.A.art.name, 'Art');
+  assert.equal(clean.glyphs.A.art.visible, true);
+  assert.equal(clean.glyphs.A.art.line, 'shape');
+  assert.deepEqual(clean.glyphs.A.contours, glyph.contours);
+  assert.deepEqual(Model.glyphBounds(clean.glyphs.A), { xMin: 50, yMin: 0, xMax: 350, yMax: 700 });
+  raw.glyphs.A.art = { strokes: [{ points: [{ x: 'no', y: 1 }] }, { points: [] }] };
+  assert.equal('art' in Model.cleanFont(raw).glyphs.A, false);
+  raw.glyphs.A.art = { strokes: 'none' };
+  assert.equal('art' in Model.cleanFont(raw).glyphs.A, false);
+  raw.glyphs.A.art = ['x'];
+  assert.equal('art' in Model.cleanFont(raw).glyphs.A, false);
+});
+
+test('font export never reads the art layer', () => {
+  const TTF = require('../js/ttf.js');
+  const Ufo = require('../js/ufo.js');
+  const now = new Date(0);
+  const plain = Model.createFont({ family: 'Export test' });
+  Model.glyphFor(plain, 65).contours.push(Model.rectangleContour(50, 0, 350, 700));
+  Model.glyphFor(plain, 66).contours.push(Model.rectangleContour(20, 100, 400, 600));
+  const base = Model.parseFont(Model.serializeFont(plain));
+  const withArt = Model.parseFont(Model.serializeFont(base));
+  const without = Model.parseFont(Model.serializeFont(base));
+  Model.glyphFor(withArt, 65).art = {
+    name: 'Art', visible: true, line: 'follow',
+    strokes: [{ closed: false, points: [{ x: 10, y: 10 }, { x: 300, y: 650 }, { x: 500, y: 900 }] }]
+  };
+  const a = TTF.buildTTF(without, { now: now });
+  const b = TTF.buildTTF(withArt, { now: now });
+  assert.deepEqual(Array.from(b), Array.from(a));
+  assert.deepEqual(Ufo.toFiles(withArt), Ufo.toFiles(without));
+});

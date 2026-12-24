@@ -5,10 +5,14 @@
  *
  * Browser: window.FontCraftModel.  Node: require('./js/model.js').
  *
- * A glyph is { name, cp, advance, contours }.  A contour is a list of nodes
- * { x, y, on } in font units; a closed contour joins the last node to the
- * first.  "on" is true for an on-curve point and false for a quadratic
+ * A glyph is { name, cp, advance, contours, art? }.  A contour is a list of
+ * nodes { x, y, on } in font units; a closed contour joins the last node to
+ * the first.  "on" is true for an on-curve point and false for a quadratic
  * off-curve control point, as TrueType uses.
+ *
+ * Build 31: a glyph can also have an art layer, { name, visible, line,
+ * strokes }.  It is separate from the outlines in every way: font export
+ * never reads it, and every tool that changes the outlines ignores it.
  */
 (function (root, factory) {
   const api = factory();
@@ -34,6 +38,8 @@
     glyphs: 4096,
     contours: 128,
     nodesPerContour: 2048,
+    artStrokes: 128,
+    artPoints: 2048,
     advance: 16384,
     coordinate: 16384,
     unitsPerEm: { min: 16, max: 16384 },
@@ -249,6 +255,43 @@
     };
   }
 
+  /* Build 31: the art layer. Strokes are open or closed lists of plain
+   * points { x, y } (for example the center line, a brush path or a style). */
+  function cleanArtPoint(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const x = Number(raw.x);
+    const y = Number(raw.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+    return {
+      x: clampInt(x, -LIMITS.coordinate, LIMITS.coordinate, 0),
+      y: clampInt(y, -LIMITS.coordinate, LIMITS.coordinate, 0)
+    };
+  }
+
+  function cleanArt(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    if (!Array.isArray(raw.strokes)) return null;
+    const strokes = [];
+    for (const stroke of raw.strokes) {
+      if (strokes.length >= LIMITS.artStrokes) break;
+      if (!stroke || typeof stroke !== 'object' || !Array.isArray(stroke.points)) continue;
+      const points = [];
+      for (const rawPoint of stroke.points) {
+        if (points.length >= LIMITS.artPoints) break;
+        const point = cleanArtPoint(rawPoint);
+        if (point) points.push(point);
+      }
+      if (points.length) strokes.push({ closed: stroke.closed === true, points: points });
+    }
+    if (!strokes.length) return null;
+    return {
+      name: cleanText(raw.name, 40, 'Art'),
+      visible: raw.visible !== false,
+      line: raw.line === 'follow' ? 'follow' : 'shape',
+      strokes: strokes
+    };
+  }
+
   function cleanGlyph(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const cp = raw.cp === null || raw.cp === undefined ? null : raw.cp;
@@ -274,6 +317,8 @@
         if (nodes.length) glyph.contours.push(nodes);
       }
     }
+    const art = cleanArt(raw.art);
+    if (art) glyph.art = art;
     return glyph;
   }
 
@@ -387,6 +432,7 @@
     rectangleContour: rectangleContour,
     ellipseContour: ellipseContour,
     glyphBounds: glyphBounds,
+    cleanArt: cleanArt,
     cleanFont: cleanFont,
     serializeFont: serializeFont,
     parseFont: parseFont
