@@ -1065,6 +1065,30 @@ Built in Builds 2–10 (marked ✓); the rest come in later builds.
     **Refresh** redraws with the brush saved in the art layer. The outlines are
     never changed and font export ignores the layer.
 
+49. ✓ **Card behind the letter for the art layer (Build 34):** the second art style
+    puts a card behind the letter, built from the bounds of the outlines
+    (`js/card.js`, `FontCraftCard.card(box, { pad, radius, border, pattern })`).
+    The inner rectangle is the bounds plus **Pad** (0 to 300 units, default
+    80); a frame of **Border** width (0 to 80 units, default 24) sits outside
+    it, and the corners are rounded by **Corner** (0 to 240 units, default
+    60). Inside the frame is a **Pattern** — `Stripes` (horizontal bars cut to
+    the rounded frame), `Dots` (a round dot grid), `Checks` (a gingham board)
+    or `None` — with the cell size scaled to the card, so at most about 96
+    pattern shapes. The frame is one ring path (outer loop and a hole of
+    opposite winding); every shape is a closed filled path. The Layers panel
+    has a **Card** block (Pad, Corner, Border sliders, a Pattern list and
+    **Card to art layer**, also the ribbon **Card** button and View › `Card to
+    art layer` / `art-card`): it writes `glyph.art` as `{ name: 'Art',
+    visible: true, line: 'shape', style: 'card', card: { pad, radius, border,
+    pattern }, strokes }` in one Undo step and never changes the outlines. The
+    canvas draws the card behind the letter (the outlines are drawn on top)
+    with the label `Art layer · card`; the panel reads `Art · Card · N
+    shapes`. **Refresh** redraws the card around the outlines with the stored
+    settings; **Remove** deletes it. With `border: 0` and `pattern: 'none'`
+    the card has no shape (`The card made no shape: set a Border or a
+    pattern.`). The card is saved with the project and ignored by every
+    export; the settings are saved as `card` in `fontcraft.ui.v1`.
+
 ## 6. Export
 
 - **UFO package (Build 22, built):** `js/ufo.js` writes the plists and

@@ -1,6 +1,6 @@
 # FontCraft — handoff and project map
 
-Last update: December 24, 2026 (Build 33).
+Last update: December 24, 2026 (Build 34).
 
 This page is the short way into the project. It says where the work lives, what
 the app does now, how to check a change, how to ship it, and what comes next.
@@ -32,28 +32,28 @@ GitHub Pages serves the same folder that holds the code. There is no build
 output and no second copy to keep in step. A push to `main` changes the live
 site. `index.html` must stay at the repo root for Pages to find it.
 
-## State of the work (Build 33)
+## State of the work (Build 34)
 
-- `build.json`: app `fontcraft`, version 1, revision 34, build 33. The bottom
-  bar reads `Build <build>` (33); the badge reads `v1 · Build 33`. `#build-rev`
-  has a static fallback (` · Build 33`), so the build number also shows on
+- `build.json`: app `fontcraft`, version 1, revision 35, build 34. The bottom
+  bar reads `Build <build>` (34); the badge reads `v1 · Build 34`. `#build-rev`
+  has a static fallback (` · Build 34`), so the build number also shows on
   `file://`; both numbers are the build number.
-- Tests: 379, all pass (`npm test` in this folder): `model` 26, `sfnt` 7,
+- Tests: 386, all pass (`npm test` in this folder): `model` 27, `sfnt` 7,
   `ttf` 14, `vector` 8, `curve` 15, `trace` 7, `woff` 9, `spacing` 12,
   `zip` 7, `starter` 5, `send` 6, `fontlib` 20, `clean` 23, `snap` 7,
   `langs` 5, `palette` 5, `specimen` 6, `style` 5, `classify` 8, `scripts` 8,
   `backup` 6, `preflight` 6, `sourcecopy` 6, `fontinfo` 8, `cmfind` 8,
   `organize` 9, `compare` 12, `category` 9, `collection` 7, `features` 4,
   `pairing` 9, `appfont` 10, `quicklook` 11, `ufo` 11, `builtin` 4, `view` 8,
-  `unicode` 14, `imgfont` 7, `stroke` 18, `brush` 9.
+  `unicode` 14, `imgfont` 7, `stroke` 18, `brush` 9, `card` 6.
 - No build step, no backend, no API keys. Static HTML, CSS and classic JS.
   `AGENTS.md` at the repo root tells coding agents the layout, rules and ship
   steps.
 - The page still opens offline by double-click on `index.html` (classic
   scripts, no ES modules; no network calls on load). The first download of a
   Craft Fonts entry and the **Library…** dialog need a network link.
-- Module `?v=` marks: `js/app.js` at `?v=36`; `js/stroke.js` at `?v=31`; `js/brush.js` at `?v=2`;
-  `css/fontcraft.css` at `?v=28`; `js/unicode.js`, `js/imgfont.js` at `?v=24`; `js/builtin.js` at `?v=23`;
+- Module `?v=` marks: `js/app.js` at `?v=37`; `js/stroke.js` at `?v=31`; `js/brush.js` at `?v=2`; `js/card.js` at `?v=1`;
+  `css/fontcraft.css` at `?v=29`; `js/unicode.js`, `js/imgfont.js` at `?v=24`; `js/builtin.js` at `?v=23`;
   `js/quicklook.js`, `js/ufo.js`, `js/zip.js` at
   `?v=22`; `js/appfont.js` at `?v=20`; `js/compare.js`, `js/pairing.js` at
   `?v=19`; `js/category.js`, `js/collection.js` at `?v=18`; `js/fontinfo.js`,
@@ -64,8 +64,82 @@ site. `index.html` must stay at the repo root for Pages to find it.
   `?v=11`; `js/clean.js` at `?v=10`; `js/fontlib.js` at `?v=9`; `js/ttf.js`,
   `js/woff.js`, `js/spacing.js`, `js/vendor/brotli-encode.js` at `?v=8`;
   `js/starter.js`, `js/send.js` at `?v=7`; `js/vector.js`, `js/trace.js`,
-  `js/sfnt.js`, `js/view.js` at `?v=5`; `js/model.js` at `?v=7`; the rest at
-  `?v=3`. 43 classic scripts.
+  `js/sfnt.js`, `js/view.js` at `?v=5`; `js/model.js` at `?v=8`; the rest at
+  `?v=3`. 44 classic scripts.
+- Build 34 check (card behind the letter for the art layer; 386 tests pass = 348
+  + `stroke` 18 + `model` 27 + `brush` 9 + `card` 6): `npm test` 386 pass, 0
+  fail. `test/card.test.js` 6 new tests: `cleanOptions` defaults `{ pad: 80,
+  radius: 60, border: 24, pattern: 'stripes' }`, clamps pad 999 → 300, radius
+  −20 → 0, border 500 → 80, unknown pattern → `'stripes'`, rounds 12.6 → 13;
+  `the frame is a ring around the padded outlines` (box 0..400 × 0..700,
+  defaults: one path, bounds −104…504 × −104…804, 48 points, ring area 5–20 %
+  of the outer rectangle; radius 0 gives 8 points); `border 0 and pattern
+  none make a card with no shape` (`[]`), the bars alone span −80…480 ×
+  −80…760 and the first bar is cut by the corner; stripes, dots and checks
+  stay inside the inner rectangle, bars wider than 400 and under 60 tall, dots
+  round within 2 units, checks 4-point squares, each pattern at least 6 / 20
+  / 10 shapes, 128 paths at most, also for a 2000 × 200 and a 200 × 2000 box;
+  rounded corners cut the sharp corner (−104, −104) away while the bounds
+  stay the same and a radius past half is cut to half; the Hack letters A, e,
+  3, O, 8, a at 4 option sets give 1–128 int paths within ±16384, the frame
+  bounds equal the bounds plus pad and border (defaults: A 10 paths 84 points,
+  e 9, 3 12, O 11, 8 12, a 9; ring 48 points). `model` 27: `cleanArt keeps
+  the card style and its settings` (`card` clamped to 300 / 0 / 80 /
+  `checks`, round trip, bad values give the defaults, a card layer keeps no
+  `brush`, `pattern: 'none'` kept). `node --check` OK on `js/card.js`,
+  `js/model.js`, `js/app.js`. Contact sheet viewed in the dev browser
+  (canvas drawn in the page from Hack outlines, deleted): Hack A, g, e, 3, O,
+  a with stripes (defaults), dots (pad 20, corner 0, border 40) and checks
+  (pad 60, corner 120, border 16) — frame, rounded corners, pattern cut to
+  the frame, the filled letter on top of the card. Dev preview host (Hack
+  project, glyph 8 = two rectangles): badge / bottom `Build 34`, 44 local
+  scripts, `js/card.js?v=1`, `js/app.js?v=37`, `js/model.js?v=8`, CSS
+  `?v=29`, sliders `80 / 60 / 24 / stripes`; `#layer-card` → flash `Card
+  drawn in the art layer around the outlines: 1 card · pad 80 units, corner
+  60, border 24, stripes. The outlines are unchanged.`, panel `Art · Card · 9
+  shapes`, saved `art` `{ style: 'card', line: 'shape', visible: true, card:
+  { pad: 80, radius: 60, border: 24, pattern: 'stripes' }, strokes: 9 }`
+  (48-point ring + 8 bars of 4 points, 80 points, all `closed: true, fill:
+  true`), contours `4 + 4` same; screenshot viewed (stripes card behind the
+  two rectangles, label `Art layer · card`, Card block with 3 sliders, the
+  pattern list and the button, hint). Pad 40 / Corner 0 / Border 40 / Dots →
+  ui `card` 40 / 0 / 40 / `dots`; `#layer-card-btn` → flash `… pad 40 units,
+  corner 0, border 40, dots. …`, 49 shapes, 584 points; `#layer-refresh` →
+  `Art layer refreshed from the outlines (Card): 1 card · pad 40 units, corner
+  0, border 40, dots. The outlines are unchanged.`; screenshot viewed (dots,
+  square corners); eye off → `Art layer hidden. The outlines are unchanged.`,
+  ` · hidden`, on → `Art layer shown: 1 card · pad 40 units, corner 0, border
+  40, dots.`; redraw then Undo → `Undone.`, card hidden again; reload keeps
+  the card and the sliders `40 / 0 / 40 / dots`. Live (signed-in tab, Riviera
+  project, 195 glyphs; picked ☂ U+2602 = `uni2602`, 1 shape, 15 points):
+  fresh URL `index.html?b34=1`: `Riviera — FontCraft`, badge / bottom / about
+  `Build 34`, 44 local scripts, `js/model.js?v=8`, `js/stroke.js?v=31`,
+  `js/card.js?v=1`, `js/app.js?v=37`, CSS `?v=29`, `FontCraftCard` loaded,
+  sliders `80 / 60 / 24 / stripes`. `#layer-card` → flash `Card drawn in the
+  art layer around the outlines: 1 card · pad 80 units, corner 60, border 24,
+  stripes. The outlines are unchanged.`, panel `Art · Card · 8 shapes`, saved
+  `uni2602.art` `{ style: 'card', line: 'shape', visible: true, card: { pad:
+  80, radius: 60, border: 24, pattern: 'stripes' }, strokes: 8 }` (48-point
+  ring + 7 bars, 76 points, all filled), contours `15` same. Pad 120 / Corner
+  120 / Border 16 / Checks → ui `card` `{ 120, 120, 16, 'checks' }`;
+  `#layer-card-btn` → flash `… 1 card · pad 120 units, corner 120, border 16,
+  checks. The outlines are unchanged.`, 22 shapes, 132 points, contours same;
+  screenshot viewed (`tmp/live-b34.png`, deleted): the ☂ outline on a rounded
+  check card, label `Art layer · card`, panel `Art · Card · 22 shapes`.
+  `#layer-refresh` → `Art layer refreshed from the outlines (Card): 1 card ·
+  pad 120 units, corner 120, border 16, checks. The outlines are unchanged.`;
+  eye off → ` · hidden`, `Art layer hidden. The outlines are unchanged.`; on →
+  `Art layer shown: 1 card · pad 120 units, corner 120, border 16, checks.`;
+  Remove → `Art layer removed. The live center line is back; the outlines
+  were never changed.`, panel `No layer yet`, 0 art layers. Restore in the
+  same page: sliders `80 / 60 / 24 / stripes`, `U+1F601` in the Find box, 😁
+  cell clicked → picked 128513; the project string equals the backup byte for
+  byte (26,831 chars); the ui equals the backup (which holds the default
+  `card`). Fresh page `index.html?b34=2`: `Riviera — FontCraft`, Build 34,
+  picked 😁 U+1F601, 195 glyphs, 0 art layers, 😁 contours `32`, `No layer
+  yet`, sliders `80 / 60 / 24 / stripes`. curl: live `build.json` revision 35,
+  build 34; live `index.html`, `js/app.js`, `js/model.js`, `js/card.js`,
+  `css/fontcraft.css` sha256 match the repo.
 - Build 33 check (flare and curl ends for the brush; 379 tests pass = 348 +
   `stroke` 18 + `model` 26 + `brush` 9): `npm test` 379 pass, 0 fail.
   `test/brush.test.js` 3 new tests and 1 grown: `cleanOptions` defaults
@@ -2382,6 +2456,7 @@ saved in the project file.
     js/vector.js            curve flattening, Remove overlap, Subtract, Intersect, Exclude
     js/curve.js             curve and path math: Curve tool, Add/Convert/Delete point, Simplify, Flip, Rotate, shape anchors (anchorOf, movePoint)
     js/brush.js             brush ribbon for the art layer (Build 32; swash ends Build 33): the Follow line of a letter as filled ribbon paths — broad nib, down/up pressure, taper, rings, dab; flare and curl tails at the open ends
+    js/card.js              card behind the letter for the art layer (Build 34): frame ring with rounded corners, pattern of stripes, dots or checks cut to the frame, filled paths built from the bounds of the outlines
     js/stroke.js            center stroke line of a glyph (Build 27; pen strokes Build 28; lines trimmed where they meet Build 29; follow line Build 30): raster fill, Zhang-Suen thinning, spur prune, chain graph, crossing test for bridges, junction pairing, corners, cusp merge, follow-line direction, writing order, RDP + Chaikin, stats
     js/builtin.js           built-in default fonts catalogue and loader; data in js/builtin/hack-*.js (base64 TrueType, loaded on demand)
     js/unicode.js           Unicode code points, codes, ranges and the block list for Add characters (Build 24)
@@ -2422,8 +2497,9 @@ saved in the project file.
     build.json, VERSION     the build number and one note per build
     launcher.json           entry for the Craft Hub (name, icon, group, order)
     package.json            npm test -> node --test
-    test/model.test.js      26 tests for js/model.js (Build 31: art layer clean, round trip, bounds, export ignores it; Build 32: fill, brush style and settings; Build 33: flare and curl)
+    test/model.test.js      27 tests for js/model.js (Build 31: art layer clean, round trip, bounds, export ignores it; Build 32: fill, brush style and settings; Build 33: flare and curl; Build 34: card style and its settings)
     test/brush.test.js      9 tests for js/brush.js (options, thick down / thin up / along the nib, taper and points, ring winding, flare tails, curl spirals, closed strokes and dots untouched, dab, Hack ribbons with swash ends)
+    test/card.test.js       6 tests for js/card.js (options, frame ring, border 0 and pattern none, stripes / dots / checks inside the frame, rounded corners, Hack cards and bad input)
     test/sfnt.test.js       7 tests for js/sfnt.js (incl. extra name records and OS/2 facts)
     test/ttf.test.js        14 tests for js/ttf.js (incl. kern and GPOS)
     test/vector.test.js     8 tests for js/vector.js (clipper wrapper + booleans)
@@ -2551,8 +2627,8 @@ stroke cache (`strokeCache`, `strokeVersion`) stay in memory.
     cd apps/fontcraft
     open index.html                  # double-click works offline
     python3 -m http.server 8000      # or open http://localhost:8000/
-    for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/builtin.js js/unicode.js js/imgfont.js js/fontlib.js js/clean.js js/snap.js js/langs.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/category.js js/collection.js js/compare.js js/pairing.js js/appfont.js js/quicklook.js js/ufo.js js/stroke.js js/brush.js js/app.js; do node --check "$f"; done
-    npm test                         # node --test: 379 tests
+    for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/builtin.js js/unicode.js js/imgfont.js js/fontlib.js js/clean.js js/snap.js js/langs.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/category.js js/collection.js js/compare.js js/pairing.js js/appfont.js js/quicklook.js js/ufo.js js/stroke.js js/brush.js js/card.js js/app.js; do node --check "$f"; done
+    npm test                         # node --test: 386 tests
 
 Optional external check of an exported file (fontTools):
 
@@ -2654,6 +2730,7 @@ root git is a different repo: never stage or commit FontCraft there.
 | docs | `b6ac7cd` | Build 32 row, the Build 32 checks (Node tests and contact sheets, dev preview host, live check) and the docs for the brush ribbon |
 | 33 | `f2b875d` | Flare and curl swash ends for the brush ribbon: `js/brush.js` (`?v=2`) `flare`, `curl` options (0…100 %, defaults 0 / 0) — `endSwash` tail at each open end toward the nib edge direction, log spiral that closes up (`SPIRAL` 0.72, `CURL_TURN` 0.95), length `width × (0.35 + 3.0 × flare + 4.2 × curl)` capped at half the stroke, swell `1 + 1.1 × flare × sin(π × min(1, u / 0.85))`, width clamped to 1.6 × turning radius, join width `0.28 + 0.72 × (1 − curl)`; closed strokes and dots unchanged; `js/model.js` (`?v=7`) `cleanBrush` keeps `flare`, `curl`; `js/app.js` (`?v=36`) sliders `#brush-flare`, `#brush-curl`, flash `, flare N%, curl N%`, state and saved `brush` include both; `index.html` two Brush rows, Build 33 (43 scripts); CSS stays `?v=28`; tests 379 (`brush` 9, `model` 26) |
 | docs | `a6acba4` | Build 33 row, the Build 33 checks (Node tests and contact sheets, dev preview host, live check with the Riviera restore) and the docs for the flare and curl ends |
+| 34 | `cda6db1` | Card behind the letter for the art layer: new `js/card.js` (`?v=1`, `FontCraftCard.card(box, { pad, radius, border, pattern })` — rounded frame ring (outer loop + hole) around the outlines plus pad, pattern of stripes / dots / checks cut to the rounded inner rectangle, cell scaled to the card, ints; defaults 80 / 60 / 24 / stripes); `js/model.js` (`?v=8`) `cleanCard`, `cleanArt` keeps `style: 'card'` and `card`; `js/app.js` (`?v=37`) `state.card` (saved as `card` in `fontcraft.ui.v1`), `cardOptions`, `setCard`, `applyCardToArt`, card refresh, `drawArtFills` helper, card drawn behind the outlines, label `Art layer · card`, sliders `#card-pad`, `#card-radius`, `#card-border`, list `#card-pattern`, `#layer-card`, ribbon `#layer-card-btn`, View `art-card`; CSS `?v=29` (44 scripts); tests 386 (`card` 6, `model` 27) |
 
 ## Docs index
 

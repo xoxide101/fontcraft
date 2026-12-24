@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 24, 2026 (Build 33).
+Last update: December 24, 2026 (Build 34).
 
 FontCraft keeps the font project in one plain object and loads its scripts as
 classic UMD-style files: in the browser each sets a `window.FontCraft*`
@@ -15,6 +15,7 @@ global; in Node `require('./js/…')` returns the same API.
 | `js/curve.js` | `window.FontCraftCurve` | `require('./js/curve.js')` |
 | `js/stroke.js` | `window.FontCraftStroke` | `require('./js/stroke.js')` |
 | `js/brush.js` | `window.FontCraftBrush` | `require('./js/brush.js')` |
+| `js/card.js` | `window.FontCraftCard` | `require('./js/card.js')` |
 | `js/trace.js` | `window.FontCraftTrace` | `require('./js/trace.js')` |
 | `js/vendor/craft-polyclip.js` | `window.polygonClipping` | `require('./js/vendor/craft-polyclip.js')` |
 | `js/craft-fonts.js` | `window.FontCraftCatalog` | `require('./js/craft-fonts.js')` |
@@ -47,7 +48,7 @@ global; in Node `require('./js/…')` returns the same API.
 Script order in `index.html`: model, sfnt, ttf, vendor/craft-polyclip, vector,
 curve, trace, craft-fonts, view, vendor/brotli-encode, woff, spacing, zip,
 starter, send, fontlib, clean, snap, langs, palette, specimen, style,
-classify, scripts, backup, preflight, sourcecopy, fontinfo, cmfind, organize, compare, stroke (Build 27; pen strokes Build 28; lines trimmed where they meet Build 29; follow line Build 30; art layer Build 31; brush ribbon Build 32; swash ends Build 33), app.
+classify, scripts, backup, preflight, sourcecopy, fontinfo, cmfind, organize, compare, stroke (Build 27; pen strokes Build 28; lines trimmed where they meet Build 29; follow line Build 30; art layer Build 31; brush ribbon Build 32; swash ends Build 33; card Build 34), app.
 
 ## `js/model.js`
 
@@ -80,8 +81,9 @@ classify, scripts, backup, preflight, sourcecopy, fontinfo, cmfind, organize, co
 | `rectangleContour(x0, y0, x1, y1)` | node[] | Closed rectangle, 4 on-curve nodes, clockwise (y up), clamped |
 | `ellipseContour(cx, cy, rx, ry)` | node[] | Closed ellipse: 4 on-curve points + 4 off-curve controls, clockwise |
 | `glyphBounds(glyph)` | `{ xMin, yMin, xMax, yMax }` or `null` | Box around all contour nodes (the art layer is ignored) |
-| `cleanArt(raw)` | art or `null` | Build 31: the art layer `{ name, visible, line, strokes }`; `name` ≤ 40 chars (default `Art`), `visible` default true, `line` `'shape'` or `'follow'`, at most 128 strokes × 2048 points `{ x, y }` clamped to ±16384; `null` when it has no stroke. Build 32: a stroke keeps `fill: true` (only when true); `style: 'brush'` adds `brush` |
+| `cleanArt(raw)` | art or `null` | Build 31: the art layer `{ name, visible, line, strokes }`; `name` ≤ 40 chars (default `Art`), `visible` default true, `line` `'shape'` or `'follow'`, at most 128 strokes × 2048 points `{ x, y }` clamped to ±16384; `null` when it has no stroke. Build 32: a stroke keeps `fill: true` (only when true); `style: 'brush'` adds `brush`; Build 34: `style: 'card'` adds `card` |
 | `cleanBrush(raw)` | `{ nib, width, thin, flare, curl }` | Build 32: brush settings: `nib` 0…180, `width` 10…400 (whole numbers), `thin` 0…0.8 rounded to 2 places; defaults 30 / 70 / 0.2. Build 33: `flare` and `curl` 0…100 (whole percents), defaults 0 / 0 |
+| `cleanCard(raw)` | `{ pad, radius, border, pattern }` | Build 34: card settings: `pad` 0…300, `radius` 0…240, `border` 0…80 (whole numbers; defaults 80 / 60 / 24), `pattern` `'none'`, `'stripes'`, `'dots'` or `'checks'` (default `'stripes'`) |
 | `cleanFont(raw)` | font or `null` | Check and clamp a project; keeps a native `unitsPerEm`, clamps metrics to `min(32767, upm × 2)`, validates `designer`, `licence`, `source`, and each glyph's art layer |
 | `serializeFont(font)` | string | Clean, then write pretty JSON |
 | `parseFont(text)` | font or `null` | Read `.fontcraft.json` text |
@@ -123,6 +125,10 @@ ribbons are), and the art layer may be a style: `"style": "brush"` with
 `"brush": { "nib": 30, "width": 70, "thin": 0.2 }` (nib degrees, width in
 font units, thin as a part of the width). Other style names are dropped.
 Build 33 adds `flare` and `curl` (0…100 whole percents) to `brush`.
+Build 34 adds the second style: `"style": "card"` with `"card": { "pad": 80,
+"radius": 60, "border": 24, "pattern": "stripes" }` (pad, corner radius and
+border in font units; pattern `none`, `stripes`, `dots` or `checks`). A card
+layer keeps no `brush`, and a brush layer keeps no `card`.
 
 ## `js/sfnt.js`
 
@@ -404,6 +410,22 @@ sliders `#brush-flare` and `#brush-curl`, and `…, flare N%, curl N%` (only
 when not 0) in `brushFlash`; `applyBrushToArt` passes both to `Brush.ribbon`
 and to the stored `art.brush`.
 
+Build 34 adds the card: `applyCardToArt()` (`Card to art layer`, the ribbon
+`#layer-card-btn` and View › `Card to art layer` / `art-card`) takes
+`Model.glyphBounds(glyph)` as `{ x0: xMin, y0: yMin, x1: xMax, y1: yMax }`,
+`Card.card(box, cardOptions())` makes the paths, and one `mutate` sets
+`glyph.art = { name: 'Art', visible: true, line: 'shape', style: 'card',
+card: { pad, radius, border, pattern }, strokes }` (one Undo step).
+`refreshArtFromLine()` redraws a card layer around the outlines with its
+stored `art.card`; `cardOptions()` / `setCard()` read and clamp `state.card`
+(saved as `card` in `fontcraft.ui.v1`); `cardFlash` / `artFlash` /
+`artLineName` / `updateLayersPanel` name card layers (`Art · Card · N
+shapes`, flash `Card drawn in the art layer around the outlines: 1 card ·
+pad P units, corner R, border B, stripes. The outlines are unchanged.`).
+`drawArtFills(ctx, map, paths, col)` holds the filled-path drawing; for a
+card layer `drawGlyphCanvas` calls it behind the outlines (the letter is
+drawn on top) and labels the layer `Art layer · card`.
+
 ## `js/brush.js`
 
 The brush ribbon for the art layer (Build 32; swash ends Build 33).
@@ -461,6 +483,44 @@ paths in font units. Fresh JavaScript, no copied code.
   8. Coordinates are rounded to whole font units; loops with fewer than 3
      points or area < 2 are dropped.
 - `flatten(points, closed)` is exported for tests; `ribbon` is deterministic.
+
+## `js/card.js`
+
+The card behind the letter for the art layer (Build 34).
+
+Node `require('./js/card.js')` (no other module needed). It takes the bounds
+of the outlines and returns closed, filled paths in font units for the art
+layer: `[{ closed: true, fill: true, points: [{ x, y }] }]`. It never reads
+or changes the outlines.
+
+- `DEFAULTS` `{ pad: 80, radius: 60, border: 24, pattern: 'stripes' }`;
+  `LIMITS` `{ pad: [0, 300], radius: [0, 240], border: [0, 80] }`; `PATTERNS`
+  `['none', 'stripes', 'dots', 'checks']`; `cleanOptions(options)` rounds and
+  clamps the numbers and keeps a known pattern (anything else is `'stripes'`).
+- `card(box, options)` with `box = { x0, y0, x1, y1 }` (the bounds of the
+  outlines) returns the paths:
+  1. **Inner rectangle:** the box plus `pad`. **Outer rectangle:** the inner
+     one plus `border` on each side.
+  2. **Frame** (`border > 0`): one closed path, the outer rounded rectangle
+     (`roundedRect`, `ARC_STEPS` 5 samples per corner, radius cut to half the
+     shorter side, 4 corners when the radius is 0) followed by the inner
+     rounded rectangle with the opposite winding, so the frame fills with a
+     hole. The inner radius is `max(0, radius − border)`.
+  3. **Pattern** (`pattern` not `none`): shapes inside the inner rectangle,
+     cut to its rounded corners. Cell size `cell = max(24, round(min(w, h) /
+     7), ceil(sqrt(w × h / 96)))`, at most about 96 cells.
+     - `stripes`: horizontal bars `max(6, round(cell / 2))` tall, one cell
+       apart from the bottom; each bar is inset by the corner gap at its top
+       and bottom (`insetAt`).
+     - `dots`: a `cols × rows` grid (`cols = floor(w / cell)`) of 12-point
+       discs of radius `max(4, round(0.22 × min(cw, ch)))`, kept when the
+       disc fits inside the rounded rectangle with 6 units to spare
+       (`insideRounded`).
+     - `checks`: one square in two of a gingham board, 3 units of gap, kept
+       when all four corners are inside the rounded rectangle.
+  4. Paths with fewer than 3 points or area < 2 are dropped; coordinates are
+     whole font units clamped to ±16384. A box with no size returns `[]`, and
+     so does a card with `border: 0` and `pattern: 'none'`.
 
 ## `js/trace.js`
 
@@ -1525,4 +1585,9 @@ thin }`, thin in percent) to `fontcraft.ui.v1`; the ribbons live in
 after `js/stroke.js` and before `js/app.js`), `js/app.js` is `?v=35` and the
 CSS is `?v=28`. Build 33 adds `flare` and `curl` to `brush` in
 `fontcraft.ui.v1` and in `glyph.art`; `js/brush.js` is `?v=2`, `js/model.js`
-is `?v=7`, `js/app.js` is `?v=36`; the CSS stays `?v=28`.
+is `?v=7`, `js/app.js` is `?v=36`; the CSS stays `?v=28`. Build 34 adds
+`card` (`{ pad, radius, border, pattern }`, defaults 80 / 60 / 24 /
+`'stripes'`) to `fontcraft.ui.v1` and `style: 'card'` with `card` to
+`glyph.art`; `js/card.js` is `?v=1` (loaded after `js/brush.js` and before
+`js/app.js`), `js/model.js` is `?v=8`, `js/app.js` is `?v=37` and the CSS is
+`?v=29`.
