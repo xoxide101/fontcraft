@@ -79,6 +79,7 @@
   const ImgFont = window.FontCraftImgFont;
   // Build 27: the center stroke line of a glyph.
   const Stroke = window.FontCraftStroke;
+  const Brush = window.FontCraftBrush; // Build 32: brush ribbon for the art layer (js/brush.js)
   // Build 18: font collections, the category of a font file and its GSUB features (tuna-fonts).
   const Collection = window.FontCraftCollection;
   const Category = window.FontCraftCategory;
@@ -158,6 +159,7 @@
     showStroke: true, // Build 27: the center stroke line on the canvas
     strokeLine: 'shape', // Build 30: kind of center line: 'shape' (true shape) or 'follow' (pen path for calligraphy)
     showOutlines: true, // Build 31: the outlines of the letter are shown (Layers panel); the art layer is separate
+    brush: { nib: 30, width: 70, thin: 20 }, // Build 32: brush for the art layer: nib angle (deg), width (units), thin (percent of width)
     ribbonOpen: true, // Build 27: the ribbon is shown (Ctrl+F1 collapses it)
     refFont: '', // Build 23: built-in reference font id ('' = none)
     selectedShape: null, // Build 23: picked shape (contour index) on the canvas
@@ -531,6 +533,7 @@
         { label: 'Line: follow (calligraphy)', cmd: 'line-follow', hint: 'The line to follow with a brush or nib: the pen path in writing order (e, 3 and r differ from the true shape)', check: function () { return state.strokeLine === 'follow'; } },
         { sep: true },
         { label: 'Apply line to art layer', cmd: 'art-apply', hint: 'Put a copy of the center line in the art layer of this letter: a layer separate from the outlines, saved with the project' },
+        { label: 'Brush to art layer', cmd: 'art-brush', hint: 'Draw the Follow line as a brush ribbon into the art layer: thick downstrokes, thin upstrokes. Nib angle, width and thin are in the Layers panel' },
         { label: 'Refresh art layer from outlines', cmd: 'art-refresh', hint: 'Copy the center line into the art layer again, for example after the outlines change' },
         { label: 'Remove art layer', cmd: 'art-remove', hint: 'Delete the art layer of this letter; the outlines stay' },
         { label: 'Show outlines', cmd: 'outlines', hint: 'Show or hide the outlines of the letter (see the art layer alone)', check: function () { return state.showOutlines; } },
@@ -716,6 +719,7 @@
       case 'line-shape': setStrokeLine('shape'); break;
       case 'line-follow': setStrokeLine('follow'); break;
       case 'art-apply': applyLineToArt(); break;
+      case 'art-brush': applyBrushToArt(); break;
       case 'art-refresh': refreshArtFromLine(); break;
       case 'art-remove': removeArt(); break;
       case 'outlines': toggleOutlines(); break;
@@ -911,6 +915,7 @@
         gridCols: state.gridCols,
         grid: state.showGrid, ref: state.refFont,
         stroke: state.showStroke, line: state.strokeLine, ribbon: state.ribbonOpen,
+        brush: { nib: state.brush.nib, width: state.brush.width, thin: state.brush.thin },
         trace: { preset: t.preset, threshold: t.threshold, paths: t.paths, corners: t.corners, noise: t.noise, snap: t.snap, preview: t.preview }
       }));
     } catch (err) {
@@ -937,6 +942,10 @@
         if (typeof ui.grid === 'boolean') state.showGrid = ui.grid;
         if (typeof ui.stroke === 'boolean') state.showStroke = ui.stroke;
         if (ui.line === 'shape' || ui.line === 'follow') state.strokeLine = ui.line;
+        if (ui.brush && typeof ui.brush === 'object') {
+          const br = Brush.cleanOptions({ nib: ui.brush.nib, width: ui.brush.width, thin: Number(ui.brush.thin) / 100 });
+          state.brush = { nib: Math.round(br.nib), width: clamp(Math.round(br.width), 20, 300), thin: clamp(Math.round(br.thin * 100), 0, 60) };
+        }
         if (typeof ui.ribbon === 'boolean') state.ribbonOpen = ui.ribbon;
         if (typeof ui.ref === 'string' && typeof Builtin !== 'undefined' && Builtin.find(ui.ref)) state.refFont = ui.ref;
         if (ui.trace && typeof ui.trace === 'object') {
@@ -1409,8 +1418,9 @@
 
   /* The center stroke line of a glyph. Cached until the outlines change:
    * refresh() bumps strokeVersion after every edit, undo, redo and pick. */
-  function strokeFor(glyph) {
-    const line = state.strokeLine === 'follow' ? 'follow' : 'shape';
+  function strokeFor(glyph, kind) {
+    // Build 32: kind forces a line ('follow' for the brush); otherwise the picked kind is used.
+    const line = (kind || state.strokeLine) === 'follow' ? 'follow' : 'shape';
     const key = state.picked + ':' + strokeVersion + ':' + line;
     if (strokeCache.key === key) return strokeCache.paths;
     let paths = [];
@@ -1436,7 +1446,8 @@
     const art = glyphArt(glyph);
     if (art) {
       if (!art.visible) return 'The art layer is hidden. Show it in Layers to see the line.';
-      return 'Line on: ' + (art.line === 'follow' ? 'follow line' : 'true shape line') + ' in the art layer: ' + artFlash(art) + '. A fixed copy; the outlines are separate.';
+      const what = art.style === 'brush' ? 'brush ribbon' : (art.line === 'follow' ? 'follow line' : 'true shape line');
+      return 'Line on: ' + what + ' in the art layer: ' + artFlash(art) + '. A fixed copy; the outlines are separate.';
     }
     const paths = glyph && glyph.contours.length ? strokeFor(glyph) : [];
     const st = Stroke.stats(paths);
@@ -1474,13 +1485,17 @@
   function setStrokeLine(line) {
     state.strokeLine = line === 'follow' ? 'follow' : 'shape';
     state.showStroke = true; // picking a kind of line shows it
-    if (glyphArt(currentGlyph())) {
+    const art = glyphArt(currentGlyph());
+    if (art) {
       // Build 31: the art layer is a fixed copy; Refresh copies the new line.
       syncMenuChecks();
       updateRibbon();
       drawGlyphCanvas();
       scheduleSave();
-      flash((state.strokeLine === 'follow' ? 'Follow line' : 'True shape line') + ' selected. Use Refresh in Layers to copy it into the art layer.');
+      const name = state.strokeLine === 'follow' ? 'Follow line' : 'True shape line';
+      flash(art.style === 'brush'
+        ? name + ' selected. The art layer is a brush drawn from the Follow line; use Brush to draw it again.'
+        : name + ' selected. Use Refresh in Layers to copy it into the art layer.');
       return;
     }
     syncMenuChecks();
@@ -1505,16 +1520,71 @@
   }
 
   function artLineName(art) {
+    if (art.style === 'brush') return 'Brush';
     return art.line === 'follow' ? 'Follow line' : 'True shape line';
   }
 
+  function brushFlash(brush) {
+    return 'nib ' + brush.nib + '°, ' + brush.width + ' units wide, thin ' + Math.round(brush.thin * 100) + '%';
+  }
+
   function artFlash(art) {
+    if (art.style === 'brush') {
+      const n = art.strokes.length;
+      return n + (n === 1 ? ' ribbon' : ' ribbons') + ' · ' + brushFlash(Model.cleanBrush(art.brush));
+    }
     const st = Stroke.stats(art.strokes);
     if (!st.strokes) {
       return st.dots + (st.dots === 1 ? ' dot' : ' dots') + ' at the center of the filled ' + (st.dots === 1 ? 'shape' : 'shapes');
     }
     return st.strokes + (st.strokes === 1 ? ' stroke' : ' strokes') + ' · ' +
       st.length.toLocaleString('en-US') + ' units';
+  }
+
+  /* Build 32: the brush settings in the Layers panel (nib in degrees, width in
+   * font units, thin in percent of the width). */
+  function brushOptions() {
+    const b = state.brush || {};
+    const o = Brush.cleanOptions({ nib: b.nib, width: b.width, thin: Number(b.thin) / 100 });
+    return {
+      nib: Math.round(o.nib),
+      width: clamp(Math.round(o.width), 20, 300),
+      thin: Math.round(clamp(o.thin, 0, 0.6) * 100) / 100
+    };
+  }
+
+  function setBrush(raw) {
+    const o = Brush.cleanOptions({ nib: raw.nib, width: raw.width, thin: Number(raw.thin) / 100 });
+    state.brush = {
+      nib: Math.round(o.nib),
+      width: clamp(Math.round(o.width), 20, 300),
+      thin: clamp(Math.round(o.thin * 100), 0, 60)
+    };
+    updateLayersPanel();
+    scheduleSave();
+  }
+
+  /* Build 32: draw the Follow line of this letter as a brush ribbon into the
+   * art layer (one Undo step). The outlines are not touched. */
+  function applyBrushToArt() {
+    const glyph = currentGlyph();
+    if (!glyph) { flash('This character has no outlines yet: draw outlines first.'); return; }
+    const paths = copyLinePaths(strokeFor(glyph, 'follow'));
+    if (!paths.length) { flash('This letter has no line yet: draw outlines first.'); return; }
+    const opts = brushOptions();
+    const ribbons = Brush.ribbon(paths, { nib: opts.nib, width: opts.width, thin: opts.thin });
+    if (!ribbons.length) { flash('The brush made no ribbon from this line.'); return; }
+    const target = editableGlyph();
+    const made = { nib: opts.nib, width: opts.width, thin: opts.thin };
+    mutate(function () {
+      target.art = { name: 'Art', visible: true, line: 'follow', style: 'brush', brush: made, strokes: ribbons };
+    });
+    state.showStroke = true;
+    syncMenuChecks();
+    updateRibbon();
+    refresh();
+    scheduleSave();
+    flash('Brush drawn in the art layer from the Follow line: ' + artFlash(glyphArt(currentGlyph())) + '. The outlines are unchanged.');
   }
 
   /* Copy the live center line into the art layer of this letter (one Undo
@@ -1543,7 +1613,27 @@
   function refreshArtFromLine() {
     const glyph = currentGlyph();
     const art = glyphArt(glyph);
-    if (!art) { flash('This letter has no art layer yet. Use Apply line to make one.'); return; }
+    if (!art) { flash('This letter has no art layer yet. Use Apply line or Brush to make one.'); return; }
+    if (art.style === 'brush') {
+      // Build 32: redraw the brush ribbon from the outlines with the same brush.
+      const brushPaths = copyLinePaths(strokeFor(glyph, 'follow'));
+      if (!brushPaths.length) { flash('This letter has no line to copy: draw outlines first.'); return; }
+      const spec = Model.cleanBrush(art.brush);
+      const ribbons = Brush.ribbon(brushPaths, spec);
+      if (!ribbons.length) { flash('The brush made no ribbon from this line.'); return; }
+      mutate(function () {
+        art.strokes = ribbons;
+        art.brush = spec;
+        art.visible = true;
+      });
+      state.showStroke = true;
+      syncMenuChecks();
+      updateRibbon();
+      refresh();
+      scheduleSave();
+      flash('Art layer refreshed from the outlines (Brush): ' + artFlash(art) + '. The outlines are unchanged.');
+      return;
+    }
     const paths = copyLinePaths(strokeFor(glyph));
     if (!paths.length) { flash('This letter has no line to copy: draw outlines first.'); return; }
     const line = state.strokeLine === 'follow' ? 'follow' : 'shape';
@@ -1611,11 +1701,16 @@
     eyeA.title = art && art.visible ? 'Hide the art layer' : 'Show the art layer';
     $('layer-art-row').classList.toggle('empty', !art);
     if (art) {
-      const st = Stroke.stats(art.strokes);
-      const count = st.strokes
-        ? st.strokes + (st.strokes === 1 ? ' stroke' : ' strokes')
-        : st.dots + (st.dots === 1 ? ' dot' : ' dots');
-      $('layer-art-info').textContent = art.name + ' · ' + artLineName(art) + ' · ' + count + (art.visible ? '' : ' · hidden');
+      if (art.style === 'brush') {
+        const n = art.strokes.length;
+        $('layer-art-info').textContent = art.name + ' · Brush · ' + n + (n === 1 ? ' ribbon' : ' ribbons') + (art.visible ? '' : ' · hidden');
+      } else {
+        const st = Stroke.stats(art.strokes);
+        const count = st.strokes
+          ? st.strokes + (st.strokes === 1 ? ' stroke' : ' strokes')
+          : st.dots + (st.dots === 1 ? ' dot' : ' dots');
+        $('layer-art-info').textContent = art.name + ' · ' + artLineName(art) + ' · ' + count + (art.visible ? '' : ' · hidden');
+      }
     } else {
       $('layer-art-info').textContent = 'No layer yet';
     }
@@ -1623,9 +1718,22 @@
     $('layer-apply-btn').hidden = !!art;
     $('layer-refresh').hidden = !art;
     $('layer-remove').hidden = !art;
+    const brush = brushOptions();
+    if ($('brush-nib')) {
+      $('brush-nib').value = String(brush.nib);
+      $('brush-nib-out').textContent = brush.nib + '°';
+      $('brush-width').value = String(brush.width);
+      $('brush-width-out').textContent = String(brush.width);
+      $('brush-thin').value = String(Math.round(brush.thin * 100));
+      $('brush-thin-out').textContent = Math.round(brush.thin * 100) + '%';
+      $('layer-brush').disabled = !glyph;
+      $('layer-brush-btn').disabled = !glyph;
+    }
     $('layer-hint').textContent = art
-      ? 'The art layer is a fixed copy, saved with this letter and never exported. Refresh copies the line again; the outlines are never changed.'
-      : 'Apply line copies the center line into the art layer: a layer separate from the outlines, saved with this letter and never exported.';
+      ? (art.style === 'brush'
+        ? 'The art layer holds a brush ribbon drawn from the Follow line, saved with this letter and never exported. Refresh redraws it from the outlines with the same brush; Brush redraws it with the sliders above. The outlines are never changed.'
+        : 'The art layer is a fixed copy, saved with this letter and never exported. Refresh copies the line again; the outlines are never changed.')
+      : 'Apply line copies the center line into the art layer, or Brush draws the Follow line as a ribbon there: a layer separate from the outlines, saved with this letter and never exported.';
   }
 
   function applyRibbon() {
@@ -4360,7 +4468,33 @@
       : (art ? (art.visible ? art.strokes : [])
         : (glyph.contours.length && !dragChangesGlyph ? strokeFor(glyph) : []));
     if (linePaths.length) {
-      const paths = linePaths;
+      // Build 32: a brush layer holds filled ribbons (fill: true); draw them as
+      // filled accent shapes first, then any open line strokes on top.
+      const fillPaths = linePaths.filter(function (p) { return p.fill && p.closed && p.points.length >= 3; });
+      const paths = linePaths.filter(function (p) { return !p.fill; });
+      if (fillPaths.length) {
+        ctx.save();
+        ctx.beginPath();
+        for (const path of fillPaths) {
+          const pts = path.points;
+          const p0 = map(pts[0].x, pts[0].y);
+          ctx.moveTo(p0.x, p0.y);
+          for (let i = 1; i < pts.length; i++) {
+            const p = map(pts[i].x, pts[i].y);
+            ctx.lineTo(p.x, p.y);
+          }
+          ctx.closePath();
+        }
+        ctx.fillStyle = col.accent;
+        ctx.globalAlpha = 0.86;
+        ctx.fill('nonzero');
+        ctx.globalAlpha = 0.9;
+        ctx.strokeStyle = col.paper;
+        ctx.lineWidth = 1.2;
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+        ctx.restore();
+      }
       if (paths.length) {
         const traceStrokePath = function (path) {
           const pts = path.points;
@@ -4443,13 +4577,15 @@
           ctx.textBaseline = 'middle';
           ctx.fillText(String(strokeNo), p.x, p.y + 0.5);
         }
-        ctx.font = '11px system-ui, -apple-system, "Segoe UI", sans-serif';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'top';
-        ctx.fillStyle = col.accent;
-        ctx.fillText(art ? 'Art layer · writing order' : (state.strokeLine === 'follow' ? 'Follow line · writing order' : 'Center stroke · writing order'), left + 12, top + 10 + (refGhostDrawn ? 16 : 0));
         ctx.restore();
       }
+      ctx.save();
+      ctx.font = '11px system-ui, -apple-system, "Segoe UI", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = col.accent;
+      ctx.fillText(art ? (art.style === 'brush' ? 'Art layer · brush' : 'Art layer · writing order') : (state.strokeLine === 'follow' ? 'Follow line · writing order' : 'Center stroke · writing order'), left + 12, top + 10 + (refGhostDrawn ? 16 : 0));
+      ctx.restore();
     }
 
     // Shape preview while dragging.
@@ -8811,6 +8947,15 @@
   if ($('layer-art-eye')) $('layer-art-eye').addEventListener('click', toggleArt);
   if ($('layer-apply')) $('layer-apply').addEventListener('click', applyLineToArt);
   if ($('layer-apply-btn')) $('layer-apply-btn').addEventListener('click', applyLineToArt);
+  // Build 32: the brush ribbon for the art layer.
+  if ($('layer-brush')) $('layer-brush').addEventListener('click', applyBrushToArt);
+  if ($('layer-brush-btn')) $('layer-brush-btn').addEventListener('click', applyBrushToArt);
+  ['brush-nib', 'brush-width', 'brush-thin'].forEach(function (id) {
+    const el = $(id);
+    if (el) el.addEventListener('input', function () {
+      setBrush({ nib: Number($('brush-nib').value), width: Number($('brush-width').value), thin: Number($('brush-thin').value) });
+    });
+  });
   if ($('layer-refresh')) $('layer-refresh').addEventListener('click', refreshArtFromLine);
   if ($('layer-remove')) $('layer-remove').addEventListener('click', removeArt);
   $('ribbon-collapse').addEventListener('click', toggleRibbon);

@@ -13,6 +13,9 @@
  * Build 31: a glyph can also have an art layer, { name, visible, line,
  * strokes }.  It is separate from the outlines in every way: font export
  * never reads it, and every tool that changes the outlines ignores it.
+ * Build 32: a stroke may be filled (fill: true); an art layer may be a style:
+ * style: 'brush' with brush: { nib, width, thin } (drawings come from
+ * js/brush.js).
  */
 (function (root, factory) {
   const api = factory();
@@ -268,6 +271,18 @@
     };
   }
 
+  /* Build 32: the brush settings of a brush art layer. thin is the thinnest
+   * width as a part of width (0.2 = 20 %). */
+  function cleanBrush(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) raw = {};
+    const thin = Number(raw.thin);
+    return {
+      nib: clampInt(raw.nib, 0, 180, 30),
+      width: clampInt(raw.width, 10, 400, 70),
+      thin: Number.isFinite(thin) ? Math.round(Math.max(0, Math.min(0.8, thin)) * 100) / 100 : 0.2
+    };
+  }
+
   function cleanArt(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     if (!Array.isArray(raw.strokes)) return null;
@@ -281,15 +296,23 @@
         const point = cleanArtPoint(rawPoint);
         if (point) points.push(point);
       }
-      if (points.length) strokes.push({ closed: stroke.closed === true, points: points });
+      if (!points.length) continue;
+      const one = { closed: stroke.closed === true, points: points };
+      if (stroke.fill === true) one.fill = true;
+      strokes.push(one);
     }
     if (!strokes.length) return null;
-    return {
+    const art = {
       name: cleanText(raw.name, 40, 'Art'),
       visible: raw.visible !== false,
       line: raw.line === 'follow' ? 'follow' : 'shape',
       strokes: strokes
     };
+    if (raw.style === 'brush') {
+      art.style = 'brush';
+      art.brush = cleanBrush(raw.brush);
+    }
+    return art;
   }
 
   function cleanGlyph(raw) {
@@ -433,6 +456,7 @@
     ellipseContour: ellipseContour,
     glyphBounds: glyphBounds,
     cleanArt: cleanArt,
+    cleanBrush: cleanBrush,
     cleanFont: cleanFont,
     serializeFont: serializeFont,
     parseFont: parseFont
