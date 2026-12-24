@@ -522,6 +522,57 @@ or changes the outlines.
      whole font units clamped to ±16384. A box with no size returns `[]`, and
      so does a card with `border: 0` and `pattern: 'none'`.
 
+## `js/icons.js`
+
+Button icons (Build 35).
+
+Node `require('./js/icons.js')` (no other module needed).
+
+- `ICONS`: map of name → inner SVG markup (paths, rects and circles on a
+  16 × 16 grid, `currentColor` stroke 1.4; solid dots carry
+  `fill="currentColor" stroke="none"`); `NAMES`: the 47 names in order.
+  `SIZE` is 16.
+- `svg(name, className)` returns the
+  `<svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true"
+  focusable="false" fill="none" stroke="currentColor" stroke-width="1.4"
+  stroke-linecap="round" stroke-linejoin="round">…</svg>` of one icon, or
+  `''` for an unknown name. `className` replaces `btn-ico`.
+- `apply(root)` puts the icon of every `[data-ico]` element in `root` (the
+  document by default) before its label with `insertAdjacentHTML('afterbegin')`
+  and returns how many it added. An element that already has a `.btn-ico`
+  child, or an unknown name, is skipped. With no DOM (Node) it returns 0.
+
+## `js/pointmenu.js`
+
+The right-click menu of the canvas (Build 35). Plain data, no DOM.
+
+- `KINDS`: `['node', 'handle', 'anchor', 'curve', 'shape', 'empty']`.
+- `title(hit, info)`: `Point 1 · outline 2`, `Handle 2 · outline 1`,
+  `Shape 2 · anchor`, `Outline 1`, `Shape 1`, `Glyph <name>` (or `Canvas`).
+- `items(hit, info)` with `hit = { kind, contour, node? }` and `info =
+  { smooth, shapes, contours, clipboard, glyph, name }`: the rows
+  `{ cmd, label, key?, hint?, disabled? }` and `{ sep: true }` between
+  groups.
+  - `node`: `convert` (label `Convert to corner` when `smooth`, else
+    `Convert to smooth`), `delete-point` (`Del`), `select-shape`,
+    `copy-outline`, `delete-shape`.
+  - `handle`: `handle-block`, `delete-point` (`Delete handle`),
+    `select-shape`, `copy-outline`, `delete-shape`.
+  - `anchor`: `select-shape`, `reverse`, `simplify`, `merge` (off under
+    two shapes), `copy-outline`, `paste-outline` (off without a clipboard),
+    `delete-shape`.
+  - `curve`: `add-point`, `select-shape`, `copy-outline`, `delete-shape`.
+  - `shape`: `select-shape`, `copy-outline`, `paste-outline`,
+    `delete-shape`.
+  - `empty`: `fit` (`F`), `zoom-in`, `zoom-out`, `paste-outline` (off
+    without a clipboard or a glyph), `copy-outline` (off without outlines).
+  An unknown hit gives `[]`.
+- `COMMANDS`: every `cmd` the rows use (`convert`, `delete-point`,
+  `add-point`, `select-shape`, `reverse`, `simplify`, `merge`,
+  `copy-outline`, `paste-outline`, `delete-shape`, `handle-block`, `fit`,
+  `zoom-in`, `zoom-out`); `js/app.js` `runPointCommand` has one branch for
+  each.
+
 ## `js/trace.js`
 
 Picture tracing, the Black and White half of VectorCraft's Image Trace
@@ -1590,4 +1641,16 @@ is `?v=7`, `js/app.js` is `?v=36`; the CSS stays `?v=28`. Build 34 adds
 `'stripes'`) to `fontcraft.ui.v1` and `style: 'card'` with `card` to
 `glyph.art`; `js/card.js` is `?v=1` (loaded after `js/brush.js` and before
 `js/app.js`), `js/model.js` is `?v=8`, `js/app.js` is `?v=37` and the CSS is
-`?v=29`.
+`?v=29`. Build 35 adds no storage key and no change to the project format:
+the button icons come from `js/icons.js` (`?v=1`, `data-ico` in
+`index.html`), the point menu rows from `js/pointmenu.js` (`?v=1`); both
+load after `js/card.js` and before `js/app.js` (`?v=38`), and the CSS is
+`?v=30`. `js/app.js`: `hoverHit`, `hoverOptions`, `hitAnchor`, `hitCurve`
+(adds `dist`), `hitAt` (point or handle first; the outline line wins when
+`curve.dist × view.scale + 2 <` the distance to the point; then anchor,
+line, inside of a shape), `sameHit`, `openPointMenu`, `closePointMenu`,
+`onCanvasMenu` (`contextmenu` on the canvas), `pointMenuInfo`,
+`runPointCommand`, `deleteNodeAt` (finds the node by place in
+`Curve.normalize` before `Curve.deletePoint`; the Delete point tool calls
+it too), `convertNodeAt`, `addPointAt`, `deleteShapeAt`, `nodeIsSmooth`.
+The hover ring is drawn in `drawGlyphCanvas` after the points.

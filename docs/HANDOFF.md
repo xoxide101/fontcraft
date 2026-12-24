@@ -1,6 +1,6 @@
 # FontCraft — handoff and project map
 
-Last update: December 24, 2026 (Build 34).
+Last update: December 24, 2026 (Build 35).
 
 This page is the short way into the project. It says where the work lives, what
 the app does now, how to check a change, how to ship it, and what comes next.
@@ -32,28 +32,29 @@ GitHub Pages serves the same folder that holds the code. There is no build
 output and no second copy to keep in step. A push to `main` changes the live
 site. `index.html` must stay at the repo root for Pages to find it.
 
-## State of the work (Build 34)
+## State of the work (Build 35)
 
-- `build.json`: app `fontcraft`, version 1, revision 35, build 34. The bottom
-  bar reads `Build <build>` (34); the badge reads `v1 · Build 34`. `#build-rev`
-  has a static fallback (` · Build 34`), so the build number also shows on
+- `build.json`: app `fontcraft`, version 1, revision 36, build 35. The bottom
+  bar reads `Build <build>` (35); the badge reads `v1 · Build 35`. `#build-rev`
+  has a static fallback (` · Build 35`), so the build number also shows on
   `file://`; both numbers are the build number.
-- Tests: 386, all pass (`npm test` in this folder): `model` 27, `sfnt` 7,
+- Tests: 397, all pass (`npm test` in this folder): `model` 27, `sfnt` 7,
   `ttf` 14, `vector` 8, `curve` 15, `trace` 7, `woff` 9, `spacing` 12,
   `zip` 7, `starter` 5, `send` 6, `fontlib` 20, `clean` 23, `snap` 7,
   `langs` 5, `palette` 5, `specimen` 6, `style` 5, `classify` 8, `scripts` 8,
   `backup` 6, `preflight` 6, `sourcecopy` 6, `fontinfo` 8, `cmfind` 8,
   `organize` 9, `compare` 12, `category` 9, `collection` 7, `features` 4,
   `pairing` 9, `appfont` 10, `quicklook` 11, `ufo` 11, `builtin` 4, `view` 8,
-  `unicode` 14, `imgfont` 7, `stroke` 18, `brush` 9, `card` 6.
+  `unicode` 14, `imgfont` 7, `stroke` 18, `brush` 9, `card` 6, `icons` 4,
+  `pointmenu` 7.
 - No build step, no backend, no API keys. Static HTML, CSS and classic JS.
   `AGENTS.md` at the repo root tells coding agents the layout, rules and ship
   steps.
 - The page still opens offline by double-click on `index.html` (classic
   scripts, no ES modules; no network calls on load). The first download of a
   Craft Fonts entry and the **Library…** dialog need a network link.
-- Module `?v=` marks: `js/app.js` at `?v=37`; `js/stroke.js` at `?v=31`; `js/brush.js` at `?v=2`; `js/card.js` at `?v=1`;
-  `css/fontcraft.css` at `?v=29`; `js/unicode.js`, `js/imgfont.js` at `?v=24`; `js/builtin.js` at `?v=23`;
+- Module `?v=` marks: `js/app.js` at `?v=38`; `js/icons.js`, `js/pointmenu.js` at `?v=1`; `js/stroke.js` at `?v=31`; `js/brush.js` at `?v=2`; `js/card.js` at `?v=1`;
+  `css/fontcraft.css` at `?v=30`; `js/unicode.js`, `js/imgfont.js` at `?v=24`; `js/builtin.js` at `?v=23`;
   `js/quicklook.js`, `js/ufo.js`, `js/zip.js` at
   `?v=22`; `js/appfont.js` at `?v=20`; `js/compare.js`, `js/pairing.js` at
   `?v=19`; `js/category.js`, `js/collection.js` at `?v=18`; `js/fontinfo.js`,
@@ -65,7 +66,86 @@ site. `index.html` must stay at the repo root for Pages to find it.
   `js/woff.js`, `js/spacing.js`, `js/vendor/brotli-encode.js` at `?v=8`;
   `js/starter.js`, `js/send.js` at `?v=7`; `js/vector.js`, `js/trace.js`,
   `js/sfnt.js`, `js/view.js` at `?v=5`; `js/model.js` at `?v=8`; the rest at
-  `?v=3`. 44 classic scripts.
+  `?v=3`. 46 classic scripts.
+- Build 35 check (icons on the buttons and the right-click point menu; 397
+  tests pass = 386 + `icons` 4 + `pointmenu` 7): `npm test` 397 pass, 0 fail.
+  `test/icons.test.js` 4 new tests: every icon is a small 16 × 16 line
+  drawing (47 names, plain markup, 1–12 shapes, no script or link), `svg()`
+  wraps an icon with the button classes and returns `''` for an unknown name,
+  `apply()` is safe without a DOM (0) and adds one icon for a fake root (skips
+  an unknown name and an element that already has one), every `data-ico` in
+  `index.html` has an icon (86 buttons: the ribbon, Inspector and dialog
+  commands and the 8 draw tools) and `js/icons.js?v=1` and
+  `js/pointmenu.js?v=1` load before `js/app.js`. `test/pointmenu.test.js` 7
+  new tests: titles for the six kinds and an unknown kind; the node rows
+  (convert label flips with `smooth`, `Del` on delete, no key on convert, one
+  separator); the handle rows (`Set angle and length…`, `Delete handle`, no
+  convert); the anchor rows (`merge` off under two shapes, `paste-outline`
+  off without a clipboard); the curve rows (`Add point here` first) and the
+  shape rows; the empty rows (`F`, `Ctrl++`, `Ctrl+−`, paste off with no
+  clipboard or no glyph, copy off with no outlines); every row across 72
+  hit × info pairs has a known command and a label (360 rows), no double
+  separator, first and last row are rows, an unknown hit gives `[]`.
+  `node --check` OK on `js/icons.js`, `js/pointmenu.js`, `js/app.js`.
+  Dev preview host (Hack project, `@` = 2 shapes 76 points, `8` = two
+  rectangles): Build 35, 86 `.btn-ico` icons and no `[data-ico]` without one,
+  `#point-menu` present; screenshots viewed (`tmp/dev-b35-node.png`,
+  `tmp/dev-b35-ribbon.png`, `tmp/dev-b35-insp.png`, deleted) — ribbon icons,
+  Inspector icons, and the point menu with its title, `Del` key badge and
+  separator. Hover on a point, a handle and an anchor sets the cursor to
+  `pointer`. Glyph 8: node menu `Point 1 · outline 1` → Convert to smooth →
+  flash `Point is smooth: two mirrored handles.`, 8 → 10 points, Undo 8;
+  `Point 4 · outline 1` → Delete point → 7 points, Undo 8; outline `Outline
+  1` → Add point here → `Added a point at 894, 34.`, 9 points, Undo 8; anchor
+  `Shape 2 · anchor` → rows with `merge` on and `paste-outline` off → Select
+  shape → `Shape 2 selected. …` → Reverse outline → `Reversed outline 2 (4
+  points). …` → Simplify outline → `These outlines are already simple: 8
+  points …` → Copy outline → `Copied 2 outlines (8 points) from eight. …` →
+  the paste row turns on → Delete shape → `Removed shape 2 (1 shape left).
+  The other shapes are unchanged.`, 1 shape, Undo 2 shapes; inside the shape
+  → `Shape 1` → Select shape; empty canvas → `Glyph eight`, rows `fit,
+  zoom-in, zoom-out, paste-outline, copy-outline`, Zoom in → `125%`, Fit →
+  `100%`; the menu closes after every command. Glyph `@` (2 shapes 76
+  points): handle menu `Handle 2 · outline 1` (rows `Set angle and length…`,
+  `Delete handle[Del]`, `Select the whole shape`, `Copy outline`, `Delete
+  shape`); Set angle and length… → `#handle-fields` shown, focus
+  `#handle-angle`; a smooth point → `Convert to corner`; Esc, a body click
+  and a wheel turn each close the menu; Delete handle → `Removed a point.`,
+  87 points (76 + 12 implied midpoints − 1), Undo 76; Delete point on raw
+  node 3 (normalized place 4) → `Removed a point.`, 85 points, the menu on
+  the point now reads `Outline 1`; right-click on a line segment → `Outline
+  1` with `Add point here` → `Added a point at 1178, 568.`, 76 → 89 points,
+  Undo 76; on a curve segment (185, 702) → `Outline 1`; the Delete point
+  tool on `@` → 76 → 85 points, Undo 76. Live (signed-in tab, Riviera
+  project, 195 glyphs, 0 art layers, picked 😁 U+1F601 = `u1F601`, 1 shape
+  32 points; project and ui backed up under `b35.backup.*` first): the first
+  load of `index.html?b35=1` ran the cached `js/app.js` (404,885 chars,
+  before the outline-wins change; it hit `Point 15` instead of the line), so
+  `js/app.js?v=38` was fetched with `cache: 'reload'` and `index.html?b35=4`
+  ran the final `js/app.js` (405,105 chars, `wins over a point` present).
+  `build.json` revision 36, build 35; `index.html`, `js/app.js`,
+  `js/icons.js`, `js/pointmenu.js`, `css/fontcraft.css` and `build.json`
+  sha256 match the repo. Build 35, 86 icons, no button without one;
+  `Riviera — FontCraft`; project and ui equal to the backup byte for byte on
+  load. Hover on the point (253, 575), the handle (300, 582), the anchor
+  (299, 350) and the outline (452, 182) → pointer. `Point 1 · outline 1` →
+  Convert to corner → `Point is a corner: its handles are gone.`, 30 points,
+  Undo 32; handle 2 → Set angle and length… → Handle fields shown, focus
+  `#handle-angle`, menu closed; anchor → `Shape 1 · anchor`, rows with
+  `merge` off (`1 shape`) and `paste-outline` off → Select shape → `Shape 1
+  selected. …`; Reverse outline → `Reversed outline 1 (32 points). …`, Undo
+  32; Copy outline → `Copied 1 outline (32 points) from u1F601. …`, paste
+  row on; outline at (452, 182) → `Outline 1` with `Add point here` → Add
+  point here → `Added a point at 452, 182.`, 34 points, Undo 32; empty
+  canvas → `Glyph u1F601`, Zoom out → `75%`, `F` → `100%`; a body click
+  closes the menu. Restore: project (26,831 chars) and ui (382 chars) set to
+  the backup; fresh `index.html?b35=5` → `Riviera — FontCraft`, Build 35,
+  project and ui equal to the backup byte for byte, picked 😁 U+1F601, 195
+  glyphs, 0 art layers, 1 shape · 32 points, sliders 80 / 60 / 24 / stripes
+  and brush 30 / 70 / 20 / 0 / 0, backup keys removed. Not checked: the
+  Add point here row on the live glyph was checked at (452, 182) only (a
+  curve segment; the straight-line case was checked on `@` in the dev
+  preview host).
 - Build 34 check (card behind the letter for the art layer; 386 tests pass = 348
   + `stroke` 18 + `model` 27 + `brush` 9 + `card` 6): `npm test` 386 pass, 0
   fail. `test/card.test.js` 6 new tests: `cleanOptions` defaults `{ pad: 80,
@@ -2457,6 +2537,8 @@ saved in the project file.
     js/curve.js             curve and path math: Curve tool, Add/Convert/Delete point, Simplify, Flip, Rotate, shape anchors (anchorOf, movePoint)
     js/brush.js             brush ribbon for the art layer (Build 32; swash ends Build 33): the Follow line of a letter as filled ribbon paths — broad nib, down/up pressure, taper, rings, dab; flare and curl tails at the open ends
     js/card.js              card behind the letter for the art layer (Build 34): frame ring with rounded corners, pattern of stripes, dots or checks cut to the frame, filled paths built from the bounds of the outlines
+    js/icons.js             button icons (Build 35): 16 x 16 line icons in FontCraftIcons.ICONS; svg(name) and apply(root) put the icon of data-ico before the button label
+    js/pointmenu.js         the right-click menu of the canvas (Build 35): title and rows for a point, handle, anchor, outline line, shape or empty canvas (plain data, no DOM)
     js/stroke.js            center stroke line of a glyph (Build 27; pen strokes Build 28; lines trimmed where they meet Build 29; follow line Build 30): raster fill, Zhang-Suen thinning, spur prune, chain graph, crossing test for bridges, junction pairing, corners, cusp merge, follow-line direction, writing order, RDP + Chaikin, stats
     js/builtin.js           built-in default fonts catalogue and loader; data in js/builtin/hack-*.js (base64 TrueType, loaded on demand)
     js/unicode.js           Unicode code points, codes, ranges and the block list for Add characters (Build 24)
@@ -2500,6 +2582,8 @@ saved in the project file.
     test/model.test.js      27 tests for js/model.js (Build 31: art layer clean, round trip, bounds, export ignores it; Build 32: fill, brush style and settings; Build 33: flare and curl; Build 34: card style and its settings)
     test/brush.test.js      9 tests for js/brush.js (options, thick down / thin up / along the nib, taper and points, ring winding, flare tails, curl spirals, closed strokes and dots untouched, dab, Hack ribbons with swash ends)
     test/card.test.js       6 tests for js/card.js (options, frame ring, border 0 and pattern none, stripes / dots / checks inside the frame, rounded corners, Hack cards and bad input)
+    test/icons.test.js      4 tests for js/icons.js (icon markup, svg wrapper and unknown names, apply without a DOM and a fake root, every data-ico in index.html has an icon and the scripts load before app.js)
+    test/pointmenu.test.js  7 tests for js/pointmenu.js (titles, node rows, handle rows, anchor rows and flags, curve and shape rows, empty canvas rows, every row has a known command and a label)
     test/sfnt.test.js       7 tests for js/sfnt.js (incl. extra name records and OS/2 facts)
     test/ttf.test.js        14 tests for js/ttf.js (incl. kern and GPOS)
     test/vector.test.js     8 tests for js/vector.js (clipper wrapper + booleans)
@@ -2627,8 +2711,8 @@ stroke cache (`strokeCache`, `strokeVersion`) stay in memory.
     cd apps/fontcraft
     open index.html                  # double-click works offline
     python3 -m http.server 8000      # or open http://localhost:8000/
-    for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/builtin.js js/unicode.js js/imgfont.js js/fontlib.js js/clean.js js/snap.js js/langs.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/category.js js/collection.js js/compare.js js/pairing.js js/appfont.js js/quicklook.js js/ufo.js js/stroke.js js/brush.js js/card.js js/app.js; do node --check "$f"; done
-    npm test                         # node --test: 386 tests
+    for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/builtin.js js/unicode.js js/imgfont.js js/fontlib.js js/clean.js js/snap.js js/langs.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/category.js js/collection.js js/compare.js js/pairing.js js/appfont.js js/quicklook.js js/ufo.js js/stroke.js js/brush.js js/card.js js/icons.js js/pointmenu.js js/app.js; do node --check "$f"; done
+    npm test                         # node --test: 397 tests
 
 Optional external check of an exported file (fontTools):
 
@@ -2732,6 +2816,8 @@ root git is a different repo: never stage or commit FontCraft there.
 | docs | `a6acba4` | Build 33 row, the Build 33 checks (Node tests and contact sheets, dev preview host, live check with the Riviera restore) and the docs for the flare and curl ends |
 | 34 | `cda6db1` | Card behind the letter for the art layer: new `js/card.js` (`?v=1`, `FontCraftCard.card(box, { pad, radius, border, pattern })` — rounded frame ring (outer loop + hole) around the outlines plus pad, pattern of stripes / dots / checks cut to the rounded inner rectangle, cell scaled to the card, ints; defaults 80 / 60 / 24 / stripes); `js/model.js` (`?v=8`) `cleanCard`, `cleanArt` keeps `style: 'card'` and `card`; `js/app.js` (`?v=37`) `state.card` (saved as `card` in `fontcraft.ui.v1`), `cardOptions`, `setCard`, `applyCardToArt`, card refresh, `drawArtFills` helper, card drawn behind the outlines, label `Art layer · card`, sliders `#card-pad`, `#card-radius`, `#card-border`, list `#card-pattern`, `#layer-card`, ribbon `#layer-card-btn`, View `art-card`; CSS `?v=29` (44 scripts); tests 386 (`card` 6, `model` 27) |
 | docs | `2e29057` | Build 34 row, the Build 34 checks (Node tests and the contact sheet, dev preview host, live check with the Riviera restore) and the docs for the card style |
+
+| 35 | `d68f946` | Icons on the buttons and a right-click point menu on the canvas: new `js/icons.js` (`?v=1`, `FontCraftIcons`, 45th script — 47 icons, `svg(name, className)`, `apply(root)` puts the icon of every `data-ico` before the label; 86 buttons in `index.html`) and `js/pointmenu.js` (`?v=1`, `FontCraftPointMenu`, 46th script — `KINDS`, `title`, `items`, `COMMANDS` with the rows for a point, handle, anchor, outline line, shape and empty canvas); `js/app.js` (`?v=38`) adds `hoverHit`, `hoverOptions`, `hitAnchor`, `hitCurve`, `hitAt` (the outline line wins when `curve.dist × scale + 2 <` the distance to the point), `openPointMenu`, `closePointMenu`, `onCanvasMenu` (`contextmenu`), `runPointCommand`, `deleteNodeAt` (normalized place, shared with the Delete point tool), `convertNodeAt`, `addPointAt`, `deleteShapeAt`, the hover ring and the hand cursor; CSS `?v=30` (`.btn-ico`, inline-flex buttons with gap 5, `.ctx-key`, `.ctx-head`, `.ctx-sep`, `.ctx-item:disabled`); `#point-menu` in `index.html`; shortcut row for the right-click menu; tests `icons` 4 and `pointmenu` 7 (397 total); `build.json` revision 36, build 35. No storage key; no project format change. |
 
 ## Docs index
 

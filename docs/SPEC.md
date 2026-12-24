@@ -1089,6 +1089,43 @@ Built in Builds 2–10 (marked ✓); the rest come in later builds.
     pattern.`). The card is saved with the project and ignored by every
     export; the settings are saved as `card` in `fontcraft.ui.v1`.
 
+50. ✓ **Icons on the buttons and a right-click point menu on the canvas (Build 35):**
+    every command button of the studio shows a small 16 × 16 line icon in
+    front of its label (`js/icons.js`, `FontCraftIcons`). The buttons in
+    `index.html` carry a `data-ico="name"` attribute (86 buttons: ribbon,
+    Layers, Glyph, Handle, Picture, Source and the dialog actions); on start
+    `Icons.apply(document)` puts the SVG of each name in front of the label
+    and the icon draws in the button text colour. The icons are plain path
+    markup with no script and no text. On the canvas, the Select, Add point,
+    Delete point, Convert and Erase tools show a ring on what the pointer
+    rests on (a point, a handle, a shape anchor or an outline line, dashed
+    for a line) and a hand cursor. A right-click on the canvas selects what
+    was hit and opens the **point menu** (`js/pointmenu.js`,
+    `FontCraftPointMenu.title` and `items`), a short list of the commands
+    that fit it:
+    - **Point** (on-curve): Convert to smooth / Convert to corner, Delete
+      point (`Del`), Select the whole shape, Copy outline, Delete shape.
+    - **Handle** (off-curve control point): Set angle and length… (shows the
+      Inspector Handle fields and focuses Angle), Delete handle (`Del`),
+      Select the whole shape, Copy outline, Delete shape.
+    - **Shape anchor** (the diamond in the middle): Select shape, Reverse
+      outline, Simplify outline, Remove overlap (off when the glyph has one
+      shape), Copy outline, Paste outline (off with no copied outline),
+      Delete shape.
+    - **Outline line** (the pointer nearer to the line than to a point, by
+      2 px, or the Add point tool): Add point here (the curve keeps its
+      shape), Select shape, Copy outline, Delete shape.
+    - **Inside of a shape** (Select tool): Select shape, Copy outline, Paste
+      outline, Delete shape.
+    - **Empty canvas**: Fit the glyph (`F`), Zoom in, Zoom out, Paste
+      outline, Copy outline (off when the glyph has no outline).
+    Each command is one Undo step and changes only what it names. Delete
+    finds the node by its place in the normalized contour, so a contour with
+    implied on-curve points is safe. Esc, a click outside the menu, a wheel
+    turn or a mouse press closes the menu, as does a change of tool or
+    character. The art layer is never touched. No new storage key and no
+    change to the project format.
+
 ## 6. Export
 
 - **UFO package (Build 22, built):** `js/ufo.js` writes the plists and
