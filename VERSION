@@ -1,3 +1,5 @@
+Build 31 (revision 32): the center line can be applied to the art layer of a letter — a layer apart from the outlines, with show/hide in the Layers panel beside the outlines layer, saved with the project, ignored by font export, and refreshed from the outlines on demand. The outlines are never changed.
+
 Build 30 (revision 31): the center line comes in two kinds — a True shape line that shows the structure of the character, and a Follow line for calligraphy, the pen path in writing order: e and 3 are one stroke, the shoulder of r starts at the stem.
 
 Build 29 (revision 30): the center stroke line is trimmed where lines meet — A is three lines (left diagonal, right diagonal, crossbar), a is a bowl and a stem, K is three strokes.

@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 24, 2026 (Build 30).
+Last update: December 24, 2026 (Build 31).
 
 FontCraft keeps the font project in one plain object and loads its scripts as
 classic UMD-style files: in the browser each sets a `window.FontCraft*`
@@ -46,7 +46,7 @@ global; in Node `require('./js/…')` returns the same API.
 Script order in `index.html`: model, sfnt, ttf, vendor/craft-polyclip, vector,
 curve, trace, craft-fonts, view, vendor/brotli-encode, woff, spacing, zip,
 starter, send, fontlib, clean, snap, langs, palette, specimen, style,
-classify, scripts, backup, preflight, sourcecopy, fontinfo, cmfind, organize, compare, stroke (Build 27; pen strokes Build 28; lines trimmed where they meet Build 29; follow line Build 30), app.
+classify, scripts, backup, preflight, sourcecopy, fontinfo, cmfind, organize, compare, stroke (Build 27; pen strokes Build 28; lines trimmed where they meet Build 29; follow line Build 30; art layer Build 31), app.
 
 ## `js/model.js`
 
@@ -78,8 +78,9 @@ classify, scripts, backup, preflight, sourcecopy, fontinfo, cmfind, organize, co
 | `glyphList(font)` | glyph[] | `.notdef` first, then by codepoint |
 | `rectangleContour(x0, y0, x1, y1)` | node[] | Closed rectangle, 4 on-curve nodes, clockwise (y up), clamped |
 | `ellipseContour(cx, cy, rx, ry)` | node[] | Closed ellipse: 4 on-curve points + 4 off-curve controls, clockwise |
-| `glyphBounds(glyph)` | `{ xMin, yMin, xMax, yMax }` or `null` | Box around all contour nodes |
-| `cleanFont(raw)` | font or `null` | Check and clamp a project; keeps a native `unitsPerEm`, clamps metrics to `min(32767, upm × 2)`, validates `designer`, `licence`, `source` |
+| `glyphBounds(glyph)` | `{ xMin, yMin, xMax, yMax }` or `null` | Box around all contour nodes (the art layer is ignored) |
+| `cleanArt(raw)` | art or `null` | Build 31: the art layer `{ name, visible, line, strokes }`; `name` ≤ 40 chars (default `Art`), `visible` default true, `line` `'shape'` or `'follow'`, at most 128 strokes × 2048 points `{ x, y }` clamped to ±16384; `null` when it has no stroke |
+| `cleanFont(raw)` | font or `null` | Check and clamp a project; keeps a native `unitsPerEm`, clamps metrics to `min(32767, upm × 2)`, validates `designer`, `licence`, `source`, and each glyph's art layer |
 | `serializeFont(font)` | string | Clean, then write pretty JSON |
 | `parseFont(text)` | font or `null` | Read `.fontcraft.json` text |
 
@@ -110,6 +111,10 @@ classify, scripts, backup, preflight, sourcecopy, fontinfo, cmfind, organize, co
 overlay only: the glyphs the user edited or added. A contour is a closed list
 of nodes `{ x, y, on }`: `on: true` on-curve, `on: false` quadratic off-curve
 control. Outer contours run clockwise, holes counter-clockwise.
+
+Build 31: a glyph may also carry `art`: `{ "name": "Art", "visible": true, "line": "follow", "strokes": [{ "closed": false, "points": [{ "x": 892, "y": 1495 }, …] }] }`,
+the art layer of the letter. The key is absent when the letter has no art
+layer. Export (TTF, WOFF, WOFF2, UFO, Send) reads only `contours`.
 
 ## `js/sfnt.js`
 
@@ -358,6 +363,19 @@ and `Follow line off.` when hidden. Build 30 adds the ribbon select
 `#stroke-line` (`True shape`, `Follow line`), View › `Line: true shape`
 (`line-shape`) and `Line: follow (calligraphy)` (`line-follow`) with ticks,
 and `setStrokeLine(line)`, which turns the line on and flashes the text.
+Build 31 adds the art layer of a letter (`glyph.art`, see `js/model.js`):
+`glyphArt(glyph)` returns it or `null`; `copyLinePaths(paths)` copies
+`{ closed, points: [{ x, y }] }`; `applyLineToArt()` (`Apply line` in Layers
+and the ribbon `#layer-apply-btn`) copies the live line into `glyph.art` in
+one `mutate` step (one Undo step); `refreshArtFromLine()` copies the line
+again and records the kind; `removeArt()` deletes `glyph.art`;
+`toggleArt()` / `toggleOutlines()` flip `art.visible` (saved, undoable) /
+`state.showOutlines` (session only); `updateLayersPanel()` fills
+`#layer-outlines-info`, `#layer-art-info`, the eyes, the buttons and
+`#layer-hint`. `drawGlyphCanvas` draws the live line while the letter has no
+art layer; with a layer it draws `art.strokes` when `state.showStroke` and
+`art.visible` (also during drags), with the label `Art layer · writing
+order`. View items `art-apply`, `art-refresh`, `art-remove`, `outlines`.
 
 ## `js/trace.js`
 

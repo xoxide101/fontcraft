@@ -1510,8 +1510,10 @@
 
   function artFlash(art) {
     const st = Stroke.stats(art.strokes);
-    return st.strokes + (st.strokes === 1 ? ' stroke' : ' strokes') +
-      (st.dots ? ' and ' + st.dots + (st.dots === 1 ? ' dot' : ' dots') : '') + ' · ' +
+    if (!st.strokes) {
+      return st.dots + (st.dots === 1 ? ' dot' : ' dots') + ' at the center of the filled ' + (st.dots === 1 ? 'shape' : 'shapes');
+    }
+    return st.strokes + (st.strokes === 1 ? ' stroke' : ' strokes') + ' · ' +
       st.length.toLocaleString('en-US') + ' units';
   }
 
@@ -1610,8 +1612,10 @@
     $('layer-art-row').classList.toggle('empty', !art);
     if (art) {
       const st = Stroke.stats(art.strokes);
-      $('layer-art-info').textContent = art.name + ' · ' + artLineName(art) + ' · ' + st.strokes +
-        (st.strokes === 1 ? ' stroke' : ' strokes') + (art.visible ? '' : ' · hidden');
+      const count = st.strokes
+        ? st.strokes + (st.strokes === 1 ? ' stroke' : ' strokes')
+        : st.dots + (st.dots === 1 ? ' dot' : ' dots');
+      $('layer-art-info').textContent = art.name + ' · ' + artLineName(art) + ' · ' + count + (art.visible ? '' : ' · hidden');
     } else {
       $('layer-art-info').textContent = 'No layer yet';
     }
