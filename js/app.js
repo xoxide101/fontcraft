@@ -156,6 +156,7 @@
     gridCols: GRID_COLS.value,
     showGrid: true, // Build 23: the font-unit grid reference on the canvas
     showStroke: true, // Build 27: the center stroke line on the canvas
+    strokeLine: 'shape', // Build 30: kind of center line: 'shape' (true shape) or 'follow' (pen path for calligraphy)
     ribbonOpen: true, // Build 27: the ribbon is shown (Ctrl+F1 collapses it)
     refFont: '', // Build 23: built-in reference font id ('' = none)
     selectedShape: null, // Build 23: picked shape (contour index) on the canvas
@@ -525,6 +526,8 @@
         { label: 'Fit glyph', keys: 'F', cmd: 'fit', hint: 'Fit the glyph box on screen (100%)' },
         { label: 'Grid reference', keys: 'G', cmd: 'grid', hint: 'Show or hide the font-unit grid behind the outlines', check: function () { return state.showGrid; } },
         { label: 'Center stroke line', keys: 'S', cmd: 'stroke', hint: 'Show or hide the center stroke line: a smooth line through the middle of every stroke of this character', check: function () { return state.showStroke; } },
+        { label: 'Line: true shape', cmd: 'line-shape', hint: 'The line that shows the true shape: lines stop where they meet, and square corners end a stroke (A, E, K)', check: function () { return state.strokeLine === 'shape'; } },
+        { label: 'Line: follow (calligraphy)', cmd: 'line-follow', hint: 'The line to follow with a brush or nib: the pen path in writing order (e, 3 and r differ from the true shape)', check: function () { return state.strokeLine === 'follow'; } },
         { sep: true },
         { label: 'Preview…', cmd: 'preview', hint: 'Tester, Waterfall and Compare with the font from this project' },
         { label: 'Languages…', cmd: 'languages', hint: 'Language coverage: the characters each language needs, what is missing, and Generate (Shift Languages)' },
@@ -704,6 +707,8 @@
       case 'zoom-in': zoomBy(1); break;
       case 'zoom-out': zoomBy(-1); break;
       case 'stroke': toggleStroke(); break;
+      case 'line-shape': setStrokeLine('shape'); break;
+      case 'line-follow': setStrokeLine('follow'); break;
       case 'ribbon': toggleRibbon(); break;
       case 'fit': fitView(); break;
       case 'grid': toggleGrid(); break;
@@ -895,7 +900,7 @@
         picked: state.picked, tool: state.tool, shape: state.shape, tab: state.tab, zoom: state.zoom,
         gridCols: state.gridCols,
         grid: state.showGrid, ref: state.refFont,
-        stroke: state.showStroke, ribbon: state.ribbonOpen,
+        stroke: state.showStroke, line: state.strokeLine, ribbon: state.ribbonOpen,
         trace: { preset: t.preset, threshold: t.threshold, paths: t.paths, corners: t.corners, noise: t.noise, snap: t.snap, preview: t.preview }
       }));
     } catch (err) {
@@ -921,6 +926,7 @@
         if (Number.isFinite(ui.gridCols)) state.gridCols = clamp(Math.round(ui.gridCols), GRID_COLS.min, GRID_COLS.max);
         if (typeof ui.grid === 'boolean') state.showGrid = ui.grid;
         if (typeof ui.stroke === 'boolean') state.showStroke = ui.stroke;
+        if (ui.line === 'shape' || ui.line === 'follow') state.strokeLine = ui.line;
         if (typeof ui.ribbon === 'boolean') state.ribbonOpen = ui.ribbon;
         if (typeof ui.ref === 'string' && typeof Builtin !== 'undefined' && Builtin.find(ui.ref)) state.refFont = ui.ref;
         if (ui.trace && typeof ui.trace === 'object') {
@@ -1394,15 +1400,44 @@
   /* The center stroke line of a glyph. Cached until the outlines change:
    * refresh() bumps strokeVersion after every edit, undo, redo and pick. */
   function strokeFor(glyph) {
-    const key = state.picked + ':' + strokeVersion;
+    const line = state.strokeLine === 'follow' ? 'follow' : 'shape';
+    const key = state.picked + ':' + strokeVersion + ':' + line;
     if (strokeCache.key === key) return strokeCache.paths;
     let paths = [];
     if (Stroke && typeof Stroke.skeleton === 'function') {
-      try { paths = Stroke.skeleton(glyph.contours, { char: String.fromCodePoint(state.picked) }); } catch (err) { paths = []; }
+      try { paths = Stroke.skeleton(glyph.contours, { char: String.fromCodePoint(state.picked), line: line }); } catch (err) { paths = []; }
     }
     strokeCache.key = key;
     strokeCache.paths = paths;
     return paths;
+  }
+
+  // Build 30: the two kinds of center line. The true shape line shows the
+  // character (lines stop where they meet); the follow line is the pen path
+  // to follow with a brush or nib for calligraphy and other styles.
+  function strokeLabel() {
+    return state.strokeLine === 'follow' ? 'Follow line' : 'Center stroke line';
+  }
+
+  function strokeOnFlash() {
+    const name = strokeLabel();
+    const glyph = currentGlyph();
+    const paths = glyph && glyph.contours.length ? strokeFor(glyph) : [];
+    const st = Stroke.stats(paths);
+    if (!st.paths) {
+      return name + ' on. This character has no outlines yet: draw or trace it to see the line.';
+    }
+    if (!st.strokes) {
+      return name + ' on: ' + st.dots + (st.dots === 1 ? ' dot' : ' dots') +
+        ' at the center of the filled ' + (st.dots === 1 ? 'shape' : 'shapes') + '.';
+    }
+    const how = state.strokeLine === 'follow'
+      ? ' in writing order: the pen path to follow with a brush or nib.'
+      : ' through the middle, in writing order.';
+    return name + ' on: ' + st.strokes + (st.strokes === 1 ? ' stroke' : ' strokes') +
+      (st.dots ? ' and ' + st.dots + (st.dots === 1 ? ' dot' : ' dots') : '') + ' · ' +
+      st.length.toLocaleString('en-US') + ' units' + how +
+      ' Numbered dots mark where each stroke starts.';
   }
 
   function toggleStroke() {
@@ -1411,20 +1446,18 @@
     updateRibbon();
     drawGlyphCanvas();
     scheduleSave();
-    if (!state.showStroke) { flash('Center stroke line off.'); return; }
-    const glyph = currentGlyph();
-    const paths = glyph && glyph.contours.length ? strokeFor(glyph) : [];
-    const st = Stroke.stats(paths);
-    if (!st.paths) {
-      flash('Center stroke line on. This character has no outlines yet: draw or trace it to see the line.');
-    } else if (!st.strokes) {
-      flash('Center stroke line on: ' + st.dots + (st.dots === 1 ? ' dot' : ' dots') +
-        ' at the center of the filled ' + (st.dots === 1 ? 'shape' : 'shapes') + '.');
-    } else {
-      flash('Center stroke line on: ' + st.strokes + (st.strokes === 1 ? ' stroke' : ' strokes') +
-        (st.dots ? ' and ' + st.dots + (st.dots === 1 ? ' dot' : ' dots') : '') + ' · ' +
-        st.length.toLocaleString('en-US') + ' units through the middle, in writing order. Numbered dots mark where each stroke starts.');
-    }
+    if (!state.showStroke) { flash(strokeLabel() + ' off.'); return; }
+    flash(strokeOnFlash());
+  }
+
+  function setStrokeLine(line) {
+    state.strokeLine = line === 'follow' ? 'follow' : 'shape';
+    state.showStroke = true; // picking a kind of line shows it
+    syncMenuChecks();
+    updateRibbon();
+    drawGlyphCanvas();
+    scheduleSave();
+    flash(strokeOnFlash());
   }
 
   function applyRibbon() {
@@ -4144,11 +4177,12 @@
       ctx.restore();
     }
 
-    // Build 27–28: the center stroke line — a smooth line through the middle
+    // Build 27–30: the center stroke line — a smooth line through the middle
     // of every stroke of the character, in the order and direction a person
     // writes it (View › Center stroke line, S). A small numbered disc marks
     // where each stroke starts. It is hidden while a drag changes the outlines
-    // and returns when the drag ends.
+    // and returns when the drag ends. Build 30: the line is the true shape
+    // line or, with the Follow line option, the pen path for calligraphy.
     const dragChangesGlyph = gesture && gesture.kind !== 'pan';
     if (state.showStroke && glyph && glyph.contours.length && !dragChangesGlyph) {
       const paths = strokeFor(glyph);
@@ -4238,7 +4272,7 @@
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.fillStyle = col.accent;
-        ctx.fillText('Center stroke · writing order', left + 12, top + 10 + (refGhostDrawn ? 16 : 0));
+        ctx.fillText(state.strokeLine === 'follow' ? 'Follow line · writing order' : 'Center stroke · writing order', left + 12, top + 10 + (refGhostDrawn ? 16 : 0));
         ctx.restore();
       }
     }
@@ -5759,6 +5793,8 @@
       strokeBtn.classList.toggle('active', state.showStroke);
       strokeBtn.setAttribute('aria-pressed', state.showStroke ? 'true' : 'false');
     }
+    const strokeLineSel = $('stroke-line');
+    if (strokeLineSel) strokeLineSel.value = state.strokeLine;
     applyCursor();
     if (!statusTimer) setStatus(toolHint());
   }
@@ -8593,6 +8629,7 @@
   });
   // Build 27: center stroke, ribbon and the Windows 11 window controls.
   $('stroke-btn').addEventListener('click', toggleStroke);
+  if ($('stroke-line')) $('stroke-line').addEventListener('change', function () { setStrokeLine($('stroke-line').value); });
   $('ribbon-collapse').addEventListener('click', toggleRibbon);
   $('win-min').addEventListener('click', function () { setWindowState('min'); });
   $('win-max').addEventListener('click', toggleMaximize);

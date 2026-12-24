@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 24, 2026 (Build 29).
+Last update: December 24, 2026 (Build 30).
 
 FontCraft keeps the font project in one plain object and loads its scripts as
 classic UMD-style files: in the browser each sets a `window.FontCraft*`
@@ -46,7 +46,7 @@ global; in Node `require('./js/…')` returns the same API.
 Script order in `index.html`: model, sfnt, ttf, vendor/craft-polyclip, vector,
 curve, trace, craft-fonts, view, vendor/brotli-encode, woff, spacing, zip,
 starter, send, fontlib, clean, snap, langs, palette, specimen, style,
-classify, scripts, backup, preflight, sourcecopy, fontinfo, cmfind, organize, compare, stroke (Build 27; pen strokes Build 28; lines trimmed where they meet Build 29), app.
+classify, scripts, backup, preflight, sourcecopy, fontinfo, cmfind, organize, compare, stroke (Build 27; pen strokes Build 28; lines trimmed where they meet Build 29; follow line Build 30), app.
 
 ## `js/model.js`
 
@@ -250,14 +250,17 @@ A contour is the model's closed list of nodes `{ x, y, on }`.
 
 The center stroke line of a glyph, in the order and direction a person writes
 it, trimmed where lines meet (Build 27; Build 28 adds the pen strokes; Build 29
-trims the lines at intersections). `window.FontCraftStroke`; in
+trims the lines at intersections; Build 30 adds the follow line for
+calligraphy). `window.FontCraftStroke`; in
 Node `require('./js/stroke.js')` needs `./curve.js` next to it (UMD). Fresh
 JavaScript, no copied code. Input: the model's `contours`
 (`[{ nodes: [{ x, y, on }] }]`).
 
 - `RES` (220), `PAD` (3): grid cells across the glyph box and padding.
-- `skeleton(contours, { resolution?, char? })` → `[{ closed, points: [{ x, y }] }]`,
-  whole font units, in writing order (stroke 1 first). The contours are
+- `skeleton(contours, { resolution?, char?, line? })` → `[{ closed, points: [{ x, y }] }]`,
+  whole font units, in writing order (stroke 1 first). `line` is `'shape'`
+  (the default: the true shape line) or `'follow'` (the follow line for
+  calligraphy, see step 8); any other value is the true shape line. The contours are
   flattened and rasterized with the nonzero winding rule (TrueType), thinned
   to a one-cell skeleton (Zhang-Suen), and corner spurs shorter than `PRUNE`
   (1.15) × the local half stroke width are pruned. The skeleton is then read
@@ -308,6 +311,27 @@ JavaScript, no copied code. Input: the model's `contours`
   7. **Writing order:** dots last; then top-most point, higher first (4 cells
      of tolerance); then start x, left first; then stems (a stroke that begins
      straight down) before bars; then longer first.
+  8. **Follow line (`line: 'follow'`):** the same graph read as a hand writes
+     it for calligraphy and other styles. A corner in a part with junctions
+     joins from `FOLLOW_TURN` (1.65 rad, about 95°) and below `CROSS_TURN`
+     (e is one stroke), and a stroke may come back to the junction where it
+     ends (the loop of e closes there; the repeat rule allows it in follow
+     mode). At a junction with three arms, a dead-end arm shorter than
+     `CUSP_CELLS` (40) cells that leaves opposite (`CUSP_TURN` 2.09 rad) to
+     both other arms, which leave together (`CUSP_OPEN` 1.75 rad), is a cusp
+     (the middle of 3): the stroke that starts at the tip of the cusp is
+     merged with the stroke that ends at the junction, so the pen goes out
+     along the cusp to its tip (carried to the fill edge like a free end)
+     and back on the same line, and the turn is put back at the edge of the
+     ink after smoothing. A smooth open stroke with one end at a junction and
+     one free end starts at the junction end unless its free end is the top
+     end (in the upper half of the stroke above the junction end: the
+     shoulder of r starts at the stem; the stem of T, the arms of K and y,
+     the arches of h, n, m, the top of 6 and the hooks of 9, Q and & keep
+     their starts). Every other glyph gives the same line as the true shape
+     line. Hack Regular: e 1 stroke (true shape 2), 3 1 stroke (2), r 2
+     strokes with the arch from the stem to the right, 291 units longer for
+     3 (the middle arm is run twice).
 - `stats(paths)` → `{ paths, strokes, dots, closed, open, points, length }`:
   number of paths, strokes (two or more points; was `lines` in Build 27), dots
   (one-point paths, a filled shape or a small spot with no stroke to follow),
@@ -317,14 +341,23 @@ JavaScript, no copied code. Input: the model's `contours`
   points; a closed loop counts the edge from its last point back to its
   first once.
 
-In `js/app.js`, `strokeFor(glyph)` caches the result per picked glyph and
-`strokeVersion` (`refresh()` bumps it) and passes `{ char }` (the picked
-character). `drawGlyphCanvas` draws each path as a smoothed quadratic curve
-(midpoint smoothing) with a paper halo (5.5 px, 0.82) and an accent line
-(2.2 px round), a 3 px dot for a one-point path, a numbered start disc for
-every stroke with two or more points (paper ring 7 px, accent disc 5.6 px,
-9 px bold number), and the label `Center stroke · writing order`. The flash
-text uses `strokes` and says the strokes are in writing order.
+In `js/app.js`, `strokeFor(glyph)` caches the result per picked glyph,
+`strokeVersion` (`refresh()` bumps it) and the kind of line (`state.strokeLine`:
+`'shape'` or `'follow'`, saved as `line` in `fontcraft.ui.v1`, default
+`'shape'`) and passes `{ char, line }` (the picked character).
+`drawGlyphCanvas` draws each path as a smoothed quadratic curve (midpoint
+smoothing) with a paper halo (5.5 px, 0.82) and an accent line (2.2 px
+round), a 3 px dot for a one-point path, a numbered start disc for every
+stroke with two or more points (paper ring 7 px, accent disc 5.6 px, 9 px
+bold number), and the label `Center stroke · writing order` (shape) or
+`Follow line · writing order` (follow). The flash text uses `strokes` and
+says the strokes are in writing order (`strokeOnFlash()`): in follow mode
+`Follow line on: N strokes · L units in writing order: the pen path to
+follow with a brush or nib. Numbered dots mark where each stroke starts.`
+and `Follow line off.` when hidden. Build 30 adds the ribbon select
+`#stroke-line` (`True shape`, `Follow line`), View › `Line: true shape`
+(`line-shape`) and `Line: follow (calligraphy)` (`line-follow`) with ticks,
+and `setStrokeLine(line)`, which turns the line on and flashes the text.
 
 ## `js/trace.js`
 
@@ -1284,7 +1317,7 @@ Keys and stores:
 | Where | What |
 | --- | --- |
 | localStorage `fontcraft.project.v1` | The open project (`serializeFont` text; overlay only for imported fonts) |
-| localStorage `fontcraft.ui.v1` | `{ picked, tool, shape, tab, zoom, gridCols, grid, ref, stroke, ribbon, trace }` (`trace` = `{ preset, threshold, paths, corners, noise, snap, preview }`; `grid`, `ref` Build 23; `stroke`, `ribbon` Build 27) |
+| localStorage `fontcraft.ui.v1` | `{ picked, tool, shape, tab, zoom, gridCols, grid, ref, stroke, line, ribbon, trace }` (`trace` = `{ preset, threshold, paths, corners, noise, snap, preview }`; `grid`, `ref` Build 23; `stroke`, `ribbon` Build 27) |
 | localStorage `fontcraft.library.v1` | Library source: `{ source: 'auto' | 'custom', url }` (Build 9) |
 | localStorage `fontcraft.theme.v1` | Colour theme id: `system` (default) or `light`, `dark`, `solarized`, `dracula`, `nord`, `gruvbox`, `one-dark` (Build 11) |
 | localStorage `fontcraft.appearance.v1` | Accent colour and interface font: `{ accent: null | '#rrggbb', font: 'default' | 'serif' | 'mono' }` (Build 12) |
@@ -1378,4 +1411,6 @@ stroke cache stay in memory. `js/stroke.js` (`?v=28`) loads after
 Build 28 adds no key: the pen strokes are computed from the outlines, and
 `js/stroke.js` (`?v=29`) loads before `js/app.js` (`?v=31`). Build 29 adds no
 key: the trimmed lines come from the outlines; `js/stroke.js` is `?v=30`
-(`js/app.js` stays `?v=31`).
+(`js/app.js` stays `?v=31`). Build 30 adds `line` (`'shape'` or `'follow'`,
+default `'shape'`) to `fontcraft.ui.v1` and no other key; the follow line
+comes from the outlines, `js/stroke.js` is `?v=31` and `js/app.js` is `?v=32`.

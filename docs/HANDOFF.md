@@ -32,27 +32,27 @@ GitHub Pages serves the same folder that holds the code. There is no build
 output and no second copy to keep in step. A push to `main` changes the live
 site. `index.html` must stay at the repo root for Pages to find it.
 
-## State of the work (Build 29)
+## State of the work (Build 30)
 
-- `build.json`: app `fontcraft`, version 1, revision 30, build 29. The bottom
-  bar reads `Build <build>` (29); the badge reads `v1 · Build 29`. `#build-rev`
-  has a static fallback (` · Build 29`), so the build number also shows on
+- `build.json`: app `fontcraft`, version 1, revision 31, build 30. The bottom
+  bar reads `Build <build>` (30); the badge reads `v1 · Build 30`. `#build-rev`
+  has a static fallback (` · Build 30`), so the build number also shows on
   `file://`; both numbers are the build number.
-- Tests: 365, all pass (`npm test` in this folder): `model` 22, `sfnt` 7,
+- Tests: 366, all pass (`npm test` in this folder): `model` 22, `sfnt` 7,
   `ttf` 14, `vector` 8, `curve` 15, `trace` 7, `woff` 9, `spacing` 12,
   `zip` 7, `starter` 5, `send` 6, `fontlib` 20, `clean` 23, `snap` 7,
   `langs` 5, `palette` 5, `specimen` 6, `style` 5, `classify` 8, `scripts` 8,
   `backup` 6, `preflight` 6, `sourcecopy` 6, `fontinfo` 8, `cmfind` 8,
   `organize` 9, `compare` 12, `category` 9, `collection` 7, `features` 4,
   `pairing` 9, `appfont` 10, `quicklook` 11, `ufo` 11, `builtin` 4, `view` 8,
-  `unicode` 14, `imgfont` 7, `stroke` 17.
+  `unicode` 14, `imgfont` 7, `stroke` 18.
 - No build step, no backend, no API keys. Static HTML, CSS and classic JS.
   `AGENTS.md` at the repo root tells coding agents the layout, rules and ship
   steps.
 - The page still opens offline by double-click on `index.html` (classic
   scripts, no ES modules; no network calls on load). The first download of a
   Craft Fonts entry and the **Library…** dialog need a network link.
-- Module `?v=` marks: `js/app.js` at `?v=31`; `js/stroke.js` at `?v=30`;
+- Module `?v=` marks: `js/app.js` at `?v=32`; `js/stroke.js` at `?v=31`;
   `css/fontcraft.css` at `?v=26`; `js/unicode.js`, `js/imgfont.js` at `?v=24`; `js/builtin.js` at `?v=23`;
   `js/quicklook.js`, `js/ufo.js`, `js/zip.js` at
   `?v=22`; `js/appfont.js` at `?v=20`; `js/compare.js`, `js/pairing.js` at
@@ -66,6 +66,51 @@ site. `index.html` must stay at the repo root for Pages to find it.
   `js/starter.js`, `js/send.js` at `?v=7`; `js/vector.js`, `js/trace.js`,
   `js/sfnt.js`, `js/view.js` at `?v=5`; `js/model.js` at `?v=4`; the rest at
   `?v=3`. 42 classic scripts.
+- Build 30 check (two lines: true shape and follow; 366 tests pass = 348 +
+  `stroke` 18): `npm test` 366 pass, 0 fail. `stroke` 18: the new test `the
+  follow line is the pen path for calligraphy (e, 3, r)` — e is one stroke
+  from the left end of the bar (228,588) round the loop to the tail
+  (1068,139), 47 points (true shape 2 strokes); 3 is one stroke from the top
+  left (194,1359) round the top arc, out to the middle tip (412,798, the
+  same tip as the true shape line) and back, round the bottom arc to the
+  bottom left (156,243), 44 points, 291 units longer than the true shape
+  line (the middle arm is run twice); r keeps two strokes and the shoulder
+  starts at the stem (398,806) and runs to (1093,897), while the true shape
+  line starts it at the right end; the follow line of A, B, O, g, H, T, &, @,
+  8, S, 5, m, n, a, o, 0 is the same as the true shape line; a straight stem
+  is the same; an unknown `line` value gives the true shape line.
+  `node --check` on every script. Node: the true shape line of every Hack
+  glyph A–Z, a–z, 0–9 and `& @ $ ? ! . , ; :` (72 glyphs) is identical to
+  Build 29; the follow line differs on e (2 → 1 stroke), 3 (2 → 1 stroke)
+  and r (the shoulder direction) only. Node contact sheets rendered from
+  Hack Regular and viewed (`tmp/sheet-e3r.png`, `tmp/sheet-12.png`; dev
+  tools, not shipped): e, 3, r, a, K, k, y, A, n, 8, B in the follow line
+  over the true shape line — e and 3 one stroke with the start disc at the
+  correct end, the middle arm of 3 reaches the same tip as the true shape
+  line, r's arch starts on the stem, the rest identical. Cloud browser (dev
+  preview host, Chromium, 1280×800, Hack project, character 8 drawn as two
+  rectangles): fresh page `?b30=2`: title `Hack — FontCraft`, badge
+  ` · Build 30`, bottom `Build 30`, 42 classic scripts, 0 modules,
+  `js/stroke.js?v=31`, `js/app.js?v=32`, `#stroke-line` options `True
+  shape` / `Follow line`, value `shape`, `#stroke-btn` pressed; select
+  `Follow line` → flash `Follow line on: 2 strokes · 2,705 units in writing
+  order: the pen path to follow with a brush or nib. Numbered dots mark
+  where each stroke starts.` and `line: 'follow'` saved in
+  `fontcraft.ui.v1`; `S` → `Follow line off.` (button not pressed), `S`
+  again → `Follow line on: …`; `S` off then select `True shape` → the line
+  turns on: `Center stroke line on: 2 strokes · 2,705 units through the
+  middle, in writing order. Numbered dots mark where each stroke starts.`;
+  View menu lists `Center stroke line` (`S`, ✓), `Line: true shape` and
+  `Line: follow (calligraphy)` with the tick on the active one, and each
+  item switches the select and flashes the same text; command palette
+  `follow` → `Line: follow (calligraphy)`, `true shape` → `Line: true
+  shape`; at 100% zoom (`#zoom-fit`) the canvas label is drawn as `Follow
+  line · writing order` in the accent colour (canvas `fillText` recorder),
+  at 150% zoom the glyph box top is above the canvas so the label is
+  clipped, as in earlier builds; screenshot viewed at 150% (`tmp/app-b30.png`):
+  ribbon Center stroke active with the Follow line select, flash text, plus
+  drawn with 2 strokes, discs 1 and 2, badge and bottom bar `Build 30`.
+  LIVE30
 - Build 29 check (lines trimmed where they meet; fresh JS, no code copied; 365
   tests pass = 348 + `stroke` 17): `npm test` 365 pass, 0 fail. `stroke` 17:
   A is 3 strokes (left diagonal from the left foot up to the apex, right
@@ -2095,7 +2140,7 @@ saved in the project file.
     js/ttf.js               writes a .ttf: ten tables, checksums, source merge, kern + GPOS
     js/vector.js            curve flattening, Remove overlap, Subtract, Intersect, Exclude
     js/curve.js             curve and path math: Curve tool, Add/Convert/Delete point, Simplify, Flip, Rotate, shape anchors (anchorOf, movePoint)
-    js/stroke.js            center stroke line of a glyph (Build 27; pen strokes Build 28; lines trimmed where they meet Build 29): raster fill, Zhang-Suen thinning, spur prune, chain graph, crossing test for bridges, junction pairing, corners, writing order, RDP + Chaikin, stats
+    js/stroke.js            center stroke line of a glyph (Build 27; pen strokes Build 28; lines trimmed where they meet Build 29; follow line Build 30): raster fill, Zhang-Suen thinning, spur prune, chain graph, crossing test for bridges, junction pairing, corners, cusp merge, follow-line direction, writing order, RDP + Chaikin, stats
     js/builtin.js           built-in default fonts catalogue and loader; data in js/builtin/hack-*.js (base64 TrueType, loaded on demand)
     js/unicode.js           Unicode code points, codes, ranges and the block list for Add characters (Build 24)
     js/imgfont.js           picture file names to characters, plans and sheet cells for Image to font (Build 24)
@@ -2264,7 +2309,7 @@ stroke cache (`strokeCache`, `strokeVersion`) stay in memory.
     open index.html                  # double-click works offline
     python3 -m http.server 8000      # or open http://localhost:8000/
     for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/builtin.js js/unicode.js js/imgfont.js js/fontlib.js js/clean.js js/snap.js js/langs.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/category.js js/collection.js js/compare.js js/pairing.js js/appfont.js js/quicklook.js js/ufo.js js/stroke.js js/app.js; do node --check "$f"; done
-    npm test                         # node --test: 365 tests
+    npm test                         # node --test: 366 tests
 
 Optional external check of an exported file (fontTools):
 
@@ -2276,7 +2321,7 @@ The live repo root is the app folder.
 
 1. Make the change in this folder. If a script or stylesheet changed, bump its
    `?v=` mark in `index.html` (see the marks list under State of the work
-   above; Build 29 is `?v=31` for `app.js`, `?v=30` for `stroke.js`, `?v=26` for the CSS, `?v=24` for `unicode.js` and `imgfont.js`, `?v=4` for `model.js`, `?v=23` for `builtin.js`, `?v=22` for `ufo.js`, `zip.js` and `quicklook.js`, `?v=12` for `curve.js`, `?v=5` for `view.js`). `AGENTS.md` has the same notes in short form.
+   above; Build 30 is `?v=32` for `app.js`, `?v=31` for `stroke.js`, `?v=26` for the CSS, `?v=24` for `unicode.js` and `imgfont.js`, `?v=4` for `model.js`, `?v=23` for `builtin.js`, `?v=22` for `ufo.js`, `zip.js` and `quicklook.js`, `?v=12` for `curve.js`, `?v=5` for `view.js`). `AGENTS.md` has the same notes in short form.
 2. Bump `"revision"` in `build.json`, add a line at the top of `VERSION`, and
    update `README.md` and `docs/SPEC.md` where the change is described.
 3. Run the checks above and `npm test`.

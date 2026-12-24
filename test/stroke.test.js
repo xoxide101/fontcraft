@@ -1,7 +1,8 @@
 'use strict';
-/* Build 27–29: the center stroke line of a glyph (js/stroke.js): a line
+/* Build 27–30: the center stroke line of a glyph (js/stroke.js): a line
  * through the middle of the character, in the order and direction a person
- * writes it; lines are trimmed where they meet. */
+ * writes it; lines are trimmed where they meet. Build 30 adds the follow
+ * line for calligraphy (line: 'follow'). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Stroke = require('../js/stroke.js');
@@ -413,4 +414,52 @@ test('lines are trimmed at the point where they meet (A, a, K, y)', () => {
   assert.ok(onLine(yy[1].points, yy[0].points[yy[0].points.length - 1].x, yy[0].points[yy[0].points.length - 1].y, 30), 'left arm ends on the right arm');
   assert.ok(yy[1].points[0].x > 900 && yy[1].points[0].y > 1000, 'right arm starts at the top right');
   assert.ok(yy[1].points[yy[1].points.length - 1].y < 0, 'right arm runs on into the descender tail');
+});
+
+test('the follow line is the pen path for calligraphy (e, 3, r)', () => {
+  // e: the bar turns into the loop, so the follow line is one stroke in
+  // writing order: across the bar, round the loop, down to the tail.
+  const eShape = Stroke.skeleton(hackGlyph('e'), { char: 'e' });
+  const eFollow = Stroke.skeleton(hackGlyph('e'), { char: 'e', line: 'follow' });
+  checkShape(eFollow, 'e follow');
+  assert.equal(eShape.length, 2, 'true shape: the loop with the tail, and the bar');
+  assert.equal(eFollow.length, 1, 'e follow: one stroke');
+  assert.ok(eFollow[0].closed === false, 'e follow: open stroke');
+  assert.ok(eFollow[0].points[0].x < 300 && eFollow[0].points[0].y > 500 && eFollow[0].points[0].y < 700, 'e starts at the left end of the bar');
+  const eEnd = eFollow[0].points[eFollow[0].points.length - 1];
+  assert.ok(eEnd.x > 900 && eEnd.y < 200, 'e ends at the tail');
+  near(Stroke.stats(eFollow).length, Stroke.stats(eShape).length, 40, 'e follow length');
+  // 3: the pen goes round the top arc, out along the middle and back on the
+  // same line, then round the bottom arc: one stroke, through the middle tip.
+  const threeShape = Stroke.skeleton(hackGlyph('3'), { char: '3' });
+  const threeFollow = Stroke.skeleton(hackGlyph('3'), { char: '3', line: 'follow' });
+  checkShape(threeFollow, '3 follow');
+  assert.equal(threeShape.length, 2, 'true shape: top arc with the middle, and the bottom arc');
+  assert.equal(threeFollow.length, 1, '3 follow: one stroke');
+  assert.ok(threeFollow[0].points[0].x < 300 && threeFollow[0].points[0].y > 1200, '3 starts at the top left');
+  const tipRaw = threeShape[0].points[threeShape[0].points.length - 1];
+  const tip = threeFollow[0].points.filter(function (q) { return Math.abs(q.x - tipRaw.x) < 30 && Math.abs(q.y - tipRaw.y) < 25; });
+  assert.ok(tip.length >= 1, '3 goes out to the same middle tip as the true shape line');
+  const tEnd = threeFollow[0].points[threeFollow[0].points.length - 1];
+  assert.ok(tEnd.x < 300 && tEnd.y < 400, '3 ends at the bottom left');
+  // The pen runs the middle arm twice: out to the tip and back.
+  const extra = Stroke.stats(threeFollow).length - Stroke.stats(threeShape).length;
+  assert.ok(extra > 100 && extra < 450, '3 follow length adds the way back from the middle tip: ' + extra);
+  // r: the shoulder grows out of the stem and runs right.
+  const rShape = Stroke.skeleton(hackGlyph('r'), { char: 'r' });
+  const rFollow = Stroke.skeleton(hackGlyph('r'), { char: 'r', line: 'follow' });
+  assert.equal(rShape.length, 2);
+  assert.equal(rFollow.length, 2);
+  assert.ok(rFollow[1].points[0].x < 500, 'r follow: the arch starts at the stem');
+  assert.ok(rFollow[1].points[rFollow[1].points.length - 1].x > 900, 'r follow: the arch ends at the right');
+  assert.ok(rShape[1].points[0].x > 900, 'true shape: the arch starts at its top end');
+  assert.deepEqual(rFollow[0].points, rShape[0].points, 'r stem is the same in both lines');
+  // Letters without these shapes give the same line in both kinds.
+  for (const ch of 'ABOgHT&@8S5mnao0') {
+    assert.deepEqual(Stroke.skeleton(hackGlyph(ch), { char: ch, line: 'follow' }), Stroke.skeleton(hackGlyph(ch), { char: ch }), ch + ' follow line equals the true shape line');
+  }
+  // A straight stem has no corner: the follow line is the true shape line.
+  assert.deepEqual(Stroke.skeleton([rect(450, 0, 550, 700, true)], { line: 'follow' }), Stroke.skeleton([rect(450, 0, 550, 700, true)]));
+  // Any other value of the option is the true shape line.
+  assert.deepEqual(Stroke.skeleton(hackGlyph('e'), { char: 'e', line: 'other' }), eShape);
 });

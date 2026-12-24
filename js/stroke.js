@@ -1,7 +1,8 @@
 /* FontCraft — center stroke lines (js/stroke.js).
  *
- * Build 28–29: the center stroke line of a glyph follows the pen, and lines
- * are trimmed at the points where they meet. The outlines are flattened and
+ * Build 28–30: the center stroke line of a glyph follows the pen, and lines
+ * are trimmed at the points where they meet. Build 30 adds a second kind of
+ * line: the follow line for calligraphy (option line: 'follow'). The outlines are flattened and
  * filled (nonzero winding, the TrueType rule) into a fine grid, the filled
  * cells are thinned to a one-cell skeleton (Zhang-Suen) and short corner
  * spurs at junctions are pruned. The skeleton is then read as a graph of
@@ -25,7 +26,14 @@
  *     its left end; a smooth stroke starts at its top end; a closed loop
  *     (O, 0) runs counter-clockwise from the top;
  *   - strokes come out in writing order: dots last, then top to bottom, then
- *     left to right.
+ *     left to right;
+ *   - the follow line (line: 'follow', the pen path for calligraphy) reads
+ *     the same graph as a hand writes it: a corner in a part with junctions
+ *     joins from 95° on (e is one stroke), the pen may close a loop back at
+ *     the junction where the stroke started, it goes out along a short cusp
+ *     and back on the same line (the middle of 3), and a stroke that grows
+ *     out of another stroke starts at the junction end (the shoulder of r).
+ *     Every other glyph gives the same line as the true shape.
  * Open ends are carried out to the edge of the glyph, and each stroke is
  * smoothed (Chaikin) and simplified (Douglas-Peucker). The result is in font
  * units. It is a guide, never part of the font.
@@ -60,6 +68,10 @@
   const MIN_PAIR = 1.15;   // rad (about 66°): two arms join at a junction when nearly opposite
   const BRIDGE = 4.5;      // candidate bridge: junctions across a chain shorter than this times the half stroke width
   const CROSS_PAIR = 2.6;  // rad (about 149°): arms pair straight through at a crossing only when nearly opposite
+  const FOLLOW_TURN = 1.65; // rad (about 95°): in the follow line a corner turns at this angle and the pen stays down (e)
+  const CUSP_CELLS = 40;    // follow line: a cusp (the middle of 3) is a dead-end arm shorter than this, in cells
+  const CUSP_TURN = 2.09;   // rad (about 120°): a cusp arm leaves the junction opposite to both arms beside it
+  const CUSP_OPEN = 1.75;   // rad (about 100°): the two arms beside a cusp leave the junction together
   const EPS = 1e-9;
   const SQRT2 = Math.SQRT2;
 
@@ -662,13 +674,17 @@
 
   /* The center stroke line of a glyph: an array of paths, each
    * { closed: boolean, points: [{ x, y }, …] } in font units, in writing
-   * order (stroke 1 first). Empty when the glyph has no filled outline. */
+   * order (stroke 1 first). Empty when the glyph has no filled outline.
+   * Options: resolution (cells), char (a letter with its own direction
+   * rule), line ('shape' = true shape, the default; 'follow' = the pen path
+   * for calligraphy). */
   function skeleton(contours, options) {
     const opt = options && typeof options === 'object' ? options : {};
     const resolution = Number.isFinite(opt.resolution) && opt.resolution >= 24 ? Math.min(600, opt.resolution) : RES;
     // A few characters break the usual direction rule: 5, J and j start at
     // their top end even though a corner would send the start to the left.
     const startHigh = opt.char === '5' || opt.char === 'J' || opt.char === 'j';
+    const follow = opt.line === 'follow'; // the pen path for calligraphy (true shape is the default line)
     const rings = ringsOf(contours);
     if (!rings.length) return [];
     const box = ringBounds(rings);
@@ -946,8 +962,31 @@
           pairArms(c.a, c.b);
         }
       } else if (node.type === 'k') {
-        if (arms.length === 2 && !node.cut && (!node.compJ || (node.turn >= SHARP_TURN && node.turn < CROSS_TURN))) {
+        if (arms.length === 2 && !node.cut && (!node.compJ || (node.turn >= (follow ? FOLLOW_TURN : SHARP_TURN) && node.turn < CROSS_TURN))) {
           pairArms(arms[0], arms[1]);
+        }
+      }
+    }
+
+    // Follow line: at a junction with three arms, a short arm that ends free
+    // and leaves opposite to both other arms is a cusp (the middle of 3).
+    const cusps = [];
+    if (follow) {
+      const armAng = function (p, q) {
+        return Math.acos(Math.max(-1, Math.min(1, p.dx * q.dx + p.dy * q.dy)));
+      };
+      for (let ni = 0; ni < nodes.length; ni++) {
+        const node = nodes[ni];
+        if (node.type !== 'c' || node.arms.length !== 3) continue;
+        for (const a of node.arms) {
+          const seg = segments[a.seg];
+          const other = a.side === 0 ? seg.bNode : seg.aNode;
+          if (nodes[other].type !== 'e') continue;
+          if (pathLength(seg.pts, false) > cell * CUSP_CELLS) continue;
+          const beside = node.arms.filter(function (q) { return q !== a; });
+          if (armAng(a, beside[0]) < CUSP_TURN || armAng(a, beside[1]) < CUSP_TURN) continue;
+          if (armAng(beside[0], beside[1]) > CUSP_OPEN) continue;
+          cusps.push({ node: ni, seg: a.seg, tip: other });
         }
       }
     }
@@ -964,8 +1003,9 @@
         let closed = false;
         let cornerJoins = 0;
         let repeat = false;
-        const seenJ = new Set();
+        const seenJ = [];
         const joinedCorners = [];
+        let lastJ = -1;
         for (let guard = 0; guard <= segments.length + 2; guard++) {
           const seg = h >> 1, side = h & 1;
           if (used[seg]) break;
@@ -977,10 +1017,8 @@
           const other = (seg << 1) | exitSide;
           const nxt = mate[other];
           if (nodes[exitNode].type === 'c') {
-            // A pen stroke that comes back to the same junction is two
-            // strokes joined at a corner (the top of a 4).
-            if (seenJ.has(exitNode)) repeat = true;
-            else seenJ.add(exitNode);
+            seenJ.push(exitNode);
+            lastJ = exitNode;
           }
           if (nxt < 0) break;
           if (nodes[exitNode].type === 'k') {
@@ -990,8 +1028,20 @@
           if (nxt === startHalf) { closed = true; break; }
           h = nxt;
         }
+        // A pen stroke that comes back to the same junction is two strokes
+        // joined at a corner (the top of a 4). In the follow line the junction
+        // where the stroke ends may repeat: the pen closes a loop there (e).
+        for (let i = 0; i < seenJ.length && !repeat; i++) {
+          for (let j = i + 1; j < seenJ.length; j++) {
+            if (seenJ[i] !== seenJ[j]) continue;
+            if (follow && seenJ[i] === lastJ) continue;
+            repeat = true;
+            break;
+          }
+        }
         const pts = [];
-        let freeStart = false, freeEnd = false, cornerEnd = false;
+        let freeStart = false, freeEnd = false, cornerEnd = false, juncStart = false, juncEnd = false;
+        let entryIdx = -1, exitIdx = -1, firstLen = 0;
         for (let k = 0; k < seq.length; k++) {
           const s = segments[seq[k].seg];
           const arr = seq[k].side === 0 ? s.pts : s.pts.slice().reverse();
@@ -1000,6 +1050,9 @@
           if (k === 0) {
             freeStart = nodes[entryNode].type === 'e';
             cornerEnd = nodes[entryNode].type === 'k';
+            juncStart = nodes[entryNode].type === 'c';
+            entryIdx = entryNode;
+            firstLen = arr.length;
             for (const p of arr) pts.push(p);
           } else {
             for (let j = 1; j < arr.length; j++) pts.push(arr[j]);
@@ -1007,6 +1060,8 @@
           if (k === seq.length - 1) {
             freeEnd = nodes[exitNode].type === 'e';
             if (nodes[exitNode].type === 'k') cornerEnd = true;
+            juncEnd = nodes[exitNode].type === 'c';
+            exitIdx = exitNode;
           }
         }
         if (closed && pts.length > 1) pts.pop(); // the last point repeats the first
@@ -1025,7 +1080,7 @@
           }
           straight = dev <= 0.08 * len;
         }
-        return { pts: pts, closed: closed, freeStart: freeStart, freeEnd: freeEnd, angular: cornerJoins > 0 || straight, repeat: repeat, joinedCorners: joinedCorners };
+        return { pts: pts, closed: closed, freeStart: freeStart, freeEnd: freeEnd, juncStart: juncStart, juncEnd: juncEnd, angular: cornerJoins > 0 || straight, repeat: repeat, joinedCorners: joinedCorners, fseg: seq[0].seg, entry: entryIdx, exit: exitIdx, firstLen: firstLen, segCount: seq.length };
       };
       // Open strokes: begin at a half-end that nothing pairs with.
       for (let h = 0; h < segments.length * 2; h++) {
@@ -1038,8 +1093,37 @@
         rawStrokes.push(walk(h));
       }
     };
+    // Follow line: the pen goes out along a cusp and comes back on the same
+    // line, then goes on with the stroke that starts at the junction (3).
+    const mergeCusps = function () {
+      for (const cusp of cusps) {
+        let ix = -1, iy = -1;
+        for (let i = 0; i < rawStrokes.length; i++) {
+          const st = rawStrokes[i];
+          if (!st || st.closed || !st.segCount) continue;
+          if (st.fseg === cusp.seg && st.entry === cusp.tip && st.segCount > 1 && st.exit !== cusp.node && ix < 0) ix = i;
+          else if (st.exit === cusp.node && iy < 0) iy = i;
+        }
+        if (ix < 0 || iy < 0) continue;
+        const X = rawStrokes[ix], Y = rawStrokes[iy];
+        const back = Y.pts.slice().reverse();
+        // Carry the cusp tip out to the ink edge, as a free end does.
+        const tipRaw = X.pts[0];
+        const tipExt = X.firstLen >= 3 ? extendEnd(g, tipRaw, X.pts[1]) : tipRaw;
+        const merged = {
+          pts: X.pts.slice().reverse().concat(X.pts.slice(1, X.firstLen), back.slice(1)),
+          closed: false, freeStart: X.freeEnd, freeEnd: Y.freeStart,
+          juncStart: false, juncEnd: false,
+          angular: !!(X.angular || Y.angular), repeat: false, joinedCorners: [],
+          tip: { raw: tipRaw, ext: tipExt }
+        };
+        rawStrokes[ix] = merged;
+        rawStrokes.splice(iy, 1);
+      }
+    };
     for (let pass = 0; pass < 12; pass++) {
       walkAll();
+      if (cusps.length) mergeCusps();
       const bad = rawStrokes.find(function (st) { return st.repeat && st.joinedCorners.length; });
       if (!bad) break;
       // Break the sharpest joined corner of the stroke that crosses itself.
@@ -1055,7 +1139,7 @@
 
     /* ---- 6. Smooth each stroke, set its direction, and sort them. ---- */
     const paths = [];
-    const smoothOpen = function (pts, freeStart, freeEnd) {
+    const smoothOpen = function (pts, freeStart, freeEnd, juncStart, juncEnd, turn) {
       let work = pts;
       if (work.length === 1) {
         const q = roundPoints(work, false)[0];
@@ -1086,6 +1170,18 @@
       if (angularStroke && !startHigh) {
         if (b.x < a.x - eps) rev = true;
         else if (Math.abs(b.x - a.x) <= eps && b.y > a.y + eps) rev = true;
+      } else if (follow && !startHigh && ((juncStart && freeEnd) || (juncEnd && freeStart))) {
+        // Follow line: a stroke that grows out of another stroke starts at
+        // the junction end (the shoulder of r), unless its free end is clearly
+        // the top end (the arm of K, the left arm of y, the stem of T).
+        let top = -Infinity;
+        for (const q of work) if (q.y > top) top = q.y;
+        const freeY = freeStart ? a.y : b.y;
+        const juncY = freeStart ? b.y : a.y;
+        // The free end is the top end when it sits in the upper half of the
+        // stroke above the junction end (the stem of T, the top of 6).
+        const freeIsTop = freeY > juncY + flat && freeY - juncY >= 0.5 * (top - juncY);
+        rev = freeStart ? !freeIsTop : freeIsTop;
       } else {
         if (b.y > a.y + flat) rev = true;
         else if (Math.abs(b.y - a.y) <= flat && b.x < a.x - eps) rev = true;
@@ -1096,6 +1192,28 @@
       out = simplify(out, cell * SIMPLIFY, false);
       out = roundPoints(out, false);
       if (out.length < 2) return null;
+      // The turn at a cusp tip (the middle of 3) keeps its reach: smoothing
+      // pulls the turn in, so put it back out at the edge of the ink.
+      if (turn && out.length >= 3) {
+        const tx = turn.ext.x - turn.raw.x, ty = turn.ext.y - turn.raw.y;
+        const tl = Math.hypot(tx, ty);
+        if (tl > EPS) {
+          const ux = tx / tl, uy = ty / tl;
+          let bi = -1, far = -Infinity;
+          for (let i = 1; i < out.length - 1; i++) {
+            const dx = out[i].x - turn.raw.x, dy = out[i].y - turn.raw.y;
+            const along = dx * ux + dy * uy;
+            const across = Math.abs(dy * ux - dx * uy);
+            if (across > cell * 3 || along < -cell * 12 || along > tl + cell * 6) continue;
+            if (along > far) { far = along; bi = i; }
+          }
+          if (bi > 0) {
+            const before = (out[bi].x - out[bi - 1].x) * ux + (out[bi].y - out[bi - 1].y) * uy;
+            const after = (out[bi].x - out[bi + 1].x) * ux + (out[bi].y - out[bi + 1].y) * uy;
+            if (before > 0 && after > 0) out[bi] = { x: Math.round(turn.ext.x), y: Math.round(turn.ext.y) };
+          }
+        }
+      }
       const len = pathLength(out, false);
       if (len < Math.max(cell * 1.1, 0.8)) return null;
       const p0 = out[0];
@@ -1127,7 +1245,7 @@
         if (res) paths.push({ closed: true, points: res.points, length: res.length, dot: false, startX: res.startX, down: true });
       } else {
         angularStroke = st.angular;
-        const res = smoothOpen(st.pts, st.freeStart, st.freeEnd);
+        const res = smoothOpen(st.pts, st.freeStart, st.freeEnd, st.juncStart, st.juncEnd, st.tip);
         if (res) paths.push({ closed: false, points: res.points, length: res.length, dot: res.dot, startX: res.startX || (res.points[0] && res.points[0].x), down: res.down });
       }
     }
