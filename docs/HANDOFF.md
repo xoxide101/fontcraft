@@ -2303,7 +2303,7 @@ root git is a different repo: never stage or commit FontCraft there.
 | fix | `facc4dc` | Build 27 fix: `Stroke.pathLength` counts the closing edge of a closed loop once (Hack O 3,613 units, was 3,697); `Stroke.stats` adds `lines` and `dots`, so a filled shape with no stroke (a solid disc) flashes `1 dot at the center of the filled shape.`; `stroke.js` `?v=28`, `app.js` `?v=30`; tests 363 (`stroke` 15) |
 | docs | `199c463` | Build 27 row, the Build 27 fix row, the Build 27 checks and the docs for the Windows 11 look, window controls, ribbon, zoom slider and center stroke line |
 | 28 | `25aab65` | Center stroke line follows the pen: `js/stroke.js` reads the skeleton as a graph — near junctions merged (4.5 × half stroke width), arms at a junction paired straightest first (≥ 66°), corners split chains (square corners end a stroke, pointed corners stay, a ring with two corners cut for D), direction rules (cornered strokes start leftmost, smooth strokes at the top, 5/J/j high, loops counter-clockwise from the top), writing order (dots last, top, left, stems before bars), a self-crossing stroke split at its sharpest corner (4), tiny chains become dots; `stats` reports `strokes`; numbered start discs and label `Center stroke · writing order` (`js/app.js` `?v=31`, `js/stroke.js` `?v=29`, CSS `?v=26`); tests 364 (`stroke` 16). |
-| docs | `PENDINGDOCS` | Build 28 row, the Build 28 checks (Node contact sheets, dev preview host, live check) and the docs for the pen strokes |
+| docs | `b7c40cf` | Build 28 row, the Build 28 checks (Node contact sheets, dev preview host, live check) and the docs for the pen strokes |
 
 ## Docs index
 
