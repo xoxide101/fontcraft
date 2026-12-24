@@ -485,6 +485,9 @@ select.btn { padding: 4px 6px; }
 }
 .brush-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 12px; }
 .brush-block .trace-row { grid-template-columns: 54px minmax(0, 1fr) 34px; font-size: 11.5px; }
+/* Build 34: the card settings of the art layer (pad, corner, border, pattern). */
+.brush-block .card-pattern-row { grid-template-columns: 54px minmax(0, 1fr); }
+.brush-block .card-pattern-row .field-select { padding: 2px 5px; font-size: 11.5px; }
 .field {
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr);

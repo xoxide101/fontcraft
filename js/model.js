@@ -16,6 +16,9 @@
  * Build 32: a stroke may be filled (fill: true); an art layer may be a style:
  * style: 'brush' with brush: { nib, width, thin } (drawings come from
  * js/brush.js).
+ * Build 33: brush also keeps flare and curl of the open ends.
+ * Build 34: a second style, style: 'card' with card: { pad, radius, border,
+ * pattern } (drawings come from js/card.js).
  */
 (function (root, factory) {
   const api = factory();
@@ -285,6 +288,19 @@
     };
   }
 
+  /* Build 34: the card settings of a card art layer: pad, corner radius and
+   * border in font units, and the pattern inside the frame. */
+  function cleanCard(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) raw = {};
+    const patterns = ['none', 'stripes', 'dots', 'checks'];
+    return {
+      pad: clampInt(raw.pad, 0, 300, 80),
+      radius: clampInt(raw.radius, 0, 240, 60),
+      border: clampInt(raw.border, 0, 80, 24),
+      pattern: patterns.indexOf(raw.pattern) >= 0 ? raw.pattern : 'stripes'
+    };
+  }
+
   function cleanArt(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     if (!Array.isArray(raw.strokes)) return null;
@@ -313,6 +329,10 @@
     if (raw.style === 'brush') {
       art.style = 'brush';
       art.brush = cleanBrush(raw.brush);
+    }
+    if (raw.style === 'card') {
+      art.style = 'card';
+      art.card = cleanCard(raw.card);
     }
     return art;
   }
@@ -459,6 +479,7 @@
     glyphBounds: glyphBounds,
     cleanArt: cleanArt,
     cleanBrush: cleanBrush,
+    cleanCard: cleanCard,
     cleanFont: cleanFont,
     serializeFont: serializeFont,
     parseFont: parseFont

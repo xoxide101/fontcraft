@@ -412,3 +412,29 @@ test('cleanArt keeps filled strokes, the brush style and its settings', () => {
   assert.equal('brush' in b, false);
   assert.deepEqual(b.strokes, [{ closed: false, points: [{ x: 0, y: 0 }] }]);
 });
+
+test('cleanArt keeps the card style and its settings', () => {
+  const font = Model.createFont();
+  const raw = JSON.parse(Model.serializeFont(font));
+  raw.glyphs.A.art = {
+    name: 'Art', visible: true, line: 'shape', style: 'card',
+    card: { pad: 999, radius: -20, border: 500, pattern: 'checks' },
+    brush: { nib: 10 },
+    strokes: [{ closed: true, fill: true, points: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 50, y: 80 }] }]
+  };
+  const art = Model.cleanFont(raw).glyphs.A.art;
+  assert.deepEqual(art, {
+    name: 'Art', visible: true, line: 'shape', style: 'card',
+    card: { pad: 300, radius: 0, border: 80, pattern: 'checks' },
+    strokes: [{ closed: true, fill: true, points: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 50, y: 80 }] }]
+  });
+  assert.deepEqual(Model.parseFont(Model.serializeFont(raw)).glyphs.A.art, art);
+  // Bad card settings fall back to the defaults; a card layer keeps no brush.
+  raw.glyphs.A.art.card = { pad: 'x', radius: 'x', border: 'y', pattern: 'stars' };
+  assert.deepEqual(Model.cleanFont(raw).glyphs.A.art.card, { pad: 80, radius: 60, border: 24, pattern: 'stripes' });
+  assert.equal('brush' in Model.cleanFont(raw).glyphs.A.art, false);
+  raw.glyphs.B.art = { style: 'card', strokes: [{ points: [{ x: 1, y: 2 }] }] };
+  assert.deepEqual(Model.cleanFont(raw).glyphs.B.art.card, { pad: 80, radius: 60, border: 24, pattern: 'stripes' });
+  raw.glyphs.B.art.card = { pattern: 'none' };
+  assert.equal(Model.cleanFont(raw).glyphs.B.art.card.pattern, 'none');
+});

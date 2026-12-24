@@ -80,6 +80,7 @@
   // Build 27: the center stroke line of a glyph.
   const Stroke = window.FontCraftStroke;
   const Brush = window.FontCraftBrush; // Build 32: brush ribbon for the art layer (js/brush.js)
+  const Card = window.FontCraftCard; // Build 34: card behind the letter for the art layer (js/card.js)
   // Build 18: font collections, the category of a font file and its GSUB features (tuna-fonts).
   const Collection = window.FontCraftCollection;
   const Category = window.FontCraftCategory;
@@ -160,6 +161,7 @@
     strokeLine: 'shape', // Build 30: kind of center line: 'shape' (true shape) or 'follow' (pen path for calligraphy)
     showOutlines: true, // Build 31: the outlines of the letter are shown (Layers panel); the art layer is separate
     brush: { nib: 30, width: 70, thin: 20, flare: 0, curl: 0 }, // Build 32: brush for the art layer: nib angle (deg), width (units), thin (percent of width); Build 33: flare and curl of the open ends (percent)
+    card: { pad: 80, radius: 60, border: 24, pattern: 'stripes' }, // Build 34: card for the art layer: pad, corner and border (units), pattern ('none', 'stripes', 'dots', 'checks')
     ribbonOpen: true, // Build 27: the ribbon is shown (Ctrl+F1 collapses it)
     refFont: '', // Build 23: built-in reference font id ('' = none)
     selectedShape: null, // Build 23: picked shape (contour index) on the canvas
@@ -534,6 +536,7 @@
         { sep: true },
         { label: 'Apply line to art layer', cmd: 'art-apply', hint: 'Put a copy of the center line in the art layer of this letter: a layer separate from the outlines, saved with the project' },
         { label: 'Brush to art layer', cmd: 'art-brush', hint: 'Draw the Follow line as a brush ribbon into the art layer: thick downstrokes, thin upstrokes; Flare and Curl shape the open ends. Nib angle, width, thin, flare and curl are in the Layers panel' },
+        { label: 'Card to art layer', cmd: 'art-card', hint: 'Put a card behind the letter in the art layer: a frame, a pattern (stripes, dots or checks) and rounded corners. Pad, corner, border and pattern are in the Layers panel' },
         { label: 'Refresh art layer from outlines', cmd: 'art-refresh', hint: 'Copy the center line into the art layer again, for example after the outlines change' },
         { label: 'Remove art layer', cmd: 'art-remove', hint: 'Delete the art layer of this letter; the outlines stay' },
         { label: 'Show outlines', cmd: 'outlines', hint: 'Show or hide the outlines of the letter (see the art layer alone)', check: function () { return state.showOutlines; } },
@@ -720,6 +723,7 @@
       case 'line-follow': setStrokeLine('follow'); break;
       case 'art-apply': applyLineToArt(); break;
       case 'art-brush': applyBrushToArt(); break;
+      case 'art-card': applyCardToArt(); break;
       case 'art-refresh': refreshArtFromLine(); break;
       case 'art-remove': removeArt(); break;
       case 'outlines': toggleOutlines(); break;
@@ -916,6 +920,7 @@
         grid: state.showGrid, ref: state.refFont,
         stroke: state.showStroke, line: state.strokeLine, ribbon: state.ribbonOpen,
         brush: { nib: state.brush.nib, width: state.brush.width, thin: state.brush.thin, flare: state.brush.flare, curl: state.brush.curl },
+        card: { pad: state.card.pad, radius: state.card.radius, border: state.card.border, pattern: state.card.pattern },
         trace: { preset: t.preset, threshold: t.threshold, paths: t.paths, corners: t.corners, noise: t.noise, snap: t.snap, preview: t.preview }
       }));
     } catch (err) {
@@ -945,6 +950,10 @@
         if (ui.brush && typeof ui.brush === 'object') {
           const br = Brush.cleanOptions({ nib: ui.brush.nib, width: ui.brush.width, thin: Number(ui.brush.thin) / 100, flare: ui.brush.flare, curl: ui.brush.curl });
           state.brush = { nib: Math.round(br.nib), width: clamp(Math.round(br.width), 20, 300), thin: clamp(Math.round(br.thin * 100), 0, 60), flare: clamp(Math.round(br.flare), 0, 100), curl: clamp(Math.round(br.curl), 0, 100) };
+        }
+        if (ui.card && typeof ui.card === 'object') {
+          const cd = Card.cleanOptions(ui.card);
+          state.card = { pad: cd.pad, radius: cd.radius, border: cd.border, pattern: cd.pattern };
         }
         if (typeof ui.ribbon === 'boolean') state.ribbonOpen = ui.ribbon;
         if (typeof ui.ref === 'string' && typeof Builtin !== 'undefined' && Builtin.find(ui.ref)) state.refFont = ui.ref;
@@ -1446,7 +1455,7 @@
     const art = glyphArt(glyph);
     if (art) {
       if (!art.visible) return 'The art layer is hidden. Show it in Layers to see the line.';
-      const what = art.style === 'brush' ? 'brush ribbon' : (art.line === 'follow' ? 'follow line' : 'true shape line');
+      const what = art.style === 'brush' ? 'brush ribbon' : (art.style === 'card' ? 'card' : (art.line === 'follow' ? 'follow line' : 'true shape line'));
       return 'Line on: ' + what + ' in the art layer: ' + artFlash(art) + '. A fixed copy; the outlines are separate.';
     }
     const paths = glyph && glyph.contours.length ? strokeFor(glyph) : [];
@@ -1495,7 +1504,9 @@
       const name = state.strokeLine === 'follow' ? 'Follow line' : 'True shape line';
       flash(art.style === 'brush'
         ? name + ' selected. The art layer is a brush drawn from the Follow line; use Brush to draw it again.'
-        : name + ' selected. Use Refresh in Layers to copy it into the art layer.');
+        : (art.style === 'card'
+          ? name + ' selected. The art layer is a card drawn around the outlines; use Card to draw it again.'
+          : name + ' selected. Use Refresh in Layers to copy it into the art layer.'));
       return;
     }
     syncMenuChecks();
@@ -1521,7 +1532,36 @@
 
   function artLineName(art) {
     if (art.style === 'brush') return 'Brush';
+    if (art.style === 'card') return 'Card';
     return art.line === 'follow' ? 'Follow line' : 'True shape line';
+  }
+
+  /* Build 32/34: filled art paths (brush ribbons, cards) in the accent colour,
+   * nonzero fill with a paper keyline. */
+  function drawArtFills(ctx, map, paths, col) {
+    const fills = paths.filter(function (p) { return p.fill && p.closed && p.points.length >= 3; });
+    if (!fills.length) return;
+    ctx.save();
+    ctx.beginPath();
+    for (const path of fills) {
+      const pts = path.points;
+      const p0 = map(pts[0].x, pts[0].y);
+      ctx.moveTo(p0.x, p0.y);
+      for (let i = 1; i < pts.length; i++) {
+        const p = map(pts[i].x, pts[i].y);
+        ctx.lineTo(p.x, p.y);
+      }
+      ctx.closePath();
+    }
+    ctx.fillStyle = col.accent;
+    ctx.globalAlpha = 0.86;
+    ctx.fill('nonzero');
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = col.paper;
+    ctx.lineWidth = 1.2;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.restore();
   }
 
   function brushFlash(brush) {
@@ -1530,10 +1570,19 @@
       (brush.curl ? ', curl ' + brush.curl + '%' : '');
   }
 
+  /* Build 34: the card settings in the Layers panel. */
+  function cardFlash(card) {
+    const c = Model.cleanCard(card);
+    return 'pad ' + c.pad + ' units, corner ' + c.radius + ', border ' + c.border + ', ' + (c.pattern === 'none' ? 'no pattern' : c.pattern);
+  }
+
   function artFlash(art) {
     if (art.style === 'brush') {
       const n = art.strokes.length;
       return n + (n === 1 ? ' ribbon' : ' ribbons') + ' · ' + brushFlash(Model.cleanBrush(art.brush));
+    }
+    if (art.style === 'card') {
+      return '1 card · ' + cardFlash(art.card);
     }
     const st = Stroke.stats(art.strokes);
     if (!st.strokes) {
@@ -1594,6 +1643,45 @@
     flash('Brush drawn in the art layer from the Follow line: ' + artFlash(glyphArt(currentGlyph())) + '. The outlines are unchanged.');
   }
 
+  /* Build 34: the card settings in the Layers panel: pad, corner radius and
+   * border in font units, and the pattern ('none', 'stripes', 'dots', 'checks'). */
+  function cardOptions() {
+    const c = state.card || {};
+    const o = Card.cleanOptions({ pad: c.pad, radius: c.radius, border: c.border, pattern: c.pattern });
+    return { pad: o.pad, radius: o.radius, border: o.border, pattern: o.pattern };
+  }
+
+  function setCard(raw) {
+    const o = Card.cleanOptions({ pad: raw.pad, radius: raw.radius, border: raw.border, pattern: raw.pattern });
+    state.card = { pad: o.pad, radius: o.radius, border: o.border, pattern: o.pattern };
+    updateLayersPanel();
+    scheduleSave();
+  }
+
+  /* Build 34: put a card behind the letter in the art layer (one Undo step).
+   * The card is built from the bounds of the outlines; the outlines are not
+   * touched. */
+  function applyCardToArt() {
+    const glyph = currentGlyph();
+    if (!glyph) { flash('This character has no outlines yet: draw outlines first.'); return; }
+    const b = Model.glyphBounds(glyph);
+    if (!b) { flash('This letter has no outlines yet: draw outlines first.'); return; }
+    const box = { x0: b.xMin, y0: b.yMin, x1: b.xMax, y1: b.yMax };
+    const made = cardOptions();
+    const shapes = Card.card(box, made);
+    if (!shapes.length) { flash('The card made no shape: set a Border or a pattern.'); return; }
+    const target = editableGlyph();
+    mutate(function () {
+      target.art = { name: 'Art', visible: true, line: 'shape', style: 'card', card: made, strokes: shapes };
+    });
+    state.showStroke = true;
+    syncMenuChecks();
+    updateRibbon();
+    refresh();
+    scheduleSave();
+    flash('Card drawn in the art layer around the outlines: ' + artFlash(glyphArt(currentGlyph())) + '. The outlines are unchanged.');
+  }
+
   /* Copy the live center line into the art layer of this letter (one Undo
    * step). The outlines are not touched. */
   function applyLineToArt() {
@@ -1620,7 +1708,7 @@
   function refreshArtFromLine() {
     const glyph = currentGlyph();
     const art = glyphArt(glyph);
-    if (!art) { flash('This letter has no art layer yet. Use Apply line or Brush to make one.'); return; }
+    if (!art) { flash('This letter has no art layer yet. Use Apply line, Brush or Card to make one.'); return; }
     if (art.style === 'brush') {
       // Build 32: redraw the brush ribbon from the outlines with the same brush.
       const brushPaths = copyLinePaths(strokeFor(glyph, 'follow'));
@@ -1639,6 +1727,26 @@
       refresh();
       scheduleSave();
       flash('Art layer refreshed from the outlines (Brush): ' + artFlash(art) + '. The outlines are unchanged.');
+      return;
+    }
+    if (art.style === 'card') {
+      // Build 34: redraw the card around the outlines with the same card settings.
+      const b = Model.glyphBounds(glyph);
+      if (!b) { flash('This letter has no outlines yet: draw outlines first.'); return; }
+      const spec = Model.cleanCard(art.card);
+      const shapes = Card.card({ x0: b.xMin, y0: b.yMin, x1: b.xMax, y1: b.yMax }, spec);
+      if (!shapes.length) { flash('The card made no shape: set a Border or a pattern.'); return; }
+      mutate(function () {
+        art.strokes = shapes;
+        art.card = spec;
+        art.visible = true;
+      });
+      state.showStroke = true;
+      syncMenuChecks();
+      updateRibbon();
+      refresh();
+      scheduleSave();
+      flash('Art layer refreshed from the outlines (Card): ' + artFlash(art) + '. The outlines are unchanged.');
       return;
     }
     const paths = copyLinePaths(strokeFor(glyph));
@@ -1671,7 +1779,7 @@
 
   function toggleArt() {
     const art = glyphArt(currentGlyph());
-    if (!art) { flash('This letter has no art layer yet. Use Apply line to make one.'); return; }
+    if (!art) { flash('This letter has no art layer yet. Use Apply line, Brush or Card to make one.'); return; }
     const show = !art.visible;
     mutate(function () { art.visible = show; });
     if (show) state.showStroke = true;
@@ -1711,6 +1819,9 @@
       if (art.style === 'brush') {
         const n = art.strokes.length;
         $('layer-art-info').textContent = art.name + ' · Brush · ' + n + (n === 1 ? ' ribbon' : ' ribbons') + (art.visible ? '' : ' · hidden');
+      } else if (art.style === 'card') {
+        const n = art.strokes.length;
+        $('layer-art-info').textContent = art.name + ' · Card · ' + n + (n === 1 ? ' shape' : ' shapes') + (art.visible ? '' : ' · hidden');
       } else {
         const st = Stroke.stats(art.strokes);
         const count = st.strokes
@@ -1740,11 +1851,25 @@
       $('layer-brush').disabled = !glyph;
       $('layer-brush-btn').disabled = !glyph;
     }
+    const card = cardOptions();
+    if ($('card-pad')) {
+      $('card-pad').value = String(card.pad);
+      $('card-pad-out').textContent = String(card.pad);
+      $('card-radius').value = String(card.radius);
+      $('card-radius-out').textContent = String(card.radius);
+      $('card-border').value = String(card.border);
+      $('card-border-out').textContent = String(card.border);
+      $('card-pattern').value = card.pattern;
+      $('layer-card').disabled = !glyph;
+      $('layer-card-btn').disabled = !glyph;
+    }
     $('layer-hint').textContent = art
       ? (art.style === 'brush'
         ? 'The art layer holds a brush ribbon drawn from the Follow line, saved with this letter and never exported. Refresh redraws it from the outlines with the same brush; Brush redraws it with the sliders above. The outlines are never changed.'
-        : 'The art layer is a fixed copy, saved with this letter and never exported. Refresh copies the line again; the outlines are never changed.')
-      : 'Apply line copies the center line into the art layer, or Brush draws the Follow line as a ribbon there: a layer separate from the outlines, saved with this letter and never exported.';
+        : (art.style === 'card'
+          ? 'The art layer holds a card drawn behind the letter, saved with this letter and never exported. Refresh redraws it around the outlines with the same card settings; Card draws it with the settings above. The outlines are never changed.'
+          : 'The art layer is a fixed copy, saved with this letter and never exported. Refresh copies the line again; the outlines are never changed.'))
+      : 'Apply line copies the center line into the art layer, Brush draws the Follow line as a ribbon there, or Card puts a card behind the letter: a layer separate from the outlines, saved with this letter and never exported.';
   }
 
   function applyRibbon() {
@@ -4434,6 +4559,12 @@
       }
     }
 
+    // Build 34: a card art layer sits behind the letter: its frame and pattern
+    // are drawn first, then the outlines on top.
+    const cardArt = glyph ? glyphArt(glyph) : null;
+    const cardShown = !!(cardArt && cardArt.style === 'card' && cardArt.visible && state.showStroke);
+    if (cardShown) drawArtFills(ctx, map, cardArt.strokes, col);
+
     // The outlines of the glyph.
     if (state.showOutlines && glyph && glyph.contours.length) {
       ctx.save();
@@ -4475,37 +4606,16 @@
     // still while a drag changes the outlines.
     const dragChangesGlyph = gesture && gesture.kind !== 'pan';
     const art = glyph ? glyphArt(glyph) : null;
-    const linePaths = !state.showStroke || !glyph ? []
+    const linePaths = !state.showStroke || !glyph || cardShown ? []
       : (art ? (art.visible ? art.strokes : [])
         : (glyph.contours.length && !dragChangesGlyph ? strokeFor(glyph) : []));
-    if (linePaths.length) {
+    if (linePaths.length || cardShown) {
       // Build 32: a brush layer holds filled ribbons (fill: true); draw them as
       // filled accent shapes first, then any open line strokes on top.
+      // Build 34: a card layer was already drawn behind the letter.
       const fillPaths = linePaths.filter(function (p) { return p.fill && p.closed && p.points.length >= 3; });
       const paths = linePaths.filter(function (p) { return !p.fill; });
-      if (fillPaths.length) {
-        ctx.save();
-        ctx.beginPath();
-        for (const path of fillPaths) {
-          const pts = path.points;
-          const p0 = map(pts[0].x, pts[0].y);
-          ctx.moveTo(p0.x, p0.y);
-          for (let i = 1; i < pts.length; i++) {
-            const p = map(pts[i].x, pts[i].y);
-            ctx.lineTo(p.x, p.y);
-          }
-          ctx.closePath();
-        }
-        ctx.fillStyle = col.accent;
-        ctx.globalAlpha = 0.86;
-        ctx.fill('nonzero');
-        ctx.globalAlpha = 0.9;
-        ctx.strokeStyle = col.paper;
-        ctx.lineWidth = 1.2;
-        ctx.lineJoin = 'round';
-        ctx.stroke();
-        ctx.restore();
-      }
+      if (fillPaths.length) drawArtFills(ctx, map, fillPaths, col);
       if (paths.length) {
         const traceStrokePath = function (path) {
           const pts = path.points;
@@ -4595,7 +4705,7 @@
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       ctx.fillStyle = col.accent;
-      ctx.fillText(art ? (art.style === 'brush' ? 'Art layer · brush' : 'Art layer · writing order') : (state.strokeLine === 'follow' ? 'Follow line · writing order' : 'Center stroke · writing order'), left + 12, top + 10 + (refGhostDrawn ? 16 : 0));
+      ctx.fillText(art ? (art.style === 'brush' ? 'Art layer · brush' : (art.style === 'card' ? 'Art layer · card' : 'Art layer · writing order')) : (state.strokeLine === 'follow' ? 'Follow line · writing order' : 'Center stroke · writing order'), left + 12, top + 10 + (refGhostDrawn ? 16 : 0));
       ctx.restore();
     }
 
@@ -8966,6 +9076,18 @@
     if (el) el.addEventListener('input', function () {
       setBrush({ nib: Number($('brush-nib').value), width: Number($('brush-width').value), thin: Number($('brush-thin').value), flare: Number($('brush-flare').value), curl: Number($('brush-curl').value) });
     });
+  });
+  // Build 34: the card behind the letter for the art layer.
+  if ($('layer-card')) $('layer-card').addEventListener('click', applyCardToArt);
+  if ($('layer-card-btn')) $('layer-card-btn').addEventListener('click', applyCardToArt);
+  ['card-pad', 'card-radius', 'card-border'].forEach(function (id) {
+    const el = $(id);
+    if (el) el.addEventListener('input', function () {
+      setCard({ pad: Number($('card-pad').value), radius: Number($('card-radius').value), border: Number($('card-border').value), pattern: $('card-pattern').value });
+    });
+  });
+  if ($('card-pattern')) $('card-pattern').addEventListener('change', function () {
+    setCard({ pad: Number($('card-pad').value), radius: Number($('card-radius').value), border: Number($('card-border').value), pattern: $('card-pattern').value });
   });
   if ($('layer-refresh')) $('layer-refresh').addEventListener('click', refreshArtFromLine);
   if ($('layer-remove')) $('layer-remove').addEventListener('click', removeArt);
