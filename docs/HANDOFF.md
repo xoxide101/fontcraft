@@ -2819,6 +2819,8 @@ root git is a different repo: never stage or commit FontCraft there.
 
 | 35 | `d68f946` | Icons on the buttons and a right-click point menu on the canvas: new `js/icons.js` (`?v=1`, `FontCraftIcons`, 45th script — 47 icons, `svg(name, className)`, `apply(root)` puts the icon of every `data-ico` before the label; 86 buttons in `index.html`) and `js/pointmenu.js` (`?v=1`, `FontCraftPointMenu`, 46th script — `KINDS`, `title`, `items`, `COMMANDS` with the rows for a point, handle, anchor, outline line, shape and empty canvas); `js/app.js` (`?v=38`) adds `hoverHit`, `hoverOptions`, `hitAnchor`, `hitCurve`, `hitAt` (the outline line wins when `curve.dist × scale + 2 <` the distance to the point), `openPointMenu`, `closePointMenu`, `onCanvasMenu` (`contextmenu`), `runPointCommand`, `deleteNodeAt` (normalized place, shared with the Delete point tool), `convertNodeAt`, `addPointAt`, `deleteShapeAt`, the hover ring and the hand cursor; CSS `?v=30` (`.btn-ico`, inline-flex buttons with gap 5, `.ctx-key`, `.ctx-head`, `.ctx-sep`, `.ctx-item:disabled`); `#point-menu` in `index.html`; shortcut row for the right-click menu; tests `icons` 4 and `pointmenu` 7 (397 total); `build.json` revision 36, build 35. No storage key; no project format change. |
 
+| docs | `1402099` | Build 35 row, the Build 35 checks (Node tests, dev preview host, live check with the Riviera restore) and the docs for the icons and the point menu |
+
 ## Docs index
 
 - [README.md](../README.md) — what FontCraft is, what works, how to run and check.
