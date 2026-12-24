@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 24, 2026 (Build 28).
+Last update: December 24, 2026 (Build 29).
 
 FontCraft keeps the font project in one plain object and loads its scripts as
 classic UMD-style files: in the browser each sets a `window.FontCraft*`
@@ -46,7 +46,7 @@ global; in Node `require('./js/…')` returns the same API.
 Script order in `index.html`: model, sfnt, ttf, vendor/craft-polyclip, vector,
 curve, trace, craft-fonts, view, vendor/brotli-encode, woff, spacing, zip,
 starter, send, fontlib, clean, snap, langs, palette, specimen, style,
-classify, scripts, backup, preflight, sourcecopy, fontinfo, cmfind, organize, compare, stroke (Build 27; pen strokes Build 28), app.
+classify, scripts, backup, preflight, sourcecopy, fontinfo, cmfind, organize, compare, stroke (Build 27; pen strokes Build 28; lines trimmed where they meet Build 29), app.
 
 ## `js/model.js`
 
@@ -249,7 +249,8 @@ A contour is the model's closed list of nodes `{ x, y, on }`.
 ## `js/stroke.js`
 
 The center stroke line of a glyph, in the order and direction a person writes
-it (Build 27; Build 28 adds the pen strokes). `window.FontCraftStroke`; in
+it, trimmed where lines meet (Build 27; Build 28 adds the pen strokes; Build 29
+trims the lines at intersections). `window.FontCraftStroke`; in
 Node `require('./js/stroke.js')` needs `./curve.js` next to it (UMD). Fresh
 JavaScript, no copied code. Input: the model's `contours`
 (`[{ nodes: [{ x, y, on }] }]`).
@@ -262,27 +263,40 @@ JavaScript, no copied code. Input: the model's `contours`
   (1.15) × the local half stroke width are pruned. The skeleton is then read
   as a graph of chains between junction clusters and free endpoints, pure
   loops and single-pixel dots:
-  1. **Junctions as one node:** two junction clusters joined by a chain
-     shorter than `BRIDGE` (4.5) × the smaller local half stroke width are
-     merged (`x`, `X`, `B`, `k`, `&`, `$`).
-  2. **Straight through:** at a junction the arms are paired greedily, most
+  1. **Crossings as one node:** two junction clusters joined by a candidate
+     bridge chain shorter than `BRIDGE` (4.5) × the smaller local half stroke
+     width are merged only when every arm at the merged node pairs straight
+     through at `CROSS_PAIR` (2.6 rad, about 149°): x, X, &, $, the waist
+     of 8. When a bridge is part of one line (the stem of a, the arm of K,
+     the leg junction of k) an arm is left without a straight partner, so the
+     junctions stay apart and the bridge is an ordinary chain.
+  2. **Trim at junctions:** at a junction the arms are paired greedily, most
      opposite first, when the angle between the arriving directions (read
-     `ARM_CELLS` = 10 cells along the chain, away from the junction blob) is
-     at least `MIN_PAIR` (1.15 rad). A ring whose arms arrive in the same
-     direction stays open at the stem (`b`, `d`, `p`, `q`).
+     `ARM_CELLS` = 18 cells along the chain, away from the junction blob) is
+     at least `MIN_PAIR` (1.15 rad). A line passes straight through the
+     junction and ends where it meets the next line (the crossbar of H ends
+     on the stems, the arm of K ends on the stem, the stem of a runs through
+     both junctions, the bowl of a starts and ends on the stem). A ring whose
+     arms arrive in the same direction stays open at the stem (`b`, `d`, `p`,
+     `q`).
   3. **Corners:** a corner turns the line by at least `CORNER_TURN` (1.3 rad)
      between the straight parts before and after it, with the turn inside the
      window (`CORNER_LOCAL` 0.72 rad over `CORNER_WIN` = 0.9 half stroke
      widths), or by `CORNER_POINT` (2.2 rad). Corners in a part of the glyph
      with no junction are joined (L, V, W, M, N, Z, 2, 5, 7, 1); in a part with
-     junctions a corner is joined only when it is at least `SHARP_TURN`
-     (1.9 rad: the apex of A, the top of 4), so square corners end a stroke
+     junctions a pointed corner is joined only when it is at least
+     `SHARP_TURN` (1.9 rad) and below `CROSS_TURN` (2.25 rad; the flag of 1,
+     the corner of the diagonal and bar in 4), so a sharper point where two
+     lines meet trims both lines there (the apex of A: left diagonal, right
+     diagonal and crossbar are three strokes) and square corners end a stroke
      (E, F, P, B, R, 5). A closed loop with exactly two square corners is cut
      into a stem and a bowl (D); other loops stay closed (O, o, 0, 8).
-  4. **Direction:** an open stroke with a joined corner starts at its left
-     end (higher on a tie); a smooth stroke starts at its top end (left on a
-     level tie). `char` `5`, `J` or `j` starts at the top end. Closed loops
-     run counter-clockwise from the top-most point (right-most on a flat top).
+  4. **Direction:** an open stroke with a joined corner, or a straight stroke
+     that starts or ends at a corner node (the diagonals of A), starts at its
+     left end (higher on a tie); a smooth stroke starts at its top end (left
+     on a level tie). `char` `5`, `J` or `j` starts at the top end. Closed
+     loops run counter-clockwise from the top-most point (right-most on a flat
+     top).
   5. **Walking:** strokes start at half-ends that nothing pairs with; cycles
      with every half-end paired become closed strokes. A stroke that comes
      back to the same junction through a joined corner is split at its
@@ -1362,4 +1376,6 @@ the window state (open, minimized, closed), the fullscreen state and the
 stroke cache stay in memory. `js/stroke.js` (`?v=28`) loads after
 `js/curve.js` and before `js/app.js` (`?v=30`).
 Build 28 adds no key: the pen strokes are computed from the outlines, and
-`js/stroke.js` (`?v=29`) loads before `js/app.js` (`?v=31`).
+`js/stroke.js` (`?v=29`) loads before `js/app.js` (`?v=31`). Build 29 adds no
+key: the trimmed lines come from the outlines; `js/stroke.js` is `?v=30`
+(`js/app.js` stays `?v=31`).

@@ -1,22 +1,29 @@
 /* FontCraft — center stroke lines (js/stroke.js).
  *
- * Build 28: the center stroke line of a glyph follows the pen. The outlines
- * are flattened and filled (nonzero winding, the TrueType rule) into a fine
- * grid, the filled cells are thinned to a one-cell skeleton (Zhang-Suen) and
- * short corner spurs at junctions are pruned. The skeleton is then read as a
- * graph of chains:
- *   - junctions that sit close together (the waist of an 8, the crossing of
- *     an x, the inside of a K) are one node, so the pen goes straight through
- *     them instead of stopping there;
+ * Build 28–29: the center stroke line of a glyph follows the pen, and lines
+ * are trimmed at the points where they meet. The outlines are flattened and
+ * filled (nonzero winding, the TrueType rule) into a fine grid, the filled
+ * cells are thinned to a one-cell skeleton (Zhang-Suen) and short corner
+ * spurs at junctions are pruned. The skeleton is then read as a graph of
+ * chains:
+ *   - junctions joined by a very short bridge chain become one node only
+ *     when the arms there pair straight through, as lines that cross do
+ *     (x, X, the waist of 8, the loop of &). A bridge that is part of one
+ *     line (the stem of a, the arm of K) leaves an arm without a straight
+ *     partner, so the junctions stay apart and the bridge is a chain;
  *   - at a junction the two arms that carry on straightest are joined, pair
- *     by pair, so a line passes through the junction like a pen;
+ *     by pair: a line passes through the junction like a pen and stops
+ *     where it meets the next line (the crossbar of H, the arm of K);
  *   - a sharp turn inside a chain is a corner. Corners join inside one
  *     stroke when the glyph has no junction (L, V, W, N, Z, 5, 7, 1), or
- *     when the corner is pointed (the apex of A); square corners in a glyph
- *     with junctions (E, F, P, B, R) end the stroke there, as a pen would;
- *   - a stroke starts where a person starts to write: a stroke with a corner
- *     starts at its left end, a smooth stroke starts at its top end, and a
- *     closed loop (O, 0) runs counter-clockwise from the top;
+ *     when the corner is pointed but open enough (the flag of 1). A sharper
+ *     point where two lines meet (the apex of A) is an intersection: each
+ *     line is trimmed there, and square corners in a glyph with junctions
+ *     (E, F, P, B, R) end the stroke there, as a pen would;
+ *   - a stroke starts where a person starts to write: a stroke with a corner,
+ *     or a straight line trimmed at a corner (the diagonals of A), starts at
+ *     its left end; a smooth stroke starts at its top end; a closed loop
+ *     (O, 0) runs counter-clockwise from the top;
  *   - strokes come out in writing order: dots last, then top to bottom, then
  *     left to right.
  * Open ends are carried out to the edge of the glyph, and each stroke is
@@ -47,10 +54,12 @@
   const CORNER_TURN = 1.3; // rad (about 74°): a square corner turns the line by at least this much
   const CORNER_LOCAL = 0.72; // a square corner makes most of its turn inside the window
   const CORNER_POINT = 2.2; // rad (about 126°): a pointed corner is sharp at any width
-  const SHARP_TURN = 1.9;  // rad (about 109°): a pointed corner stays one stroke (apex of A)
-  const ARM_CELLS = 10;    // cells along a chain used for the arm direction at a junction
+  const SHARP_TURN = 1.9;  // rad (about 109°): a pointed corner (turn at least this) stays one stroke in a glyph with junctions (flag of 1)
+  const CROSS_TURN = 2.25; // rad (about 129°): a sharper corner is where two lines meet and trim, not one stroke (apex of A)
+  const ARM_CELLS = 18;    // cells along a chain used for the arm direction at a junction
   const MIN_PAIR = 1.15;   // rad (about 66°): two arms join at a junction when nearly opposite
-  const BRIDGE = 4.5;      // junctions join across a chain shorter than this times the half stroke width
+  const BRIDGE = 4.5;      // candidate bridge: junctions across a chain shorter than this times the half stroke width
+  const CROSS_PAIR = 2.6;  // rad (about 149°): arms pair straight through at a crossing only when nearly opposite
   const EPS = 1e-9;
   const SQRT2 = Math.SQRT2;
 
@@ -677,7 +686,14 @@
     const cols = g.cols;
     void cols;
 
-    /* ---- 1. Junctions that sit close together become one node. ---- */
+    /* ---- 1. A crossing of two lines: junctions joined by a very short
+     * bridge chain become one node. The merge holds only when the arms at
+     * the merged node pair straight through, as lines that cross do (x, X,
+     * the waist of 8, the loop of &). A bridge that is part of one line
+     * (the stem of a, the arm of K, the leg junction of k) leaves an arm
+     * without a straight partner: the junctions stay apart, the bridge is a
+     * chain like the others, and each line is trimmed where it meets the
+     * next line. ---- */
     const parent = graph.clusters.map(function (_, i) { return i; });
     const findC = function (i) {
       let r = i;
@@ -686,6 +702,8 @@
       return r;
     };
     const bridges = new Set();
+    const cand = [];
+    const isCand = new Uint8Array(graph.chains.length);
     for (let ci = 0; ci < graph.chains.length; ci++) {
       const ch = graph.chains[ci];
       if (ch.a.t !== 'c' || ch.b.t !== 'c' || ch.a.id === ch.b.id) continue;
@@ -694,9 +712,72 @@
       const da = dist[Math.round(ca.row) * cols + Math.round(ca.col)] || 1;
       const db = dist[Math.round(cb.row) * cols + Math.round(cb.col)] || 1;
       if (pathLength(ch.pts, false) <= BRIDGE * Math.min(da, db) * cell) {
-        const ra = findC(ia), rb = findC(ib);
+        cand.push({ ci: ci, ia: ia, ib: ib });
+        isCand[ci] = 1;
+      }
+    }
+    // Direction of a chain into the node it touches (the arm direction).
+    const armIn = function (pts, atEnd) {
+      const n = pts.length;
+      const k = Math.min(ARM_CELLS, n - 1);
+      const p = atEnd ? pts[n - 1] : pts[0];
+      const q = atEnd ? pts[n - 1 - k] : pts[k];
+      const dx = p.x - q.x, dy = p.y - q.y;
+      const l = Math.hypot(dx, dy);
+      if (l < EPS) return { dx: 0, dy: 0 };
+      return { dx: dx / l, dy: dy / l };
+    };
+    const tmpParent = graph.clusters.map(function (_, i) { return i; });
+    const tmpFind = function (i) { while (tmpParent[i] !== i) i = tmpParent[i]; return i; };
+    for (const c of cand) {
+      const ra = tmpFind(c.ia), rb = tmpFind(c.ib);
+      if (ra !== rb) tmpParent[ra] = rb;
+    }
+    const groups = new Map();
+    for (const c of cand) {
+      const r = tmpFind(c.ia);
+      let g2 = groups.get(r);
+      if (!g2) { g2 = { bridges: [], members: new Set() }; groups.set(r, g2); }
+      g2.bridges.push(c);
+      g2.members.add(c.ia);
+      g2.members.add(c.ib);
+    }
+    for (const g2 of groups.values()) {
+      const arms = [];
+      for (let ci = 0; ci < graph.chains.length; ci++) {
+        if (isCand[ci]) continue;
+        const ch = graph.chains[ci];
+        if (ch.a.t === 'c' && g2.members.has(Number(ch.a.id.slice(1)))) {
+          const d = armIn(ch.pts, false);
+          arms.push({ dx: d.dx, dy: d.dy });
+        }
+        if (ch.b.t === 'c' && g2.members.has(Number(ch.b.id.slice(1)))) {
+          const d = armIn(ch.pts, true);
+          arms.push({ dx: d.dx, dy: d.dy });
+        }
+      }
+      if (arms.length < 4 || (arms.length & 1)) continue;
+      const cands = [];
+      for (let i = 0; i < arms.length; i++) {
+        for (let j = i + 1; j < arms.length; j++) {
+          const a = arms[i], b = arms[j];
+          cands.push({ i: i, j: j, ang: Math.acos(Math.max(-1, Math.min(1, a.dx * b.dx + a.dy * b.dy))) });
+        }
+      }
+      cands.sort(function (p, q) { return q.ang - p.ang || p.i - q.i || p.j - q.j; });
+      const taken = new Uint8Array(arms.length);
+      for (const p of cands) {
+        if (taken[p.i] || taken[p.j] || p.ang < CROSS_PAIR) continue;
+        taken[p.i] = 1;
+        taken[p.j] = 1;
+      }
+      let ok = true;
+      for (let i = 0; i < arms.length; i++) if (!taken[i]) ok = false;
+      if (!ok) continue;
+      for (const c of g2.bridges) {
+        const ra = findC(c.ia), rb = findC(c.ib);
         if (ra !== rb) parent[ra] = rb;
-        bridges.add(ci);
+        bridges.add(c.ci);
       }
     }
     const merged = new Map();
@@ -865,7 +946,7 @@
           pairArms(c.a, c.b);
         }
       } else if (node.type === 'k') {
-        if (arms.length === 2 && !node.cut && (!node.compJ || node.turn >= SHARP_TURN)) {
+        if (arms.length === 2 && !node.cut && (!node.compJ || (node.turn >= SHARP_TURN && node.turn < CROSS_TURN))) {
           pairArms(arms[0], arms[1]);
         }
       }
@@ -910,7 +991,7 @@
           h = nxt;
         }
         const pts = [];
-        let freeStart = false, freeEnd = false;
+        let freeStart = false, freeEnd = false, cornerEnd = false;
         for (let k = 0; k < seq.length; k++) {
           const s = segments[seq[k].seg];
           const arr = seq[k].side === 0 ? s.pts : s.pts.slice().reverse();
@@ -918,14 +999,33 @@
           const exitNode = seq[k].side === 0 ? s.bNode : s.aNode;
           if (k === 0) {
             freeStart = nodes[entryNode].type === 'e';
+            cornerEnd = nodes[entryNode].type === 'k';
             for (const p of arr) pts.push(p);
           } else {
             for (let j = 1; j < arr.length; j++) pts.push(arr[j]);
           }
-          if (k === seq.length - 1) freeEnd = nodes[exitNode].type === 'e';
+          if (k === seq.length - 1) {
+            freeEnd = nodes[exitNode].type === 'e';
+            if (nodes[exitNode].type === 'k') cornerEnd = true;
+          }
         }
         if (closed && pts.length > 1) pts.pop(); // the last point repeats the first
-        return { pts: pts, closed: closed, freeStart: freeStart, freeEnd: freeEnd, angular: cornerJoins > 0, repeat: repeat, joinedCorners: joinedCorners };
+        // A straight stroke that starts or ends at a corner node is a line
+        // that stops at the point where it meets another line (a diagonal
+        // of A); like a stroke with a joined corner it starts at its left end.
+        let straight = false;
+        if (cornerEnd && !closed && pts.length >= 2) {
+          const p0 = pts[0], p1 = pts[pts.length - 1];
+          const dx = p1.x - p0.x, dy = p1.y - p0.y;
+          const len = Math.hypot(dx, dy);
+          let dev = 0;
+          for (let i = 1; i < pts.length - 1; i++) {
+            const d = len < EPS ? Math.hypot(pts[i].x - p0.x, pts[i].y - p0.y) : Math.abs((pts[i].x - p0.x) * dy - (pts[i].y - p0.y) * dx) / len;
+            if (d > dev) dev = d;
+          }
+          straight = dev <= 0.08 * len;
+        }
+        return { pts: pts, closed: closed, freeStart: freeStart, freeEnd: freeEnd, angular: cornerJoins > 0 || straight, repeat: repeat, joinedCorners: joinedCorners };
       };
       // Open strokes: begin at a half-end that nothing pairs with.
       for (let h = 0; h < segments.length * 2; h++) {

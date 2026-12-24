@@ -1,7 +1,7 @@
 'use strict';
-/* Build 27–28: the center stroke line of a glyph (js/stroke.js): a line
+/* Build 27–29: the center stroke line of a glyph (js/stroke.js): a line
  * through the middle of the character, in the order and direction a person
- * writes it. */
+ * writes it; lines are trimmed where they meet. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Stroke = require('../js/stroke.js');
@@ -288,7 +288,7 @@ test('stats counts strokes, dots and closed loops apart', () => {
 
 test('built-in Hack glyphs get the right number of pen strokes (A, T, O, L, H, B, g)', () => {
   const count = function (ch) { return Stroke.skeleton(hackGlyph(ch), { char: ch }).length; };
-  assert.equal(count('A'), 2); // the arch over the apex, then the crossbar
+  assert.equal(count('A'), 3); // left diagonal, right diagonal, crossbar
   assert.equal(count('T'), 2); // the top bar, then the stem
   assert.equal(count('O'), 1);
   assert.equal(count('L'), 1);
@@ -305,6 +305,10 @@ test('built-in Hack glyphs get the right number of pen strokes (A, T, O, L, H, B
   assert.equal(count('8'), 1);
   assert.equal(count('i'), 2); // the stem and the dot
   assert.equal(count('!'), 2);
+  assert.equal(count('K'), 3); // stem, arm, leg
+  assert.equal(count('k'), 3);
+  assert.equal(count('y'), 2); // short left arm, then the right arm with the tail
+  assert.equal(count('a'), 2); // stem with the top hook, and the bowl
   for (const ch of 'ABOgHT&@8S5mnao0') {
     const paths = Stroke.skeleton(hackGlyph(ch), { char: ch });
     checkShape(paths, ch);
@@ -330,14 +334,20 @@ test('Hack strokes follow the pen: junctions go straight through, bars run left 
   assert.ok(h[0].points[0].y > 1400 && h[0].points[h[0].points.length - 1].y < 60, 'left stem: top to bottom');
   assert.ok(h[0].points[0].x < h[1].points[0].x, 'left stem before right stem');
   assert.ok(h[2].points[0].x < 300 && h[2].points[h[2].points.length - 1].x > 900, 'crossbar: left to right');
-  // A: one arch from the left foot over the apex to the right foot, then the crossbar.
+  // A: three lines. The left diagonal goes up from the left foot and stops
+  // at the apex; the right diagonal starts there and goes down to the right
+  // foot; the crossbar runs between the two diagonals.
   const a = Stroke.skeleton(hackGlyph('A'), { char: 'A' });
-  assert.equal(a.length, 2);
-  const arch = a[0];
-  assert.ok(arch.points[0].x < 300 && arch.points[0].y < 80, 'arch starts at the left foot');
-  assert.ok(arch.points[arch.points.length - 1].x > 1000 && arch.points[arch.points.length - 1].y < 80, 'arch ends at the right foot');
-  assert.ok(arch.points.some(function (q) { return q.y > 1300; }), 'arch reaches the apex');
-  for (const q of a[1].points) near(q.y, 478, 25, 'crossbar y');
+  assert.equal(a.length, 3);
+  const left = a[0];
+  assert.ok(left.points[0].x < 300 && left.points[0].y < 80, 'left diagonal starts at the left foot');
+  const apex = left.points[left.points.length - 1];
+  assert.ok(apex.y > 1300 && apex.x > 500 && apex.x < 750, 'left diagonal ends at the apex');
+  const right = a[1];
+  assert.deepEqual(right.points[0], apex, 'the right diagonal starts at the same apex point');
+  assert.ok(right.points[right.points.length - 1].x > 1000 && right.points[right.points.length - 1].y < 80, 'right diagonal ends at the right foot');
+  for (const q of a[2].points) near(q.y, 478, 25, 'crossbar y');
+  assert.ok(a[2].points[0].x < 400 && a[2].points[a[2].points.length - 1].x > 850, 'crossbar from the left diagonal to the right diagonal');
   // E: stem first, then the three bars from top to bottom.
   const e = Stroke.skeleton(hackGlyph('E'), { char: 'E' });
   assert.equal(e.length, 4);
@@ -365,4 +375,42 @@ test('Hack strokes follow the pen: junctions go straight through, bars run left 
   assert.ok(i[0].points.length > 2, 'i starts with the stem');
   assert.equal(i[1].points.length, 1, 'then the dot');
   assert.ok(i[1].points[0].y > i[0].points[0].y, 'the dot sits above the stem');
+});
+
+test('lines are trimmed at the point where they meet (A, a, K, y)', () => {
+  // A: the diagonals meet at the apex; the crossbar ends on each diagonal.
+  const a = Stroke.skeleton(hackGlyph('A'), { char: 'A' });
+  assert.equal(a.length, 3);
+  const bar = a[2];
+  assert.ok(onLine(a[0].points, bar.points[0].x, bar.points[0].y, 24), 'crossbar left end on the left diagonal');
+  assert.ok(onLine(a[1].points, bar.points[bar.points.length - 1].x, bar.points[bar.points.length - 1].y, 24), 'crossbar right end on the right diagonal');
+  // a: one line (the stem with the top hook) and one bowl. The bowl starts
+  // and ends on the stem: the two points where the circle meets the line.
+  const lo = Stroke.skeleton(hackGlyph('a'), { char: 'a' });
+  assert.equal(lo.length, 2);
+  const stem = lo[0], bowl = lo[1];
+  assert.ok(stem.points[0].y > 900, 'the stem stroke starts at the top of the hook');
+  assert.ok(stem.points[stem.points.length - 1].y < 60, 'and ends at the bottom tail');
+  assert.ok(onLine(stem.points, bowl.points[0].x, bowl.points[0].y, 24), 'bowl starts on the stem');
+  assert.ok(onLine(stem.points, bowl.points[bowl.points.length - 1].x, bowl.points[bowl.points.length - 1].y, 24), 'bowl ends on the stem');
+  assert.ok(bowl.points[0].y > bowl.points[bowl.points.length - 1].y, 'bowl starts at its top end');
+  for (const q of bowl.points) assert.ok(q.x < 990, 'bowl stays left of the stem: ' + q.x + ',' + q.y);
+  // K: stem, arm from the top right down to the stem, leg from the arm down
+  // to the bottom right. The arm ends on the stem, the leg starts on the arm.
+  const kk = Stroke.skeleton(hackGlyph('K'), { char: 'K' });
+  assert.equal(kk.length, 3);
+  const kstem = kk[0], karm = kk[1], kleg = kk[2];
+  assert.ok(kstem.points[0].y > 1400 && kstem.points[kstem.points.length - 1].y < 60, 'K stem: top to bottom');
+  assert.ok(karm.points[0].x > 1000 && karm.points[0].y > 1400, 'K arm starts at the top right');
+  assert.ok(onLine(kstem.points, karm.points[karm.points.length - 1].x, karm.points[karm.points.length - 1].y, 22), 'K arm ends on the stem');
+  assert.ok(onLine(karm.points, kleg.points[0].x, kleg.points[0].y, 22), 'K leg starts on the arm');
+  assert.ok(kleg.points[kleg.points.length - 1].x > 1100 && kleg.points[kleg.points.length - 1].y < 60, 'K leg ends at the bottom right');
+  // y: the short left arm stops at the right arm; the right arm runs on into the tail.
+  const yy = Stroke.skeleton(hackGlyph('y'), { char: 'y' });
+  assert.equal(yy.length, 2);
+  assert.ok(yy[0].points[0].x < 200 && yy[0].points[0].y > 1000, 'y left arm starts at the top left');
+  assert.ok(yy[0].points[yy[0].points.length - 1].y < 200, 'and ends at the junction');
+  assert.ok(onLine(yy[1].points, yy[0].points[yy[0].points.length - 1].x, yy[0].points[yy[0].points.length - 1].y, 30), 'left arm ends on the right arm');
+  assert.ok(yy[1].points[0].x > 900 && yy[1].points[0].y > 1000, 'right arm starts at the top right');
+  assert.ok(yy[1].points[yy[1].points.length - 1].y < 0, 'right arm runs on into the descender tail');
 });

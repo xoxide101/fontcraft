@@ -1,6 +1,6 @@
 # FontCraft — handoff and project map
 
-Last update: December 24, 2026 (Build 28).
+Last update: December 24, 2026 (Build 29).
 
 This page is the short way into the project. It says where the work lives, what
 the app does now, how to check a change, how to ship it, and what comes next.
@@ -32,27 +32,27 @@ GitHub Pages serves the same folder that holds the code. There is no build
 output and no second copy to keep in step. A push to `main` changes the live
 site. `index.html` must stay at the repo root for Pages to find it.
 
-## State of the work (Build 28)
+## State of the work (Build 29)
 
-- `build.json`: app `fontcraft`, version 1, revision 29, build 28. The bottom
-  bar reads `Build <build>` (28); the badge reads `v1 · Build 28`. `#build-rev`
-  has a static fallback (` · Build 28`), so the build number also shows on
+- `build.json`: app `fontcraft`, version 1, revision 30, build 29. The bottom
+  bar reads `Build <build>` (29); the badge reads `v1 · Build 29`. `#build-rev`
+  has a static fallback (` · Build 29`), so the build number also shows on
   `file://`; both numbers are the build number.
-- Tests: 364, all pass (`npm test` in this folder): `model` 22, `sfnt` 7,
+- Tests: 365, all pass (`npm test` in this folder): `model` 22, `sfnt` 7,
   `ttf` 14, `vector` 8, `curve` 15, `trace` 7, `woff` 9, `spacing` 12,
   `zip` 7, `starter` 5, `send` 6, `fontlib` 20, `clean` 23, `snap` 7,
   `langs` 5, `palette` 5, `specimen` 6, `style` 5, `classify` 8, `scripts` 8,
   `backup` 6, `preflight` 6, `sourcecopy` 6, `fontinfo` 8, `cmfind` 8,
   `organize` 9, `compare` 12, `category` 9, `collection` 7, `features` 4,
   `pairing` 9, `appfont` 10, `quicklook` 11, `ufo` 11, `builtin` 4, `view` 8,
-  `unicode` 14, `imgfont` 7, `stroke` 16.
+  `unicode` 14, `imgfont` 7, `stroke` 17.
 - No build step, no backend, no API keys. Static HTML, CSS and classic JS.
   `AGENTS.md` at the repo root tells coding agents the layout, rules and ship
   steps.
 - The page still opens offline by double-click on `index.html` (classic
   scripts, no ES modules; no network calls on load). The first download of a
   Craft Fonts entry and the **Library…** dialog need a network link.
-- Module `?v=` marks: `js/app.js` at `?v=31`; `js/stroke.js` at `?v=29`;
+- Module `?v=` marks: `js/app.js` at `?v=31`; `js/stroke.js` at `?v=30`;
   `css/fontcraft.css` at `?v=26`; `js/unicode.js`, `js/imgfont.js` at `?v=24`; `js/builtin.js` at `?v=23`;
   `js/quicklook.js`, `js/ufo.js`, `js/zip.js` at
   `?v=22`; `js/appfont.js` at `?v=20`; `js/compare.js`, `js/pairing.js` at
@@ -66,6 +66,42 @@ site. `index.html` must stay at the repo root for Pages to find it.
   `js/starter.js`, `js/send.js` at `?v=7`; `js/vector.js`, `js/trace.js`,
   `js/sfnt.js`, `js/view.js` at `?v=5`; `js/model.js` at `?v=4`; the rest at
   `?v=3`. 42 classic scripts.
+- Build 29 check (lines trimmed where they meet; fresh JS, no code copied; 365
+  tests pass = 348 + `stroke` 17): `npm test` 365 pass, 0 fail. `stroke` 17:
+  A is 3 strokes (left diagonal from the left foot up to the apex, right
+  diagonal from the same apex point down to the right foot, crossbar left to
+  right ending on each diagonal), K is 3 (stem top to bottom, arm from the
+  top right ending on the stem, leg starting on the arm and ending at the
+  bottom right), k is 3, y is 2 (short left arm ending on the right arm,
+  which runs on into the descender tail), a is 2 (stem with the top hook, and
+  the bowl starting on the stem at the top junction and going around the left
+  to the stem at the bottom junction); the existing Hack counts still hold
+  (T 2, O 1, L 1, H 3, B 3, g 2, E 4, F 3, P 2, R 3, 4 2, x 2, X 2, 8 1
+  closed, i 2, ! 2, 5 1 starting high, J starts high; writing order H, A, E,
+  8, x, 5, J, i). `node --check` on every script. Node: the stroke list of
+  every Hack glyph A–Z, a–z, 0–9 and `& @ $ ? ! . , ; :` was compared with
+  Build 28: only A (2 → 3 strokes), K (2 → 3), k (2 → 3), y (2 strokes: the
+  left arm now stops at the junction and the right arm joins the tail; was
+  left arm + right arm, then the tail), & (2 strokes, new split of the loop
+  and the diagonal) and a (2 strokes, 29 points vs 30) differ; 8 is still
+  one closed figure-eight, X/x 2, 4 2, B 3, 1 2, e 2, and every other glyph
+  is unchanged. Node contact sheets rendered from Hack Regular and viewed
+  (`tmp/n1.png`–`tmp/n9.png`, `tmp/final-a.png`; dev tools, not shipped): A 3,
+  a 2, K 3, k 3, y 2, 8 1 closed, X 2, x 2, & 2, 4 2, 1 2, B 3, e 2, all
+  other letters, digits and marks unchanged from Build 28 and good. Cloud
+  browser (dev preview host, Chromium, 1280×800, Hack project, character 8
+  drawn as two rectangles in Build 28): title `Hack — FontCraft`, badge
+  ` · Build 29`, bottom `Build 29`, 42 classic scripts, 0 modules,
+  `js/stroke.js?v=30`, `js/app.js?v=31`; `#stroke-btn` off → `Center stroke
+  line off.`; on → `Center stroke line on: 2 strokes · 2,705 units through
+  the middle, in writing order. Numbered dots mark where each stroke starts.`
+  accent pixels on the canvas 1332 on, 317 off, 1332 again on; numbered
+  discs `1` (top of the vertical stroke) and `2` (left end of the horizontal
+  stroke); screenshot viewed (`tmp/app-b29.png`). Not checked in a browser
+  this build: real Hack letters (A, a, K and the rest) — the Hack Regular
+  bytes were not in the dev browser, so the Node contact sheets cover them;
+  offline `file://` in a browser this build; other fonts; browsers other
+  than Chromium.
 - Build 28 check (center stroke follows the pen; fresh JS, no code copied; 364
   tests pass = 348 + `stroke` 16): `npm test` 364 pass, 0 fail (`stroke` 16:
   T now 2 strokes, plus 2 strokes, the ring loop starts at the top and runs
@@ -2045,7 +2081,7 @@ saved in the project file.
     js/ttf.js               writes a .ttf: ten tables, checksums, source merge, kern + GPOS
     js/vector.js            curve flattening, Remove overlap, Subtract, Intersect, Exclude
     js/curve.js             curve and path math: Curve tool, Add/Convert/Delete point, Simplify, Flip, Rotate, shape anchors (anchorOf, movePoint)
-    js/stroke.js            center stroke line of a glyph (Build 27; pen strokes Build 28): raster fill, Zhang-Suen thinning, spur prune, chain graph, junction pairing, corners, writing order, RDP + Chaikin, stats
+    js/stroke.js            center stroke line of a glyph (Build 27; pen strokes Build 28; lines trimmed where they meet Build 29): raster fill, Zhang-Suen thinning, spur prune, chain graph, crossing test for bridges, junction pairing, corners, writing order, RDP + Chaikin, stats
     js/builtin.js           built-in default fonts catalogue and loader; data in js/builtin/hack-*.js (base64 TrueType, loaded on demand)
     js/unicode.js           Unicode code points, codes, ranges and the block list for Add characters (Build 24)
     js/imgfont.js           picture file names to characters, plans and sheet cells for Image to font (Build 24)
@@ -2214,7 +2250,7 @@ stroke cache (`strokeCache`, `strokeVersion`) stay in memory.
     open index.html                  # double-click works offline
     python3 -m http.server 8000      # or open http://localhost:8000/
     for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/builtin.js js/unicode.js js/imgfont.js js/fontlib.js js/clean.js js/snap.js js/langs.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/category.js js/collection.js js/compare.js js/pairing.js js/appfont.js js/quicklook.js js/ufo.js js/stroke.js js/app.js; do node --check "$f"; done
-    npm test                         # node --test: 364 tests
+    npm test                         # node --test: 365 tests
 
 Optional external check of an exported file (fontTools):
 
@@ -2226,7 +2262,7 @@ The live repo root is the app folder.
 
 1. Make the change in this folder. If a script or stylesheet changed, bump its
    `?v=` mark in `index.html` (see the marks list under State of the work
-   above; Build 28 is `?v=31` for `app.js`, `?v=29` for `stroke.js`, `?v=26` for the CSS, `?v=24` for `unicode.js` and `imgfont.js`, `?v=4` for `model.js`, `?v=23` for `builtin.js`, `?v=22` for `ufo.js`, `zip.js` and `quicklook.js`, `?v=12` for `curve.js`, `?v=5` for `view.js`). `AGENTS.md` has the same notes in short form.
+   above; Build 29 is `?v=31` for `app.js`, `?v=30` for `stroke.js`, `?v=26` for the CSS, `?v=24` for `unicode.js` and `imgfont.js`, `?v=4` for `model.js`, `?v=23` for `builtin.js`, `?v=22` for `ufo.js`, `zip.js` and `quicklook.js`, `?v=12` for `curve.js`, `?v=5` for `view.js`). `AGENTS.md` has the same notes in short form.
 2. Bump `"revision"` in `build.json`, add a line at the top of `VERSION`, and
    update `README.md` and `docs/SPEC.md` where the change is described.
 3. Run the checks above and `npm test`.
