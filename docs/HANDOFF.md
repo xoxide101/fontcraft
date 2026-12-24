@@ -2579,6 +2579,7 @@ root git is a different repo: never stage or commit FontCraft there.
 | fix | `720d3ec` | Build 31 fix: `js/model.js` `?v=5` (the mark had stayed at `?v=4`, so a cached Build 30 model dropped `glyph.art` on save) |
 | docs | `870d651` | Build 31 row, the two fix rows, the Build 31 checks (Node tests, dev preview host, live checks and fixes) and the docs for the art layer and the Layers panel |
 | 32 | `20b605b` | Brush ribbon for the art layer: new `js/brush.js` (`?v=1`, `FontCraftBrush.ribbon`: Follow line → closed filled ribbons; nib angle + pressure width `width × (thin + (1 − thin) × |cross(t, nib)| × (0.35 + 0.65 × down))`, taper to 12% over min(0.16 × length, 1.1 × width), rings with opposite winding for closed strokes, 14-point dab for a dot; defaults 30 / 70 / 0.2, ≤ 720 points per ribbon); `js/model.js` (`?v=6`) keeps `fill: true`, `style: 'brush'`, `brush: { nib, width, thin }`; `js/app.js` (`?v=35`) adds `state.brush` (saved as `brush` in `fontcraft.ui.v1`), `brushOptions`, `setBrush`, `applyBrushToArt`, `strokeFor(glyph, kind)`, brush refresh, filled-path drawing, label `Art layer · brush`, brush sliders `#brush-nib`, `#brush-width`, `#brush-thin`, `#layer-brush`, ribbon `#layer-brush-btn`, View `art-brush`; CSS `?v=28`; tests 376 (`brush` 6, `model` 26) |
+| docs | `b6ac7cd` | Build 32 row, the Build 32 checks (Node tests and contact sheets, dev preview host, live check) and the docs for the brush ribbon |
 
 ## Docs index
 
