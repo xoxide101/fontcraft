@@ -97,11 +97,25 @@ site. `index.html` must stay at the repo root for Pages to find it.
   the middle, in writing order. Numbered dots mark where each stroke starts.`
   accent pixels on the canvas 1332 on, 317 off, 1332 again on; numbered
   discs `1` (top of the vertical stroke) and `2` (left end of the horizontal
-  stroke); screenshot viewed (`tmp/app-b29.png`). Not checked in a browser
-  this build: real Hack letters (A, a, K and the rest) — the Hack Regular
-  bytes were not in the dev browser, so the Node contact sheets cover them;
-  offline `file://` in a browser this build; other fonts; browsers other
-  than Chromium.
+  stroke); screenshot viewed (`tmp/app-b29.png`).
+  Live check (signed-in browser tab on https://xoxide101.github.io/fontcraft/:
+  `?b29=1`, Riviera project, picked 😁 U+1F601, 1 shape · 32 points): title
+  `Riviera — FontCraft`, badge ` · Build 29`, bottom `Build 29`, about
+  `FontCraft v1 · Build 29`, 42 scripts, 0 modules, `js/stroke.js?v=30`,
+  `js/app.js?v=31`, `FontCraftStroke` loaded; center stroke active; canvas
+  accent pixels 738 on, 665 off after `S`, 738 again after `S`; flash
+  `Center stroke line on: 1 dot at the center of the filled shape.`; canvas
+  label `Center stroke · writing order` visible; ui unchanged (`picked`
+  128513, `stroke` true, `ribbon` true, `zoom` 1; the Riviera project was not
+  changed). Screenshot viewed: `tmp/live-b29.png`. curl: `build.json`
+  revision 30, build 29 after about 40 s; live `index.html`, `js/stroke.js`,
+  `js/app.js`, `js/curve.js`, `build.json`, `docs/HANDOFF.md`,
+  `test/stroke.test.js` sha256 match the repo.
+  Not checked in a browser this build: real Hack letters (A, a, K and the
+  rest) — the Hack Regular bytes were not in the dev browser, so the Node
+  contact sheets cover them; multi-stroke glyphs in the live Riviera project
+  (it holds only the traced emoji); offline `file://` in a browser this
+  build; other fonts; browsers other than Chromium.
 - Build 28 check (center stroke follows the pen; fresh JS, no code copied; 364
   tests pass = 348 + `stroke` 16): `npm test` 364 pass, 0 fail (`stroke` 16:
   T now 2 strokes, plus 2 strokes, the ring loop starts at the top and runs
@@ -2340,6 +2354,8 @@ root git is a different repo: never stage or commit FontCraft there.
 | docs | `199c463` | Build 27 row, the Build 27 fix row, the Build 27 checks and the docs for the Windows 11 look, window controls, ribbon, zoom slider and center stroke line |
 | 28 | `25aab65` | Center stroke line follows the pen: `js/stroke.js` reads the skeleton as a graph — near junctions merged (4.5 × half stroke width), arms at a junction paired straightest first (≥ 66°), corners split chains (square corners end a stroke, pointed corners stay, a ring with two corners cut for D), direction rules (cornered strokes start leftmost, smooth strokes at the top, 5/J/j high, loops counter-clockwise from the top), writing order (dots last, top, left, stems before bars), a self-crossing stroke split at its sharpest corner (4), tiny chains become dots; `stats` reports `strokes`; numbered start discs and label `Center stroke · writing order` (`js/app.js` `?v=31`, `js/stroke.js` `?v=29`, CSS `?v=26`); tests 364 (`stroke` 16). |
 | docs | `b7c40cf` | Build 28 row, the Build 28 checks (Node contact sheets, dev preview host, live check) and the docs for the pen strokes |
+| 29 | `278f57e` | Center stroke lines trimmed where they meet: `js/stroke.js` — candidate bridge clusters merge only when every arm at the merged node pairs straight through (`CROSS_PAIR` 2.6 rad: x, X, &, $, the waist of 8); a bridge that is part of one line (stem of a, arm of K, leg junction of k) stays a chain and is trimmed at each junction; `ARM_CELLS` 18; in a junction component a pointed corner joins only below `CROSS_TURN` 2.25 rad (flag of 1, corner of 4) and a sharper point trims both lines (apex of A: left diagonal, right diagonal, crossbar = 3 strokes); a straight stroke that ends at a corner node starts at its left end; results A 3, a 2 (bowl meets the stem at 2 points), K 3, k 3, y 2, 8 1 closed, & 2; `js/stroke.js` `?v=30` (`js/app.js` `?v=31`, CSS `?v=26`); tests 365 (`stroke` 17). |
+| docs | `PENDINGDOCS` | Build 29 row, the Build 29 checks (Node diff and contact sheets, dev preview host, live check) and the docs for the trimmed lines |
 
 ## Docs index
 
