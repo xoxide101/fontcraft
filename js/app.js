@@ -1417,8 +1417,12 @@
     const st = Stroke.stats(paths);
     if (!st.paths) {
       flash('Center stroke line on. This character has no outlines yet: draw or trace it to see the line.');
+    } else if (!st.lines) {
+      flash('Center stroke line on: ' + st.dots + (st.dots === 1 ? ' dot' : ' dots') +
+        ' at the center of the filled ' + (st.dots === 1 ? 'shape' : 'shapes') + '.');
     } else {
-      flash('Center stroke line on: ' + st.paths + (st.paths === 1 ? ' line' : ' lines') + ' · ' +
+      flash('Center stroke line on: ' + st.lines + (st.lines === 1 ? ' line' : ' lines') +
+        (st.dots ? ' and ' + st.dots + (st.dots === 1 ? ' dot' : ' dots') : '') + ' · ' +
         st.length.toLocaleString('en-US') + ' units through the middle of the strokes.');
     }
   }

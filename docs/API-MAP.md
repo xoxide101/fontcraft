@@ -263,11 +263,13 @@ Fresh JavaScript, no copied code. Input: the model's `contours`
   extend open ends to the glyph edge along the filled mask, simplify (RDP),
   smooth (Chaikin, twice), simplify again and round. A dot gives a
   one-point path (`points.length === 1`).
-- `stats(paths)` → `{ paths, closed, open, points, length }`: number of
-  paths, closed and open paths, points and total length in font units
-  (`length` is rounded).
-- `pathLength(points, closed)` → length of one polyline (or closed loop) in
-  the units of the points.
+- `stats(paths)` → `{ paths, lines, dots, closed, open, points, length }`:
+  number of paths, lines (two or more points), dots (one-point paths, a
+  filled shape with no stroke to follow), closed and open paths, points and
+  total length in font units (`length` is rounded).
+- `pathLength(points, closed)` → length of one polyline in the units of the
+  points; a closed loop counts the edge from its last point back to its
+  first once.
 
 In `js/app.js`, `strokeFor(glyph)` caches the result per picked glyph and
 `strokeVersion` (`refresh()` bumps it); `drawGlyphCanvas` draws each path as
@@ -1322,5 +1324,5 @@ loses its uppercase transform.
 Build 27 adds `stroke` (center stroke line on/off, default on) and
 `ribbon` (ribbon shown, default on) to `fontcraft.ui.v1` and no other key:
 the window state (open, minimized, closed), the fullscreen state and the
-stroke cache stay in memory. `js/stroke.js` (`?v=27`) loads after
-`js/curve.js` and before `js/app.js` (`?v=29`).
+stroke cache stay in memory. `js/stroke.js` (`?v=28`) loads after
+`js/curve.js` and before `js/app.js` (`?v=30`).

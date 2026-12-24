@@ -64,7 +64,7 @@ test('no outline or a flat outline gives no center stroke', () => {
   assert.deepEqual(Stroke.skeleton(null), []);
   assert.deepEqual(Stroke.skeleton([[]]), []);
   assert.deepEqual(Stroke.skeleton([[{ x: 0, y: 0, on: true }, { x: 500, y: 0, on: true }]]), []);
-  assert.deepEqual(Stroke.stats([]), { paths: 0, closed: 0, open: 0, points: 0, length: 0 });
+  assert.deepEqual(Stroke.stats([]), { paths: 0, lines: 0, dots: 0, closed: 0, open: 0, points: 0, length: 0 });
 });
 
 test('a vertical stem gives one line down its middle, end to end', () => {
@@ -225,6 +225,36 @@ test('the resolution option changes the detail and keeps the shape', () => {
   assert.ok(coarse[0].points.length >= 4 && coarse[0].points.length <= fine[0].points.length + 4);
   near(Stroke.stats(coarse).length, Stroke.stats(fine).length, 160, 'loop length at both sizes');
   assert.deepEqual(Stroke.skeleton([rect(450, 0, 550, 700, true)], { resolution: 24 }).length, 1);
+});
+
+test('pathLength measures an open line once and a closed loop with its closing edge once', () => {
+  const square = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }];
+  assert.equal(Stroke.pathLength(square, false), 300);
+  assert.equal(Stroke.pathLength(square, true), 400);
+  assert.equal(Stroke.pathLength([{ x: 7, y: 9 }], true), 0);
+  assert.equal(Stroke.pathLength([{ x: 1, y: 2 }, { x: 4, y: 6 }], false), 5);
+});
+
+test('stats counts lines, dots and closed loops apart', () => {
+  assert.deepEqual(Stroke.stats([]), { paths: 0, lines: 0, dots: 0, closed: 0, open: 0, points: 0, length: 0 });
+  const paths = [
+    { closed: false, points: [{ x: 0, y: 0 }] },                          // a dot: no length
+    { closed: false, points: [{ x: 0, y: 0 }, { x: 30, y: 40 }] },        // a line, 50 long
+    { closed: true, points: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }] } // a loop, 400 round
+  ];
+  const st = Stroke.stats(paths);
+  assert.equal(st.paths, 3);
+  assert.equal(st.lines, 2);
+  assert.equal(st.dots, 1);
+  assert.equal(st.closed, 1);
+  assert.equal(st.open, 2);
+  assert.equal(st.points, 7);
+  assert.equal(st.length, 450);
+  // A filled disc has no stroke to follow: it gives one dot and no line.
+  const disc = Stroke.stats(Stroke.skeleton([rect(250, 300, 350, 400, true)]));
+  assert.equal(disc.lines, 0);
+  assert.equal(disc.dots, 1);
+  assert.equal(disc.length, 0);
 });
 
 test('built-in Hack glyphs get the right number of lines (A, T, O, L, H, B, g)', () => {

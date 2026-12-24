@@ -38,21 +38,21 @@ site. `index.html` must stay at the repo root for Pages to find it.
   bar reads `Build <build>` (27); the badge reads `v1 · Build 27`. `#build-rev`
   has a static fallback (` · Build 27`), so the build number also shows on
   `file://`; both numbers are the build number.
-- Tests: 361, all pass (`npm test` in this folder): `model` 22, `sfnt` 7,
+- Tests: 363, all pass (`npm test` in this folder): `model` 22, `sfnt` 7,
   `ttf` 14, `vector` 8, `curve` 15, `trace` 7, `woff` 9, `spacing` 12,
   `zip` 7, `starter` 5, `send` 6, `fontlib` 20, `clean` 23, `snap` 7,
   `langs` 5, `palette` 5, `specimen` 6, `style` 5, `classify` 8, `scripts` 8,
   `backup` 6, `preflight` 6, `sourcecopy` 6, `fontinfo` 8, `cmfind` 8,
   `organize` 9, `compare` 12, `category` 9, `collection` 7, `features` 4,
   `pairing` 9, `appfont` 10, `quicklook` 11, `ufo` 11, `builtin` 4, `view` 8,
-  `unicode` 14, `imgfont` 7, `stroke` 13.
+  `unicode` 14, `imgfont` 7, `stroke` 15.
 - No build step, no backend, no API keys. Static HTML, CSS and classic JS.
   `AGENTS.md` at the repo root tells coding agents the layout, rules and ship
   steps.
 - The page still opens offline by double-click on `index.html` (classic
   scripts, no ES modules; no network calls on load). The first download of a
   Craft Fonts entry and the **Library…** dialog need a network link.
-- Module `?v=` marks: `js/app.js` at `?v=29`; `js/stroke.js` at `?v=27`;
+- Module `?v=` marks: `js/app.js` at `?v=30`; `js/stroke.js` at `?v=28`;
   `css/fontcraft.css` at `?v=26`; `js/unicode.js`, `js/imgfont.js` at `?v=24`; `js/builtin.js` at `?v=23`;
   `js/quicklook.js`, `js/ufo.js`, `js/zip.js` at
   `?v=22`; `js/appfont.js` at `?v=20`; `js/compare.js`, `js/pairing.js` at
@@ -70,11 +70,11 @@ site. `index.html` must stay at the repo root for Pages to find it.
   local preview host, viewport 1280×800 and 600×760): title bar `FontCraft —
   Hack`, `Search commands` + `Ctrl K`, `Works offline`, `FontCraft v1 · Build
   27`, the three window controls; 42 scripts, 0 modules,
-  `css/fontcraft.css?v=26`, `js/stroke.js?v=27`, `js/app.js?v=29`;
+  `css/fontcraft.css?v=26`, `js/stroke.js`, `js/app.js`;
   `build.json` fetch 200. Hack Regular loaded from File › Default fonts
   (Load): center stroke line on A (4 lines · 3,726 units), B (3 · 4,560), O
-  (1 · 3,697), S (1 · 3,341), g (4 · 4,345), 8 (3 · 4,354), & (6 · 4,493), @
-  (4 · 5,691); accent pixels on the canvas (A) 2,084 with the line, 807 with
+  (1 line; 3,613 units after the fix below), S (1 · 3,341), g (4 · 4,345), 8
+  (3 · 4,354), & (6 · 4,493), @ (4 · 5,691); accent pixels on the canvas (A) 2,084 with the line, 807 with
   `S` off, 2,084 again with `S` on; the same rise and drop for every picked
   glyph; `#stroke-btn` `.active` and `aria-pressed` follow `S`; View menu
   lists `Center stroke line` (`S`, ✓) and `Ribbon` (`Ctrl+F1`, unchecked
@@ -104,6 +104,18 @@ site. `index.html` must stay at the repo root for Pages to find it.
   check only: 43 local refs exist, 0 external URLs, 42 classic scripts, CSS
   has no `url()` or `@import`); title bar double-click fullscreen (same
   function as Maximize); the start screen and other dialogs in the new look.
+- Build 27 fix check (after `stroke.js` `?v=28` and `app.js` `?v=30`, dev
+  preview host, 1280×800, Hack project kept): `npm test` 363 pass, 0 fail
+  (new `pathLength` test: open square 300, closed loop 400; new `stats` test:
+  lines, dots, closed, open, points, length 450, and a filled disc gives one
+  dot and no line). In the browser: A `4 lines · 3,726 units`, O
+  `1 line · 3,613 units` (was 3,697; the closing edge is counted once now), B
+  `3 lines · 4,560 units`, & `6 lines · 4,493 units`; the desktop, window and
+  ribbon checks were not repeated in this re-check. On the live project
+  (Riviera, picked 😁 U+1F601, a traced solid circle with 1 shape): flash
+  `Center stroke line on: 1 dot at the center of the filled shape.`; accent
+  pixels on the canvas 1,107 on, 996 off, 1,107 on again. No page errors, no
+  app console messages.
 - Build 26 check (real Chromium in the VM, 1280×800; 20 checks pass): offline
   `file://` — badge `FontCraft v1 · Build 26`, bottom `Build 26`, about
   `Build 26`, no revision number in the badge; pill `Works offline` in muted
@@ -2150,7 +2162,7 @@ stroke cache (`strokeCache`, `strokeVersion`) stay in memory.
     open index.html                  # double-click works offline
     python3 -m http.server 8000      # or open http://localhost:8000/
     for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/builtin.js js/unicode.js js/imgfont.js js/fontlib.js js/clean.js js/snap.js js/langs.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/category.js js/collection.js js/compare.js js/pairing.js js/appfont.js js/quicklook.js js/ufo.js js/stroke.js js/app.js; do node --check "$f"; done
-    npm test                         # node --test: 361 tests
+    npm test                         # node --test: 363 tests
 
 Optional external check of an exported file (fontTools):
 
@@ -2162,7 +2174,7 @@ The live repo root is the app folder.
 
 1. Make the change in this folder. If a script or stylesheet changed, bump its
    `?v=` mark in `index.html` (see the marks list under State of the work
-   above; Build 27 is `?v=29` for `app.js`, `?v=26` for the CSS, `?v=27` for `stroke.js`, `?v=24` for `unicode.js` and `imgfont.js`, `?v=4` for `model.js`, `?v=23` for `builtin.js`, `?v=22` for `ufo.js`, `zip.js` and `quicklook.js`, `?v=12` for `curve.js`, `?v=5` for `view.js`). `AGENTS.md` has the same notes in short form.
+   above; Build 27 is `?v=30` for `app.js`, `?v=26` for the CSS, `?v=28` for `stroke.js`, `?v=24` for `unicode.js` and `imgfont.js`, `?v=4` for `model.js`, `?v=23` for `builtin.js`, `?v=22` for `ufo.js`, `zip.js` and `quicklook.js`, `?v=12` for `curve.js`, `?v=5` for `view.js`). `AGENTS.md` has the same notes in short form.
 2. Bump `"revision"` in `build.json`, add a line at the top of `VERSION`, and
    update `README.md` and `docs/SPEC.md` where the change is described.
 3. Run the checks above and `npm test`.
@@ -2235,8 +2247,9 @@ root git is a different repo: never stage or commit FontCraft there.
 | 26 | `b1eb57c` | Clearer chrome: lowercase heading shows `a–z` (no uppercase transform on `.glyph-group h3`); the top badge shows the build number (`v1 · Build 26`, `#build-rev` from `loadBuild`) like the bottom bar; the pill reads `Works offline` in muted colors; `app.js` `?v=28`, CSS `?v=24`; tests stay 348. |
 | docs | `ee3a3ce` | Build 26 row, the Build 26 checks and the docs for the label, badge and pill fixes |
 | fix | `8282cc1` | Build 22 fix: the UFO export read-back check parses the zip files directly (`Zip.readZip`, `UFO.parsePlist`, `UFO.parseGlif`; counts match), so a package with more than the model's 1,024 glyphs passes; `app.js` mark `?v=24`; real TTC `wqy-zenhei.ttc` (3 faces, 44,960 glyphs each) tested: dialog, import, CJK pick, TTF export (11 MB), UFO export (4,097 glyphs, 15 MB) all pass |
-| 27 | `PENDING27` | Windows 11 look, window controls and the center stroke line: `js/stroke.js` (`FontCraftStroke`: `skeleton`, `stats`, `pathLength`) draws a smooth center line through the middle of every stroke of a glyph (nonzero fill raster, Zhang-Suen thinning, spur pruning, endpoint extension, Chaikin smoothing; accent line with a paper halo; ribbon Center stroke, View › Center stroke line, `S`; saved as `stroke`); Windows 11 title bar (`FontCraft — <project>`, search-style command button, window controls) with a desktop shell for minimize (taskbar button and clock) and close (FontCraft icon) and Fullscreen API maximize; collapsible ribbon (`Ctrl+F1`, chevron, saved `ribbon`); zoom slider (25%–800%); Fluent restyle of the light and dark tokens; `app.js` `?v=29`, CSS `?v=26`, `stroke.js` `?v=27`; tests 361 (`stroke` 13). |
-| docs | `PENDINGDOCS` | Build 27 row, the Build 27 checks and the docs for the Windows 11 look, window controls, ribbon, zoom slider and center stroke line |
+| 27 | `abb08b8` | Windows 11 look, window controls and the center stroke line: `js/stroke.js` (`FontCraftStroke`: `skeleton`, `stats`, `pathLength`) draws a smooth center line through the middle of every stroke of a glyph (nonzero fill raster, Zhang-Suen thinning, spur pruning, endpoint extension, Chaikin smoothing; accent line with a paper halo; ribbon Center stroke, View › Center stroke line, `S`; saved as `stroke`); Windows 11 title bar (`FontCraft — <project>`, search-style command button, window controls) with a desktop shell for minimize (taskbar button and clock) and close (FontCraft icon) and Fullscreen API maximize; collapsible ribbon (`Ctrl+F1`, chevron, saved `ribbon`); zoom slider (25%–800%); Fluent restyle of the light and dark tokens; `app.js` `?v=29`, CSS `?v=26`, `stroke.js` `?v=27`; tests 361 (`stroke` 13). |
+| fix | `PENDINGFIX` | Build 27 fix: `Stroke.pathLength` counts the closing edge of a closed loop once (Hack O 3,613 units, was 3,697); `Stroke.stats` adds `lines` and `dots`, so a filled shape with no stroke (a solid disc) flashes `1 dot at the center of the filled shape.`; `stroke.js` `?v=28`, `app.js` `?v=30`; tests 363 (`stroke` 15) |
+| docs | `PENDINGDOCS` | Build 27 row, the Build 27 fix row, the Build 27 checks and the docs for the Windows 11 look, window controls, ribbon, zoom slider and center stroke line |
 
 ## Docs index
 

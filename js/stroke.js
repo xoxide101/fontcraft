@@ -464,9 +464,10 @@
   function pathLength(pts, closed) {
     let len = 0;
     const n = pts.length;
-    for (let i = closed ? 0 : 1; i < n; i++) {
-      len += Math.hypot(pts[i].x - pts[(i - 1 + n) % n].x, pts[i].y - pts[(i - 1 + n) % n].y);
+    for (let i = 1; i < n; i++) {
+      len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
     }
+    // A closed loop also has the edge from its last point back to its first.
     if (closed && n > 1) len += Math.hypot(pts[0].x - pts[n - 1].x, pts[0].y - pts[n - 1].y);
     return len;
   }
@@ -643,15 +644,21 @@
     let points = 0;
     let length = 0;
     let closed = 0;
-    for (const p of paths || []) {
-      points += p.points.length;
+    let dots = 0;
+    const list = paths || [];
+    for (const p of list) {
+      const n = p.points.length;
+      points += n;
+      if (n === 1) dots++; // a filled shape with no stroke to follow
       length += pathLength(p.points, p.closed);
       if (p.closed) closed++;
     }
     return {
-      paths: (paths || []).length,
+      paths: list.length,
+      lines: list.length - dots,
+      dots: dots,
       closed: closed,
-      open: (paths || []).length - closed,
+      open: list.length - closed,
       points: points,
       length: Math.round(length)
     };
