@@ -20,6 +20,9 @@
    * that should be solid carry fill="currentColor" stroke="none". */
   const ICONS = {
     plus: '<path d="M8 3.2v9.6M3.2 8h9.6"/>',
+    undo: '<path d="M5.6 3.4 2.4 6.6l3.2 3.2"/><path d="M2.6 6.6h6.2a3.8 3.8 0 0 1 3.8 3.8v1.8"/>',
+    redo: '<path d="m10.4 3.4 3.2 3.2-3.2 3.2"/><path d="M13.4 6.6H7.2a3.8 3.8 0 0 0-3.8 3.8v1.8"/>',
+    effect: '<path d="M2.4 4.4c2-1.6 3.6 1.6 5.6 0s3.6-1.6 5.6 0"/><path d="M2.4 8c2-1.6 3.6 1.6 5.6 0s3.6-1.6 5.6 0"/><path d="M2.4 11.6c2-1.6 3.6 1.6 5.6 0s3.6-1.6 5.6 0"/>',
     image: '<rect x="2" y="3" width="12" height="10" rx="1.6"/><circle cx="5.6" cy="6.4" r="1.1" fill="currentColor" stroke="none"/><path d="M2.6 11.6 6 8.4l2.3 2 2-1.7 3.1 2.9"/>',
     images: '<rect x="2" y="2" width="5.4" height="5.4" rx="1"/><rect x="8.6" y="2" width="5.4" height="5.4" rx="1"/><rect x="2" y="8.6" width="5.4" height="5.4" rx="1"/><rect x="8.6" y="8.6" width="5.4" height="5.4" rx="1"/>',
     globe: '<circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5c1.8 1.6 2.7 3.5 2.7 5.5S9.8 12 8 13.5C6.2 12 5.3 10 5.3 8S6.2 4.1 8 2.5Z"/>',

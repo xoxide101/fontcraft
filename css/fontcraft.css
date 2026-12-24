@@ -1458,3 +1458,36 @@ select.btn { padding: 4px 6px; }
   .project-name { max-width: 30vw; }
   .build-badge { display: none; }
 }
+
+/* Build 36: condensed ribbon — one row of icon buttons; a hover shows the
+   group, the name, the short key and the description. */
+.ribbon { flex-wrap: nowrap; align-items: center; gap: 0; padding: 3px 4px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.ribbon::-webkit-scrollbar { display: none; }
+.ribbon-group { flex: 0 0 auto; flex-wrap: nowrap; gap: 1px; padding: 0 4px; }
+.ribbon-label { display: none; }
+.ribbon .btn { flex: 0 0 auto; width: 28px; min-width: 28px; height: 28px; padding: 0; gap: 0; font-size: 0; }
+.ribbon .btn.icon { display: inline-flex; min-width: 28px; padding: 0; }
+.ribbon .btn .btn-ico { width: 16px; height: 16px; margin: 0; vertical-align: 0; transition: transform 0.1s ease; }
+.ribbon .btn:not(select):hover:not(:disabled) .btn-ico { transform: scale(1.14); }
+.ribbon .btn:not(select):active:not(:disabled) .btn-ico { transform: scale(0.96); }
+.ribbon select.btn { width: auto; min-width: 0; height: 28px; padding: 2px 4px; font-size: 11px; }
+.ribbon.collapsed { padding: 2px 8px; }
+.ribbon-tip {
+  position: fixed; z-index: 950; max-width: 300px; padding: 7px 10px 8px;
+  border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--fg);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28); pointer-events: none;
+  font-size: 12px; line-height: 1.35;
+}
+.ribbon-tip-group { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 2px; }
+.ribbon-tip-name { font-weight: 600; margin-right: 6px; }
+.ribbon-tip-key {
+  display: inline-block; padding: 0 5px; border: 1px solid var(--line); border-radius: 4px;
+  font-size: 10.5px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--muted); vertical-align: 1px;
+}
+.ribbon-tip-text { display: block; margin-top: 2px; color: var(--muted); }
+
+/* Build 36: Effects dialog (GeoCraft distort effects). */
+.tf-field select { width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); padding: 5px 7px; color: var(--fg); font: inherit; }
+.tf-field select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#effects-dialog .pv-controls { margin-bottom: 6px; }
+#fx-status { min-height: 2.8em; margin: 4px 0 0; }

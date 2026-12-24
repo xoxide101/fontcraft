@@ -81,6 +81,7 @@
   const Stroke = window.FontCraftStroke;
   const Brush = window.FontCraftBrush; // Build 32: brush ribbon for the art layer (js/brush.js)
   const Card = window.FontCraftCard; // Build 34: card behind the letter for the art layer (js/card.js)
+  const Effects = window.FontCraftEffects; // Build 36: GeoCraft distort effects (js/effects.js)
   const Icons = window.FontCraftIcons; // Build 35: button icons from data-ico (js/icons.js)
   const PointMenu = window.FontCraftPointMenu; // Build 35: the right-click menu of the canvas (js/pointmenu.js)
   // Build 18: font collections, the category of a font file and its GSUB features (tuna-fonts).
@@ -510,6 +511,13 @@
       label: 'Element',
       items: [
         { label: 'Transform…', cmd: 'transform', hint: 'Scale, turn, slant or move outlines (FontForge Element › Transform)' },
+        { label: 'Effects…', cmd: 'effects', hint: 'Distort outlines with GeoCraft (VectorCraft) effects: Pucker & Bloat, Roughen, Tweak, Twist, Zig Zag and 15 Warp styles' },
+        { label: 'Pucker & Bloat…', cmd: 'fx-pucker', need: 'outline', hint: 'Pull the outlines toward the centre (bloat) or away from it (pucker)' },
+        { label: 'Roughen…', cmd: 'fx-roughen', need: 'outline', hint: 'Add small jitter to the outline: a rough, hand-cut edge' },
+        { label: 'Tweak…', cmd: 'fx-tweak', need: 'outline', hint: 'Move points of the outline a little, horizontally and vertically' },
+        { label: 'Twist…', cmd: 'fx-twist', need: 'outline', hint: 'Twist the outline around its centre: the middle turns, the outer edge stays' },
+        { label: 'Zig Zag…', cmd: 'fx-zigzag', need: 'outline', hint: 'Add zigzag ridges along each segment of the outline' },
+        { label: 'Warp…', cmd: 'fx-warp', need: 'outline', hint: 'Bend the letter with a Warp envelope: Arc, Bulge, Wave, Flag, Fisheye, Squeeze and more' },
         { sep: true },
         { label: 'Add extrema', cmd: 'add-extrema', need: 'outline', hint: 'Add a point where a curve reaches its top, bottom, left or right' },
         { label: 'Cleanup glyph', cmd: 'cleanup-glyph', need: 'outline', hint: 'Remove zero-length pieces and straight curves with control points' },
@@ -684,6 +692,13 @@
       case 'defaults': openDefaults(); break;
       case 'library': openLibrary(); break;
       case 'transform': openTransform(); break;
+      case 'effects': openEffects(fxUi.kind); break;
+      case 'fx-pucker': openEffects('pucker'); break;
+      case 'fx-roughen': openEffects('roughen'); break;
+      case 'fx-tweak': openEffects('tweak'); break;
+      case 'fx-twist': openEffects('twist'); break;
+      case 'fx-zigzag': openEffects('zigzag'); break;
+      case 'fx-warp': openEffects('warp'); break;
       case 'add-extrema': addExtremaGlyph(); break;
       case 'cleanup-glyph': cleanupGlyph(); break;
       case 'correct-direction': correctDirectionGlyph(); break;
@@ -2981,6 +2996,176 @@
     status.textContent = 'Transformed ' + changed + (changed === 1 ? ' glyph' : ' glyphs') + ' (' + points + ' points): ' + parts.join(', ') +
       (aroundCentre ? ', around the centre of each glyph' : ', around the baseline origin') +
       '. Whole font units. Undo puts it back.';
+  }
+
+  // ---- Build 36: GeoCraft distort effects (js/effects.js) ----
+
+  const fxUi = { kind: 'pucker' };
+
+  function fxByName(kind) {
+    for (const e of Effects.EFFECTS) if (e.id === kind) return e;
+    return null;
+  }
+
+  function fxFillKinds() {
+    const sel = $('fx-kind');
+    if (!sel) return null;
+    if (!sel.options.length) {
+      Effects.EFFECTS.forEach(function (e) {
+        const op = document.createElement('option');
+        op.value = e.id;
+        op.textContent = e.name;
+        sel.appendChild(op);
+      });
+    }
+    sel.value = fxUi.kind;
+    return sel;
+  }
+
+  /* Build the value fields of one effect from its parameter list. */
+  function renderEffectFields(kind, values) {
+    const host = $('fx-fields');
+    if (!host) return;
+    host.textContent = '';
+    const vals = values && typeof values === 'object' ? values : {};
+    const specs = Effects.PARAMETERS[kind] || [];
+    specs.forEach(function (p) {
+      const field = document.createElement('label');
+      field.className = 'tf-field';
+      const span = document.createElement('span');
+      span.textContent = p.label;
+      field.appendChild(span);
+      let input;
+      if (p.options) {
+        input = document.createElement('select');
+        p.options.forEach(function (o) {
+          const op = document.createElement('option');
+          op.value = o[0];
+          op.textContent = o[1];
+          input.appendChild(op);
+        });
+        input.value = vals[p.key] != null ? vals[p.key] : p.def;
+      } else {
+        input = document.createElement('input');
+        input.type = 'number';
+        input.min = String(p.min);
+        input.max = String(p.max);
+        input.step = String(p.step || 1);
+        input.value = String(vals[p.key] != null ? vals[p.key] : p.def);
+      }
+      input.id = 'fx-' + p.key;
+      field.appendChild(input);
+      host.appendChild(field);
+    });
+  }
+
+  function fxStatusText() {
+    const glyph = currentGlyph();
+    if (glyph && glyph.contours.length) {
+      return 'Picked glyph: ' + glyph.name + ' · ' + glyph.contours.length + (glyph.contours.length === 1 ? ' outline' : ' outlines') + ' · ' + glyph.advance + ' units advance. Pick an effect, set the values and press Apply.';
+    }
+    if (glyph) return 'Picked glyph: ' + glyph.name + ' (no outline yet). Draw an outline first, or apply to every glyph with an outline.';
+    return 'No glyph is picked.';
+  }
+
+  function openEffects(kind) {
+    if (kind && fxByName(kind)) fxUi.kind = kind;
+    const sel = fxFillKinds();
+    if (sel) sel.value = fxUi.kind;
+    renderEffectFields(fxUi.kind);
+    const status = $('fx-status');
+    if (status) status.textContent = fxStatusText();
+    openDialog('effects-dialog');
+  }
+
+  function fxReadOptions() {
+    const specs = Effects.PARAMETERS[fxUi.kind] || [];
+    const raw = {};
+    for (const p of specs) {
+      const el = $('fx-' + p.key);
+      if (!el) { raw[p.key] = p.def; continue; }
+      if (p.options) { raw[p.key] = el.value; continue; }
+      const text = String(el.value).trim();
+      if (text === '' || !Number.isFinite(Number(text))) return null;
+      raw[p.key] = Number(text);
+    }
+    return Effects.cleanOptions(fxUi.kind, raw);
+  }
+
+  function fxSummary(kind, o) {
+    if (kind === 'pucker') return 'Pucker & Bloat ' + o.amount + '%';
+    if (kind === 'twist') return 'Twist ' + o.angle + '°';
+    if (kind === 'zigzag') return 'Zig Zag, size ' + o.size + ' units, ' + o.ridges + ' ridges, ' + o.points;
+    if (kind === 'roughen') return 'Roughen, size ' + o.size + ' units, detail ' + o.detail + ', ' + o.points;
+    if (kind === 'tweak') return 'Tweak, move ' + o.moveH + ' H, ' + o.moveV + ' V units';
+    if (kind === 'warp') {
+      let name = o.style;
+      for (const s of Effects.WARP_STYLES) if (s[0] === o.style) name = s[1];
+      return 'Warp ' + name + ', bend ' + o.bend + '%, distort ' + o.horizontal + '% H and ' + o.vertical + '% V, ' + o.orientation;
+    }
+    return kind;
+  }
+
+  function fxOverflows(contours) {
+    const limit = Model.LIMITS.coordinate;
+    const maxNodes = Model.LIMITS.nodesPerContour;
+    for (const c of contours) {
+      if (c.length > maxNodes) return true;
+      for (const n of c) {
+        if (!Number.isFinite(n.x) || !Number.isFinite(n.y) || Math.abs(n.x) > limit || Math.abs(n.y) > limit) return true;
+      }
+    }
+    return false;
+  }
+
+  /* Apply the picked effect to the picked glyph or to every glyph with an
+   * outline, as one Undo step. */
+  function applyEffects() {
+    const status = $('fx-status');
+    const kind = fxUi.kind;
+    const name = fxByName(kind) ? fxByName(kind).name : kind;
+    const opts = fxReadOptions();
+    if (!opts) {
+      status.textContent = 'Enter a number for every value.';
+      return;
+    }
+    const all = $('fx-target').value === 'all';
+    const list = all ? Model.glyphList(state.font) : [editableGlyph()].filter(Boolean);
+    const work = list.filter(function (g) { return g.contours && g.contours.length; });
+    if (!work.length) {
+      status.textContent = all
+        ? 'No glyph in this project has an outline to change.'
+        : 'The picked glyph has no outline to change.';
+      return;
+    }
+    const plans = [];
+    let overflow = 0;
+    for (const glyph of work) {
+      const out = Effects.apply(glyph.contours, kind, opts);
+      if (fxOverflows(out)) { overflow++; continue; }
+      if (JSON.stringify(out) !== JSON.stringify(glyph.contours)) plans.push({ glyph: glyph, contours: out });
+    }
+    if (overflow) {
+      status.textContent = 'This effect goes past the limits of the model (' + overflow + (overflow === 1 ? ' glyph' : ' glyphs') + ': points past ±' + Model.LIMITS.coordinate + ' units, or more than ' + Model.LIMITS.nodesPerContour + ' points in one outline). Use smaller values. Nothing changed.';
+      return;
+    }
+    if (!plans.length) {
+      status.textContent = 'Nothing changed: these values leave the outlines as they are.';
+      return;
+    }
+    let points = 0;
+    mutate(function () {
+      for (const plan of plans) {
+        plan.glyph.contours = plan.contours;
+        points += plan.contours.reduce(function (n, c) { return n + c.length; }, 0);
+      }
+    });
+    state.selected = null;
+    state.active = null;
+    afterChange();
+    const text = 'Applied ' + name + ' to ' + plans.length + (plans.length === 1 ? ' glyph' : ' glyphs') + ' (' + points + ' points): ' + fxSummary(kind, opts) + '. Whole font units. Undo puts it back.';
+    status.textContent = text;
+    flash(text, 5500);
   }
 
   function glyphLabel(name, cp) {
@@ -8038,7 +8223,7 @@
   /* The need values of the menu items, for the palette rows: the same rules
    * as the menu bar uses. */
   function paletteDisabled(item) {
-    const g = state.font.glyphs[state.picked];
+    const g = currentGlyph();
     const shapes = g ? g.contours.length : 0;
     switch (item.need) {
       case 'undo': return past.length === 0;
@@ -8890,6 +9075,21 @@
   $('preview-btn').addEventListener('click', openPreview);
   $('spacing-btn').addEventListener('click', openSpacing);
   $('transform-btn').addEventListener('click', openTransform);
+  $('effects-btn').addEventListener('click', function () { openEffects(fxUi.kind); });
+  $('fx-kind').addEventListener('change', function () {
+    fxUi.kind = $('fx-kind').value;
+    renderEffectFields(fxUi.kind);
+    const status = $('fx-status');
+    if (status) status.textContent = fxStatusText();
+  });
+  $('fx-apply').addEventListener('click', applyEffects);
+  $('fx-close').addEventListener('click', function () { $('effects-dialog').close(); });
+  $('effects-dialog').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT') {
+      e.preventDefault();
+      applyEffects();
+    }
+  });
   $('extrema-btn').addEventListener('click', addExtremaGlyph);
   $('cleanup-btn').addEventListener('click', cleanupGlyph);
   $('direction-btn').addEventListener('click', correctDirectionGlyph);
@@ -9474,6 +9674,8 @@
   });
   $('shape-kind').addEventListener('change', function () { setShape($('shape-kind').value); });
 
+  // Build 36: hover details for the condensed icon ribbon, then its icons.
+  initRibbonTips();
   // Build 35: put the icon of every data-ico button in front of its label.
   if (Icons && Icons.apply) Icons.apply(document);
 
@@ -9712,6 +9914,136 @@
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') saveNow();
   });
+
+  // ---- Build 36: hover details for the condensed ribbon ----
+
+  /* The ribbon shows icons only. A hover or a keyboard focus opens one tip
+   * with the group, the name, the short key and the description that was in
+   * the title. The title is moved aside while the tip shows, so the browser
+   * does not open a second tooltip. */
+  function initRibbonTips() {
+    const nav = document.querySelector('.ribbon');
+    if (!nav) return;
+    let tip = $('ribbon-tip');
+    if (!tip) {
+      tip = document.createElement('div');
+      tip.id = 'ribbon-tip';
+      tip.className = 'ribbon-tip';
+      tip.setAttribute('role', 'tooltip');
+      tip.hidden = true;
+      document.body.appendChild(tip);
+    }
+    let cur = null;
+    const restore = function () {
+      if (cur && cur.dataset.tipTitle != null) {
+        cur.title = cur.dataset.tipTitle;
+        delete cur.dataset.tipTitle;
+      }
+      if (cur) cur.removeAttribute('aria-describedby');
+      cur = null;
+      tip.hidden = true;
+    };
+    const place = function (el) {
+      const r = el.getBoundingClientRect();
+      const tw = tip.offsetWidth;
+      const th = tip.offsetHeight;
+      let left = r.left + r.width / 2 - tw / 2;
+      left = Math.max(8, Math.min(window.innerWidth - tw - 8, left));
+      let top = r.bottom + 6;
+      if (top + th > window.innerHeight - 8) top = Math.max(8, r.top - th - 6);
+      tip.style.left = Math.round(left) + 'px';
+      tip.style.top = Math.round(top) + 'px';
+    };
+    const show = function (el) {
+      if (!el || el === cur) return;
+      const rawTitle = el.dataset.tipTitle != null ? el.dataset.tipTitle : el.title;
+      if (!rawTitle) return;
+      if (cur && cur !== el) restore();
+      cur = el;
+      if (el.dataset.tipTitle == null) {
+        el.dataset.tipTitle = rawTitle;
+        el.removeAttribute('title');
+      }
+      const m = /^(.*?)\s*\(([^()]+)\)$/.exec(rawTitle);
+      let detail = m ? m[1] : rawTitle;
+      const key = m ? m[2] : '';
+      const name = el.tagName === 'SELECT' ? '' : (el.getAttribute('aria-label') || el.textContent || '').trim();
+      if (name && detail === name) detail = '';
+      const groupEl = el.closest('.ribbon-group');
+      const labelEl = groupEl ? groupEl.querySelector('.ribbon-label') : null;
+      const group = labelEl ? labelEl.textContent.trim() : '';
+      tip.textContent = '';
+      if (group) {
+        const g = document.createElement('span');
+        g.className = 'ribbon-tip-group';
+        g.textContent = group;
+        tip.appendChild(g);
+      }
+      if (name) {
+        const n = document.createElement('span');
+        n.className = 'ribbon-tip-name';
+        n.textContent = name;
+        tip.appendChild(n);
+      }
+      if (key) {
+        const k = document.createElement('span');
+        k.className = 'ribbon-tip-key';
+        k.textContent = key;
+        tip.appendChild(k);
+      }
+      if (detail) {
+        const d = document.createElement('span');
+        d.className = 'ribbon-tip-text';
+        d.textContent = detail;
+        tip.appendChild(d);
+      }
+      tip.hidden = false;
+      el.setAttribute('aria-describedby', 'ribbon-tip');
+      place(el);
+    };
+    const target = function (e) {
+      const el = e.target && e.target.closest ? e.target.closest('.btn, .ribbon-collapse') : null;
+      return el && nav.contains(el) ? el : null;
+    };
+    nav.addEventListener('pointerover', function (e) {
+      const el = target(e);
+      if (el) show(el);
+    });
+    nav.addEventListener('pointerout', function (e) {
+      if (!cur) return;
+      const to = e.relatedTarget;
+      if (to && cur.contains(to)) return;
+      restore();
+    });
+    nav.addEventListener('focusin', function (e) {
+      const el = target(e);
+      if (!el) return;
+      let visible = true;
+      try { visible = el.matches(':focus-visible'); } catch (err) { visible = true; }
+      if (visible) show(el);
+    });
+    nav.addEventListener('focusout', function () { restore(); });
+    nav.addEventListener('pointerdown', function () { restore(); });
+    // A mouse wheel over the one-row ribbon moves it sideways.
+    nav.addEventListener('wheel', function (e) {
+      if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      if (nav.scrollWidth <= nav.clientWidth) return;
+      nav.scrollLeft += e.deltaY;
+      e.preventDefault();
+    }, { passive: false });
+    document.addEventListener('pointerdown', function (e) {
+      if (cur && !(e.target && e.target.closest && e.target.closest('.ribbon'))) restore();
+    });
+    window.addEventListener('scroll', function () { restore(); }, true);
+    window.addEventListener('resize', function () { restore(); });
+    window.addEventListener('keydown', function (e) { if (e.key === 'Escape') restore(); });
+    // The ribbon buttons show icons only: keep a name for assistive readers.
+    nav.querySelectorAll('.btn:not(select)').forEach(function (btn) {
+      if (btn.getAttribute('aria-label')) return;
+      const text = (btn.textContent || '').trim();
+      if (text) btn.setAttribute('aria-label', text);
+    });
+  }
 
   // ---- start ----
 

@@ -59,7 +59,7 @@ test('every data-ico button in index.html has an icon, and icons.js loads before
   for (const name of ['select', 'pen', 'curve', 'add', 'convert', 'delete', 'shape', 'erase']) {
     assert.ok(new RegExp('data-tool="' + name + '"[^>]*data-ico=').test(html), 'tool ' + name + ' has an icon');
   }
-  const iconsAt = html.indexOf('<script src="js/icons.js?v=1"></script>');
+  const iconsAt = html.indexOf('<script src="js/icons.js?v=2"></script>');
   const menuAt = html.indexOf('<script src="js/pointmenu.js?v=1"></script>');
   const appAt = html.indexOf('<script src="js/app.js?');
   assert.ok(iconsAt > 0, 'icons.js script tag');
