@@ -32,13 +32,13 @@ GitHub Pages serves the same folder that holds the code. There is no build
 output and no second copy to keep in step. A push to `main` changes the live
 site. `index.html` must stay at the repo root for Pages to find it.
 
-## State of the work (Build 30)
+## State of the work (Build 31)
 
-- `build.json`: app `fontcraft`, version 1, revision 31, build 30. The bottom
-  bar reads `Build <build>` (30); the badge reads `v1 · Build 30`. `#build-rev`
-  has a static fallback (` · Build 30`), so the build number also shows on
+- `build.json`: app `fontcraft`, version 1, revision 32, build 31. The bottom
+  bar reads `Build <build>` (31); the badge reads `v1 · Build 31`. `#build-rev`
+  has a static fallback (` · Build 31`), so the build number also shows on
   `file://`; both numbers are the build number.
-- Tests: 366, all pass (`npm test` in this folder): `model` 22, `sfnt` 7,
+- Tests: 369, all pass (`npm test` in this folder): `model` 25, `sfnt` 7,
   `ttf` 14, `vector` 8, `curve` 15, `trace` 7, `woff` 9, `spacing` 12,
   `zip` 7, `starter` 5, `send` 6, `fontlib` 20, `clean` 23, `snap` 7,
   `langs` 5, `palette` 5, `specimen` 6, `style` 5, `classify` 8, `scripts` 8,
@@ -52,8 +52,8 @@ site. `index.html` must stay at the repo root for Pages to find it.
 - The page still opens offline by double-click on `index.html` (classic
   scripts, no ES modules; no network calls on load). The first download of a
   Craft Fonts entry and the **Library…** dialog need a network link.
-- Module `?v=` marks: `js/app.js` at `?v=32`; `js/stroke.js` at `?v=31`;
-  `css/fontcraft.css` at `?v=26`; `js/unicode.js`, `js/imgfont.js` at `?v=24`; `js/builtin.js` at `?v=23`;
+- Module `?v=` marks: `js/app.js` at `?v=34`; `js/stroke.js` at `?v=31`;
+  `css/fontcraft.css` at `?v=27`; `js/unicode.js`, `js/imgfont.js` at `?v=24`; `js/builtin.js` at `?v=23`;
   `js/quicklook.js`, `js/ufo.js`, `js/zip.js` at
   `?v=22`; `js/appfont.js` at `?v=20`; `js/compare.js`, `js/pairing.js` at
   `?v=19`; `js/category.js`, `js/collection.js` at `?v=18`; `js/fontinfo.js`,
@@ -64,8 +64,80 @@ site. `index.html` must stay at the repo root for Pages to find it.
   `?v=11`; `js/clean.js` at `?v=10`; `js/fontlib.js` at `?v=9`; `js/ttf.js`,
   `js/woff.js`, `js/spacing.js`, `js/vendor/brotli-encode.js` at `?v=8`;
   `js/starter.js`, `js/send.js` at `?v=7`; `js/vector.js`, `js/trace.js`,
-  `js/sfnt.js`, `js/view.js` at `?v=5`; `js/model.js` at `?v=4`; the rest at
+  `js/sfnt.js`, `js/view.js`, `js/model.js` at `?v=5`; the rest at
   `?v=3`. 42 classic scripts.
+- Build 31 check (art layer of a letter and the Layers panel; 369 tests pass
+  = 348 + `stroke` 18 + `model` 25, 3 new in `test/model.test.js`): `npm test`
+  369 pass, 0 fail. New model tests: `cleanFont keeps the art layer apart
+  from the outlines` (name/visible/line/strokes cleaned, ints clamped, bad
+  points, strokes and empty art dropped, outlines and letters without art
+  unchanged, round trip through `serializeFont`/`parseFont`), `the art layer
+  does not change the outlines or the bounds, and bad art is dropped`,
+  `font export never reads the art layer` (`TTF.buildTTF` bytes and
+  `Ufo.toFiles` output identical with and without art). `node --check` OK on
+  `js/model.js` and `js/app.js`. Dev preview host (`?b31=1`..`4`, Hack
+  project, glyph 8 drawn as two rectangles, 2 shapes): badge and bottom bar
+  `Build 31`, 42 scripts, 0 modules, `js/app.js?v=33` then `?v=34`,
+  `js/model.js?v=5`, CSS `?v=27`; Layers block first in the Inspector:
+  `Outlines 2 shapes`, `Art No layer yet`, Apply line visible, Refresh and
+  Remove hidden, art eye disabled. `#layer-apply` (line set to Follow line):
+  flash `Line applied to the art layer: 2 strokes · 2,705 units. The layer
+  is saved with this letter; the outlines are unchanged.`, panel `Art · Follow
+  line · 2 strokes`, Apply hidden (panel and ribbon), Refresh and Remove
+  shown, art eye on; project `glyphs.eight.art` = `{ name: 'Art', visible:
+  true, line: 'follow', strokes: 2 }` with x/y ints, contours identical.
+  Canvas label `Art layer · writing order`. `#layer-art-eye` → `Art layer
+  hidden. The outlines are unchanged.`, ` · hidden`, `visible: false`; `S`
+  off → `Follow line off.`, `S` on → `Line on: follow line in the art
+  layer: 2 strokes · 2,705 units. A fixed copy; the outlines are separate.`
+  and the layer shows again. `#layer-outlines-eye` → `Outlines hidden: only
+  the art layer shows.` / `Outlines shown.` Select `Follow line` with a
+  layer → `Follow line selected. Use Refresh in Layers to copy it into the
+  art layer.` Flip H → contours change, art strokes unchanged (fixed copy);
+  `#layer-refresh` → `Art layer refreshed from the outlines (Follow line): 2
+  strokes · 2,704 units. The outlines are unchanged.` and the strokes follow
+  the flipped outlines; `#layer-remove` → `Art layer removed. The live
+  center line is back; the outlines were never changed.`, Apply shown, layer
+  gone. Undo ×3 restored the applied layer and the original contours. Ribbon
+  `#layer-apply-btn` applies the line too. Command palette: `Apply line to
+  art layer`, `Refresh art layer from outlines`, `Remove art layer`, `Show
+  outlines` (View). Reload keeps the art layer (`Art · Follow line · 2
+  strokes`, Apply hidden, Refresh shown). Screenshot viewed
+  (`tmp/dev-b31.png`, deleted): Layers panel at the top of the Inspector,
+  outlines with points, line with start discs and the `Art layer · writing
+  order` label, ribbon Center stroke + Follow line + Apply line, bottom
+  `Build 31`. Live check (signed-in browser tab on
+  https://xoxide101.github.io/fontcraft/, Riviera project, picked 😁 U+1F601,
+  1 shape; project and ui text backed up and restored exactly after the
+  test, 0 art layers and 195 glyphs after reload): `?b31=1`: title `Riviera —
+  FontCraft`, badge ` · Build 31`, bottom `Build 31`, about `FontCraft v1 ·
+  Build 31`, 42 scripts, 0 modules, `js/app.js?v=33`, `js/model.js?v=4`, CSS
+  `?v=27`; Layers `Outlines 1 shape`, `Art No layer yet`; apply → `Line
+  applied to the art layer: 0 strokes and 1 dot · 0 units. …` and panel
+  `Art · True shape line · 0 strokes` (defect: a filled shape with no stroke
+  is a dot); hide/refresh/remove and the canvas labels `Art layer · writing
+  order` → `Center stroke · writing order` OK. Fix `c506678`
+  (`js/app.js?v=34`): the texts now name dots (`1 dot at the center of the
+  filled shape`, `Art · True shape line · 1 dot`). Fix `720d3ec`
+  (`js/model.js?v=5`): in that first live test the art layer was not in the
+  saved project — the browser still ran the cached `model.js?v=4` from Build
+  30, which drops `art`; the mark is now `?v=5`. Live re-check `?b31=3` with
+  `js/app.js?v=34`, `js/model.js?v=5`: apply → flash `Line applied to the art
+  layer: 1 dot at the center of the filled shape. The layer is saved with
+  this letter; the outlines are unchanged.`, panel `Art · True shape line ·
+  1 dot`, saved project `art` = `{ line: 'shape', visible: true, strokes: 1,
+  pts: 1 }`; eye off → ` · hidden`, `visible: false` saved, flash `Art layer
+  hidden. The outlines are unchanged.`; eye on → `Art layer shown: 1 dot at
+  the center of the filled shape.`, `visible: true`; Refresh → `Art layer
+  refreshed from the outlines (True shape line): 1 dot at the center of the
+  filled shape. The outlines are unchanged.`; 😁 contours identical before
+  and after; Remove → `Art layer removed. The live center line is back; the
+  outlines were never changed.`, art gone, label back to `Center stroke ·
+  writing order`; project and ui restored (`localStorage` text identical),
+  reload shows `Riviera — FontCraft`, ` · Build 31`, 195 glyphs, no art
+  layer, ui `picked` 128513, `stroke` true, `line` `shape`, `ribbon` true,
+  `zoom` 1. curl: live `build.json` revision 32, build 31; `index.html`,
+  `js/app.js`, `js/model.js`, `css/fontcraft.css` sha256 match the repo.
 - Build 30 check (two lines: true shape and follow; 366 tests pass = 348 +
   `stroke` 18): `npm test` 366 pass, 0 fail. `stroke` 18: the new test `the
   follow line is the pen path for calligraphy (e, 3, r)` — e is one stroke
@@ -2154,7 +2226,7 @@ saved in the project file.
 
     index.html              studio shell; holds the ?v= marks
     css/fontcraft.css       one stylesheet, PressCraft colour tokens, light + dark
-    js/model.js             the font project document and shape helpers
+    js/model.js             the font project document and shape helpers (Build 31: glyph.art, the art layer of a letter)
     js/sfnt.js              reads .ttf/.otf fonts (glyf + CFF) into vector contours; errors name WOFF
     js/ttf.js               writes a .ttf: ten tables, checksums, source merge, kern + GPOS
     js/vector.js            curve flattening, Remove overlap, Subtract, Intersect, Exclude
@@ -2199,7 +2271,7 @@ saved in the project file.
     build.json, VERSION     the build number and one note per build
     launcher.json           entry for the Craft Hub (name, icon, group, order)
     package.json            npm test -> node --test
-    test/model.test.js      22 tests for js/model.js
+    test/model.test.js      25 tests for js/model.js (Build 31: art layer clean, round trip, bounds, export ignores it)
     test/sfnt.test.js       7 tests for js/sfnt.js (incl. extra name records and OS/2 facts)
     test/ttf.test.js        14 tests for js/ttf.js (incl. kern and GPOS)
     test/vector.test.js     8 tests for js/vector.js (clipper wrapper + booleans)
@@ -2328,7 +2400,7 @@ stroke cache (`strokeCache`, `strokeVersion`) stay in memory.
     open index.html                  # double-click works offline
     python3 -m http.server 8000      # or open http://localhost:8000/
     for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/builtin.js js/unicode.js js/imgfont.js js/fontlib.js js/clean.js js/snap.js js/langs.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/category.js js/collection.js js/compare.js js/pairing.js js/appfont.js js/quicklook.js js/ufo.js js/stroke.js js/app.js; do node --check "$f"; done
-    npm test                         # node --test: 366 tests
+    npm test                         # node --test: 369 tests
 
 Optional external check of an exported file (fontTools):
 
@@ -2340,7 +2412,7 @@ The live repo root is the app folder.
 
 1. Make the change in this folder. If a script or stylesheet changed, bump its
    `?v=` mark in `index.html` (see the marks list under State of the work
-   above; Build 30 is `?v=32` for `app.js`, `?v=31` for `stroke.js`, `?v=26` for the CSS, `?v=24` for `unicode.js` and `imgfont.js`, `?v=4` for `model.js`, `?v=23` for `builtin.js`, `?v=22` for `ufo.js`, `zip.js` and `quicklook.js`, `?v=12` for `curve.js`, `?v=5` for `view.js`). `AGENTS.md` has the same notes in short form.
+   above; Build 31 is `?v=34` for `app.js`, `?v=31` for `stroke.js`, `?v=27` for the CSS, `?v=24` for `unicode.js` and `imgfont.js`, `?v=5` for `model.js`, `?v=23` for `builtin.js`, `?v=22` for `ufo.js`, `zip.js` and `quicklook.js`, `?v=12` for `curve.js`, `?v=5` for `view.js`). `AGENTS.md` has the same notes in short form.
 2. Bump `"revision"` in `build.json`, add a line at the top of `VERSION`, and
    update `README.md` and `docs/SPEC.md` where the change is described.
 3. Run the checks above and `npm test`.
@@ -2422,6 +2494,9 @@ root git is a different repo: never stage or commit FontCraft there.
 | docs | `fce1129` | Build 29 row, the Build 29 checks (Node diff and contact sheets, dev preview host, live check) and the docs for the trimmed lines |
 | 30 | `553f608` | Two center lines: true shape and follow for calligraphy. `js/stroke.js` (`?v=31`) takes `line: 'follow'` (default `'shape'`): corners in a junction part join from `FOLLOW_TURN` 1.65 rad and a stroke may return to the junction where it ends (e is one stroke 228,588 → 1068,139); a cusp (three-arm junction, dead-end arm ≤ 40 cells leaving opposite to two arms that leave together: the middle of 3) is written out to the filled edge and back in one stroke (3 is one stroke 194,1359 → 156,243, 3,576 units); a smooth stroke with a junction end and a free end starts at the junction end unless its free end is the top end (the shoulder of r starts at the stem); the true shape line is identical to Build 29 on all 72 Hack glyphs, follow differs on e, 3 and r only. `js/app.js` (`?v=32`): `state.strokeLine` saved as `line` in `fontcraft.ui.v1`, `strokeFor` key and `{ char, line }`, `setStrokeLine`, `strokeLabel`, `strokeOnFlash`, ribbon select `#stroke-line` (True shape / Follow line), View › `Line: true shape` / `Line: follow (calligraphy)`, label `Follow line · writing order`; tests 366 (`stroke` 18). |
 | docs | `53f0631` | Build 30 row, the Build 30 checks (Node diff and contact sheets, dev preview host, live check) and the docs for the follow line |
+| 31 | `7f09a82` | Art layer of a letter and the Layers panel: `js/model.js` (`?v=5`) keeps optional `glyph.art = { name, visible, line, strokes }` (`cleanArt`: name ≤ 40, visible, line `'shape'`/`'follow'`, ≤ 128 strokes × 2048 points clamped to ±16384, absent when empty; export and `glyphBounds` ignore it); `js/app.js` (`?v=34`) adds `glyphArt`, `copyLinePaths`, `applyLineToArt`, `refreshArtFromLine`, `removeArt`, `toggleArt`, `toggleOutlines`, `updateLayersPanel`; the line is live until the letter has an art layer, then the fixed layer strokes are drawn (label `Art layer · writing order`, also during drags); Inspector Layers block `#layers-block` first (outlines eye, art eye, Apply line / Refresh / Remove), ribbon `#layer-apply-btn`, View `art-apply`, `art-refresh`, `art-remove`, `outlines`; CSS `?v=27`; tests 369 (`model` 25) |
+| fix | `c506678` | Build 31 fix: art layer texts name dots (`1 dot at the center of the filled shape`, `Art · True shape line · 1 dot`) instead of `0 strokes and 1 dot · 0 units`; `js/app.js` `?v=34` |
+| fix | `720d3ec` | Build 31 fix: `js/model.js` `?v=5` (the mark had stayed at `?v=4`, so a cached Build 30 model dropped `glyph.art` on save) |
 
 ## Docs index
 
