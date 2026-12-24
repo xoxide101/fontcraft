@@ -8,6 +8,12 @@
  * loops with opposite winding: outer edge and hole). A dot (a filled shape
  * with no stroke) becomes a small round dab.
  *
+ * Build 33: the open ends of a stroke can also get a swash. Flare runs the
+ * end out into a tail that swells and tapers to a point; Curl turns the tail
+ * toward the nib edge and round into a shrinking spiral. Both turn toward the
+ * nib edge direction that agrees with the end of the stroke. Closed strokes
+ * and dots have no ends, so flare and curl do not change them.
+ *
  * The result is a list of closed, filled paths in font units:
  *   [{ closed: true, fill: true, points: [{ x, y }] }]
  * ready for the art layer of a glyph (Model.cleanArt keeps them). Nothing
@@ -24,9 +30,10 @@
 
   /* Options: nib (degrees, 0 = the nib edge is horizontal), width (font
    * units, the thickest point), thin (the thinnest width as a part of
-   * width: 0.2 = 20 %). */
-  const DEFAULTS = { nib: 30, width: 70, thin: 0.2 };
-  const LIMITS = { nib: [0, 180], width: [10, 400], thin: [0, 0.8] };
+   * width: 0.2 = 20 %), flare and curl (percent: how strong the swash at
+   * each open end is). */
+  const DEFAULTS = { nib: 30, width: 70, thin: 0.2, flare: 0, curl: 0 };
+  const LIMITS = { nib: [0, 180], width: [10, 400], thin: [0, 0.8], flare: [0, 100], curl: [0, 100] };
 
   const STEP_MIN = 2;       // smallest distance between two samples, font units
   const SAMPLES = 360;      // samples along one stroke at most (two edges: 720 points)
@@ -36,6 +43,17 @@
   const TIP = 0.12;         // width at the very end of a tapered stroke (part of width)
   const DAB_RADIUS = 0.36;  // radius of a dot dab (part of width)
   const DOWN_SHARE = 0.65;  // how much the downstroke pressure adds to the nib shape
+  // Build 33: the swash at an open end of a stroke.
+  const SWASH_STEPS = 26;   // samples along one swash
+  const SWASH_BASE = 0.35;  // swash length at full flare/curl (in widths) before the add
+  const SWASH_FLARE = 3.0;  // extra swash length per flare (in widths)
+  const SWASH_CURL = 4.2;   // extra swash length per curl (in widths)
+  const SWASH_PART = 0.5;   // swash length at most this part of the stroke length
+  const SWELL = 1.1;        // flare swell: 1 + SWELL × flare at the peak
+  const SWELL_AT = 0.85;    // the swell peaks at this part of the swash
+  const CURL_TURN = 0.95;   // a full curl adds this part of a full turn
+  const SPIRAL = 0.72;      // the curl radius shrinks by this part from join to tip
+  const JOIN_CURL = 0.28;   // width at the join with full curl (part of the stroke width)
 
   function num(value, lo, hi, fallback) {
     const n = Number(value);
@@ -48,8 +66,65 @@
     return {
       nib: num(o.nib, LIMITS.nib[0], LIMITS.nib[1], DEFAULTS.nib),
       width: num(o.width, LIMITS.width[0], LIMITS.width[1], DEFAULTS.width),
-      thin: num(o.thin, LIMITS.thin[0], LIMITS.thin[1], DEFAULTS.thin)
+      thin: num(o.thin, LIMITS.thin[0], LIMITS.thin[1], DEFAULTS.thin),
+      flare: Math.round(num(o.flare, LIMITS.flare[0], LIMITS.flare[1], DEFAULTS.flare)),
+      curl: Math.round(num(o.curl, LIMITS.curl[0], LIMITS.curl[1], DEFAULTS.curl))
     };
+  }
+
+  /* The tail at one open end of a stroke: it starts at the end point p with
+   * unit tangent t (pointing out of the stroke) and width wJoin, turns toward
+   * the nib edge direction that agrees with t, swells with flare, and winds
+   * round with curl. Returns the left and right edge points after the join
+   * (join → tip), or null when there is no swash. */
+  function endSwash(p, t, wJoin, L, opt) {
+    const fl = opt.flare / 100;
+    const cu = opt.curl / 100;
+    if (!(fl > 0 || cu > 0) || !(wJoin > 0) || !(L > 0)) return null;
+    const W = opt.width;
+    let Ls = W * (SWASH_BASE + SWASH_FLARE * fl + SWASH_CURL * cu);
+    Ls = Math.min(Ls, Math.max(W * 0.8, L * SWASH_PART));
+    if (!(Ls > 1)) return null;
+    const phi = (opt.nib * Math.PI) / 180;
+    const ux = Math.cos(phi);
+    const uy = Math.sin(phi);
+    const dotU = t.x * ux + t.y * uy;
+    const dx = dotU >= 0 ? ux : -ux;
+    const dy = dotU >= 0 ? uy : -uy;
+    const cross = t.x * dy - t.y * dx;
+    const s = cross >= -1e-9 ? 1 : -1;
+    const toNib = Math.acos(Math.max(-1, Math.min(1, t.x * dx + t.y * dy)));
+    const total = toNib + cu * 2 * Math.PI * CURL_TURN;
+    const theta0 = Math.atan2(t.y, t.x);
+    // A log spiral that closes up: heading = theta0 + s × total × ease(u).
+    const norm = Math.log(1 - SPIRAL);
+    const ease = function (u) { return Math.log(1 - SPIRAL * u) / norm; };
+    const k = -norm;
+    const du = 1 / SWASH_STEPS;
+    const left = [];
+    const right = [];
+    let x = p.x;
+    let y = p.y;
+    for (let i = 1; i <= SWASH_STEPS; i++) {
+      const u0 = (i - 1) * du;
+      const u = i * du;
+      const mid = theta0 + s * total * ease((u0 + u) / 2);
+      x += Math.cos(mid) * Ls * du;
+      y += Math.sin(mid) * Ls * du;
+      const theta = theta0 + s * total * ease(u);
+      const cs = Math.cos(theta);
+      const sn = Math.sin(theta);
+      let w = wJoin * Math.pow(1 - u, 0.85) * (1 + SWELL * fl * Math.sin(Math.PI * Math.min(1, u / SWELL_AT)));
+      if (total > 0.05) {
+        // Keep the ribbon inside the turn: half the width at most 0.8 × radius.
+        const radius = (k * Ls * (1 - SPIRAL * u)) / (SPIRAL * total);
+        w = Math.min(w, 1.6 * radius);
+      }
+      const h = w / 2;
+      left.push({ x: x - sn * h, y: y + cs * h });
+      right.push({ x: x + sn * h, y: y - cs * h });
+    }
+    return { left: left, right: right };
   }
 
   function mid(a, b) {
@@ -131,6 +206,11 @@
     return out;
   }
 
+  function unit(dx, dy) {
+    const l = Math.hypot(dx, dy);
+    return l > 1e-9 ? { x: dx / l, y: dy / l } : { x: 1, y: 0 };
+  }
+
   function wrapIndex(i, n, closed) {
     if (closed) return ((i % n) + n) % n;
     return i < 0 ? 0 : (i >= n ? n - 1 : i);
@@ -183,6 +263,10 @@
   function ribbonOne(path, opt) {
     const pts = path.points;
     const closed = path.closed === true;
+    const fl = opt.flare / 100;
+    const cu = opt.curl / 100;
+    const swash = !closed && (fl > 0 || cu > 0);
+    const joinF = JOIN_CURL + (1 - JOIN_CURL) * (1 - cu);
     if (pts.length === 1) {
       if (closed) return [];
       const dab = filled(circle(pts[0].x, pts[0].y, opt.width * DAB_RADIUS));
@@ -206,6 +290,8 @@
     const taper = Math.min(total * TAPER_PART, W * TAPER_LEN);
     const left = [];
     const right = [];
+    let baseStart = 0;
+    let baseEnd = 0;
     for (let i = 0; i < n; i++) {
       const p = samples[i];
       const a = samples[wrapIndex(i - 1, n, closed)];
@@ -225,13 +311,18 @@
       // 1 on a straight downstroke, 0 on a straight upstroke, 0.5 sideways.
       const down = (1 - ty) / 2;
       const edge = nibFactor * ((1 - DOWN_SHARE) + DOWN_SHARE * down);
-      let w = W * (thin + (1 - thin) * edge);
+      const base = W * (thin + (1 - thin) * edge);
+      if (i === 0) baseStart = base;
+      if (i === n - 1) baseEnd = base;
+      let w = base;
       if (!closed && taper > 0) {
         const s = (i * total) / (n - 1);
         const d = Math.min(s, total - s);
         if (d < taper) {
           const t = d / taper;
-          w *= TIP + (1 - TIP) * (t * t * (3 - 2 * t));
+          // A swash takes over from the taper: the stroke meets it at joinF.
+          const tip = swash ? joinF : TIP;
+          w = base * (tip + (1 - tip) * (t * t * (3 - 2 * t)));
         }
       }
       const h = w / 2;
@@ -240,7 +331,25 @@
       right.push({ x: p.x + ty * h, y: p.y - tx * h });
     }
     if (!closed) {
-      const ring = left.concat(right.slice().reverse());
+      // Build 33: swashes at the open ends (flare and/or curl).
+      let ringL = left;
+      let ringR = right;
+      if (swash) {
+        const joinW = (base) => base * joinF;
+        const tEnd = unit(samples[n - 1].x - samples[n - 2].x, samples[n - 1].y - samples[n - 2].y);
+        const swE = endSwash(samples[n - 1], tEnd, joinW(baseEnd), total, opt);
+        if (swE) {
+          ringL = ringL.concat(swE.left);
+          ringR = ringR.concat(swE.right);
+        }
+        const tStart = unit(samples[0].x - samples[1].x, samples[0].y - samples[1].y);
+        const swS = endSwash(samples[0], tStart, joinW(baseStart), total, opt);
+        if (swS) {
+          ringL = swS.left.slice().reverse().concat(ringL);
+          ringR = swS.right.slice().reverse().concat(ringR);
+        }
+      }
+      const ring = ringL.concat(ringR.slice().reverse());
       const one = filled(ring);
       return one ? [one] : [];
     }

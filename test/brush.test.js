@@ -27,10 +27,11 @@ function vertical(y0, y1) {
 }
 
 test('cleanOptions fills the defaults and clamps bad values', () => {
-  assert.deepEqual(Brush.DEFAULTS, { nib: 30, width: 70, thin: 0.2 });
-  assert.deepEqual(Brush.cleanOptions(), { nib: 30, width: 70, thin: 0.2 });
-  assert.deepEqual(Brush.cleanOptions({ nib: 400, width: -5, thin: 9 }), { nib: 180, width: 10, thin: 0.8 });
-  assert.deepEqual(Brush.cleanOptions({ nib: 'x', width: 'y', thin: 'z' }), { nib: 30, width: 70, thin: 0.2 });
+  assert.deepEqual(Brush.DEFAULTS, { nib: 30, width: 70, thin: 0.2, flare: 0, curl: 0 });
+  assert.deepEqual(Brush.cleanOptions(), { nib: 30, width: 70, thin: 0.2, flare: 0, curl: 0 });
+  assert.deepEqual(Brush.cleanOptions({ nib: 400, width: -5, thin: 9, flare: 500, curl: -3 }), { nib: 180, width: 10, thin: 0.8, flare: 100, curl: 0 });
+  assert.deepEqual(Brush.cleanOptions({ nib: 'x', width: 'y', thin: 'z', flare: 'f', curl: null }), { nib: 30, width: 70, thin: 0.2, flare: 0, curl: 0 });
+  assert.equal(Brush.cleanOptions({ flare: 12.6 }).flare, 13);
 });
 
 test('a downstroke is wide and an upstroke is thin; along the nib it is thinnest', () => {
@@ -99,6 +100,65 @@ test('a closed stroke becomes two loops with opposite winding (outer edge and ho
   }
 });
 
+function bounds(ribbon) {
+  const b = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
+  for (const p of ribbon.points) {
+    if (p.x < b.x0) b.x0 = p.x;
+    if (p.x > b.x1) b.x1 = p.x;
+    if (p.y < b.y0) b.y0 = p.y;
+    if (p.y > b.y1) b.y1 = p.y;
+  }
+  return b;
+}
+
+test('flare runs the open ends out into pointed tails', () => {
+  const base = { nib: 30, width: 100, thin: 0.2 };
+  const plain = Brush.ribbon([vertical(0, 1000)], base)[0];
+  const flared = Brush.ribbon([vertical(0, 1000)], { nib: 30, width: 100, thin: 0.2, flare: 80 })[0];
+  assert.equal(flared.closed, true);
+  assert.equal(flared.fill, true);
+  assert.ok(flared.points.length > plain.points.length + 50);
+  const b0 = bounds(plain);
+  const b1 = bounds(flared);
+  // The plain stroke ends at the path ends; the flare runs past both of them.
+  assert.ok(b0.y0 > -10 && b0.y1 < 1010);
+  assert.ok(b1.y0 < -100, 'tail below the end: ' + b1.y0);
+  assert.ok(b1.y1 > 1100, 'tail above the start: ' + b1.y1);
+  // The tail swells but stays near the stroke, and ends in one sharp point.
+  assert.ok(b1.x1 < 140);
+  const nearTip = flared.points.filter(function (p) { return p.y < b1.y0 + 2; });
+  assert.equal(nearTip.length, 1);
+  for (const p of flared.points) {
+    assert.equal(Number.isInteger(p.x) && Number.isInteger(p.y), true);
+  }
+});
+
+test('curl turns the open ends round into spirals', () => {
+  const plain = Brush.ribbon([vertical(0, 1000)], { nib: 30, width: 100, thin: 0.2 })[0];
+  const curled = Brush.ribbon([vertical(0, 1000)], { nib: 30, width: 100, thin: 0.2, curl: 80 })[0];
+  assert.equal(curled.closed, true);
+  assert.equal(curled.fill, true);
+  assert.ok(curled.points.length > plain.points.length + 50);
+  const b0 = bounds(plain);
+  const b1 = bounds(curled);
+  // The curl swings out to both sides of the vertical stroke.
+  assert.ok(b0.x1 < 60);
+  assert.ok(b1.x1 > 120, 'curl to the right: ' + b1.x1);
+  assert.ok(b1.x0 < -120, 'curl to the left: ' + b1.x0);
+  assert.ok(Math.abs(b1.x0 + b1.x1) < 6);
+  for (const p of curled.points) {
+    assert.equal(Number.isInteger(p.x) && Number.isInteger(p.y), true);
+  }
+});
+
+test('flare and curl leave closed strokes and dots alone', () => {
+  const ring = { closed: true, points: [{ x: 0, y: 0 }, { x: 500, y: 0 }, { x: 500, y: 700 }, { x: 0, y: 700 }] };
+  const dot = { closed: false, points: [{ x: 300, y: 400 }] };
+  const both = { nib: 30, width: 80, thin: 0.2, flare: 100, curl: 100 };
+  assert.deepEqual(Brush.ribbon([ring], both), Brush.ribbon([ring], { nib: 30, width: 80, thin: 0.2 }));
+  assert.deepEqual(Brush.ribbon([dot], both), Brush.ribbon([dot], { nib: 30, width: 80, thin: 0.2 }));
+});
+
 test('a dot becomes one round dab', () => {
   const out = Brush.ribbon([{ closed: false, points: [{ x: 300, y: 400 }] }], { nib: 30, width: 100, thin: 0.2 });
   assert.equal(out.length, 1);
@@ -122,11 +182,13 @@ test('the brush handles the Hack letters and bad input', () => {
   assert.deepEqual(Brush.ribbon([{ points: [] }, null, { closed: true, points: [{ x: 1, y: 1 }] }]), []);
   const sfnt = Sfnt.parse(Builtin.loadSync('hack-regular'));
   const want = { A: 3, e: 1, '3': 1, O: 2, '8': 2, a: 2 };
+  const sets = [Brush.DEFAULTS, { flare: 100 }, { curl: 100 }, { flare: 100, curl: 100 }];
   for (const ch of Object.keys(want)) {
     const contours = sfnt.contours(sfnt.gidForCp(ch.codePointAt(0)));
     const follow = Stroke.skeleton(contours, { char: ch, line: 'follow' });
-    const out = Brush.ribbon(follow, Brush.DEFAULTS);
-    assert.equal(out.length, want[ch], ch);
+    for (const set of sets) {
+    const out = Brush.ribbon(follow, set);
+    assert.equal(out.length, want[ch], ch + ' ' + JSON.stringify(set));
     for (const one of out) {
       assert.equal(one.closed, true);
       assert.equal(one.fill, true);
@@ -136,6 +198,7 @@ test('the brush handles the Hack letters and bad input', () => {
         assert.equal(Number.isInteger(p.y), true);
         assert.ok(Math.abs(p.x) <= 16384 && Math.abs(p.y) <= 16384);
       }
+    }
     }
   }
   // A straight stem with the same brush: thick down, thin up.

@@ -279,7 +279,9 @@
     return {
       nib: clampInt(raw.nib, 0, 180, 30),
       width: clampInt(raw.width, 10, 400, 70),
-      thin: Number.isFinite(thin) ? Math.round(Math.max(0, Math.min(0.8, thin)) * 100) / 100 : 0.2
+      thin: Number.isFinite(thin) ? Math.round(Math.max(0, Math.min(0.8, thin)) * 100) / 100 : 0.2,
+      flare: clampInt(raw.flare, 0, 100, 0),
+      curl: clampInt(raw.curl, 0, 100, 0)
     };
   }
 

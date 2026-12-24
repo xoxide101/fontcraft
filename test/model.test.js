@@ -387,7 +387,7 @@ test('cleanArt keeps filled strokes, the brush style and its settings', () => {
   const raw = JSON.parse(Model.serializeFont(font));
   raw.glyphs.A.art = {
     name: 'Art', visible: true, line: 'follow', style: 'brush',
-    brush: { nib: 400, width: 12.6, thin: 0.333 },
+    brush: { nib: 400, width: 12.6, thin: 0.333, flare: 120, curl: -5 },
     strokes: [
       { closed: true, fill: true, points: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 50, y: 80 }] },
       { closed: false, fill: 'yes', points: [{ x: 1, y: 2 }] }
@@ -396,7 +396,7 @@ test('cleanArt keeps filled strokes, the brush style and its settings', () => {
   const art = Model.cleanFont(raw).glyphs.A.art;
   assert.deepEqual(art, {
     name: 'Art', visible: true, line: 'follow', style: 'brush',
-    brush: { nib: 180, width: 13, thin: 0.33 },
+    brush: { nib: 180, width: 13, thin: 0.33, flare: 100, curl: 0 },
     strokes: [
       { closed: true, fill: true, points: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 50, y: 80 }] },
       { closed: false, points: [{ x: 1, y: 2 }] }
@@ -405,8 +405,8 @@ test('cleanArt keeps filled strokes, the brush style and its settings', () => {
   assert.deepEqual(Model.parseFont(Model.serializeFont(raw)).glyphs.A.art, art);
   // A brush layer with no brush settings gets the defaults; other styles are dropped.
   raw.glyphs.A.art.brush = { nib: 'x', width: -3, thin: 'y' };
-  assert.deepEqual(Model.cleanFont(raw).glyphs.A.art.brush, { nib: 30, width: 10, thin: 0.2 });
-  raw.glyphs.B.art = { style: 'flare', brush: { nib: 10 }, strokes: [{ points: [{ x: 0, y: 0 }] }] };
+  assert.deepEqual(Model.cleanFont(raw).glyphs.A.art.brush, { nib: 30, width: 10, thin: 0.2, flare: 0, curl: 0 });
+  raw.glyphs.B.art = { style: 'sketch', brush: { nib: 10 }, strokes: [{ points: [{ x: 0, y: 0 }] }] };
   const b = Model.cleanFont(raw).glyphs.B.art;
   assert.equal('style' in b, false);
   assert.equal('brush' in b, false);

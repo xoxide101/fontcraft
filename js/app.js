@@ -159,7 +159,7 @@
     showStroke: true, // Build 27: the center stroke line on the canvas
     strokeLine: 'shape', // Build 30: kind of center line: 'shape' (true shape) or 'follow' (pen path for calligraphy)
     showOutlines: true, // Build 31: the outlines of the letter are shown (Layers panel); the art layer is separate
-    brush: { nib: 30, width: 70, thin: 20 }, // Build 32: brush for the art layer: nib angle (deg), width (units), thin (percent of width)
+    brush: { nib: 30, width: 70, thin: 20, flare: 0, curl: 0 }, // Build 32: brush for the art layer: nib angle (deg), width (units), thin (percent of width); Build 33: flare and curl of the open ends (percent)
     ribbonOpen: true, // Build 27: the ribbon is shown (Ctrl+F1 collapses it)
     refFont: '', // Build 23: built-in reference font id ('' = none)
     selectedShape: null, // Build 23: picked shape (contour index) on the canvas
@@ -533,7 +533,7 @@
         { label: 'Line: follow (calligraphy)', cmd: 'line-follow', hint: 'The line to follow with a brush or nib: the pen path in writing order (e, 3 and r differ from the true shape)', check: function () { return state.strokeLine === 'follow'; } },
         { sep: true },
         { label: 'Apply line to art layer', cmd: 'art-apply', hint: 'Put a copy of the center line in the art layer of this letter: a layer separate from the outlines, saved with the project' },
-        { label: 'Brush to art layer', cmd: 'art-brush', hint: 'Draw the Follow line as a brush ribbon into the art layer: thick downstrokes, thin upstrokes. Nib angle, width and thin are in the Layers panel' },
+        { label: 'Brush to art layer', cmd: 'art-brush', hint: 'Draw the Follow line as a brush ribbon into the art layer: thick downstrokes, thin upstrokes; Flare and Curl shape the open ends. Nib angle, width, thin, flare and curl are in the Layers panel' },
         { label: 'Refresh art layer from outlines', cmd: 'art-refresh', hint: 'Copy the center line into the art layer again, for example after the outlines change' },
         { label: 'Remove art layer', cmd: 'art-remove', hint: 'Delete the art layer of this letter; the outlines stay' },
         { label: 'Show outlines', cmd: 'outlines', hint: 'Show or hide the outlines of the letter (see the art layer alone)', check: function () { return state.showOutlines; } },
@@ -915,7 +915,7 @@
         gridCols: state.gridCols,
         grid: state.showGrid, ref: state.refFont,
         stroke: state.showStroke, line: state.strokeLine, ribbon: state.ribbonOpen,
-        brush: { nib: state.brush.nib, width: state.brush.width, thin: state.brush.thin },
+        brush: { nib: state.brush.nib, width: state.brush.width, thin: state.brush.thin, flare: state.brush.flare, curl: state.brush.curl },
         trace: { preset: t.preset, threshold: t.threshold, paths: t.paths, corners: t.corners, noise: t.noise, snap: t.snap, preview: t.preview }
       }));
     } catch (err) {
@@ -943,8 +943,8 @@
         if (typeof ui.stroke === 'boolean') state.showStroke = ui.stroke;
         if (ui.line === 'shape' || ui.line === 'follow') state.strokeLine = ui.line;
         if (ui.brush && typeof ui.brush === 'object') {
-          const br = Brush.cleanOptions({ nib: ui.brush.nib, width: ui.brush.width, thin: Number(ui.brush.thin) / 100 });
-          state.brush = { nib: Math.round(br.nib), width: clamp(Math.round(br.width), 20, 300), thin: clamp(Math.round(br.thin * 100), 0, 60) };
+          const br = Brush.cleanOptions({ nib: ui.brush.nib, width: ui.brush.width, thin: Number(ui.brush.thin) / 100, flare: ui.brush.flare, curl: ui.brush.curl });
+          state.brush = { nib: Math.round(br.nib), width: clamp(Math.round(br.width), 20, 300), thin: clamp(Math.round(br.thin * 100), 0, 60), flare: clamp(Math.round(br.flare), 0, 100), curl: clamp(Math.round(br.curl), 0, 100) };
         }
         if (typeof ui.ribbon === 'boolean') state.ribbonOpen = ui.ribbon;
         if (typeof ui.ref === 'string' && typeof Builtin !== 'undefined' && Builtin.find(ui.ref)) state.refFont = ui.ref;
@@ -1525,7 +1525,9 @@
   }
 
   function brushFlash(brush) {
-    return 'nib ' + brush.nib + '°, ' + brush.width + ' units wide, thin ' + Math.round(brush.thin * 100) + '%';
+    return 'nib ' + brush.nib + '°, ' + brush.width + ' units wide, thin ' + Math.round(brush.thin * 100) + '%' +
+      (brush.flare ? ', flare ' + brush.flare + '%' : '') +
+      (brush.curl ? ', curl ' + brush.curl + '%' : '');
   }
 
   function artFlash(art) {
@@ -1542,23 +1544,28 @@
   }
 
   /* Build 32: the brush settings in the Layers panel (nib in degrees, width in
-   * font units, thin in percent of the width). */
+   * font units, thin in percent of the width; Build 33: flare and curl of the
+   * open ends in percent). */
   function brushOptions() {
     const b = state.brush || {};
-    const o = Brush.cleanOptions({ nib: b.nib, width: b.width, thin: Number(b.thin) / 100 });
+    const o = Brush.cleanOptions({ nib: b.nib, width: b.width, thin: Number(b.thin) / 100, flare: b.flare, curl: b.curl });
     return {
       nib: Math.round(o.nib),
       width: clamp(Math.round(o.width), 20, 300),
-      thin: Math.round(clamp(o.thin, 0, 0.6) * 100) / 100
+      thin: Math.round(clamp(o.thin, 0, 0.6) * 100) / 100,
+      flare: Math.round(o.flare),
+      curl: Math.round(o.curl)
     };
   }
 
   function setBrush(raw) {
-    const o = Brush.cleanOptions({ nib: raw.nib, width: raw.width, thin: Number(raw.thin) / 100 });
+    const o = Brush.cleanOptions({ nib: raw.nib, width: raw.width, thin: Number(raw.thin) / 100, flare: raw.flare, curl: raw.curl });
     state.brush = {
       nib: Math.round(o.nib),
       width: clamp(Math.round(o.width), 20, 300),
-      thin: clamp(Math.round(o.thin * 100), 0, 60)
+      thin: clamp(Math.round(o.thin * 100), 0, 60),
+      flare: clamp(Math.round(o.flare), 0, 100),
+      curl: clamp(Math.round(o.curl), 0, 100)
     };
     updateLayersPanel();
     scheduleSave();
@@ -1572,10 +1579,10 @@
     const paths = copyLinePaths(strokeFor(glyph, 'follow'));
     if (!paths.length) { flash('This letter has no line yet: draw outlines first.'); return; }
     const opts = brushOptions();
-    const ribbons = Brush.ribbon(paths, { nib: opts.nib, width: opts.width, thin: opts.thin });
+    const made = { nib: opts.nib, width: opts.width, thin: opts.thin, flare: opts.flare, curl: opts.curl };
+    const ribbons = Brush.ribbon(paths, made);
     if (!ribbons.length) { flash('The brush made no ribbon from this line.'); return; }
     const target = editableGlyph();
-    const made = { nib: opts.nib, width: opts.width, thin: opts.thin };
     mutate(function () {
       target.art = { name: 'Art', visible: true, line: 'follow', style: 'brush', brush: made, strokes: ribbons };
     });
@@ -1726,6 +1733,10 @@
       $('brush-width-out').textContent = String(brush.width);
       $('brush-thin').value = String(Math.round(brush.thin * 100));
       $('brush-thin-out').textContent = Math.round(brush.thin * 100) + '%';
+      $('brush-flare').value = String(brush.flare);
+      $('brush-flare-out').textContent = brush.flare + '%';
+      $('brush-curl').value = String(brush.curl);
+      $('brush-curl-out').textContent = brush.curl + '%';
       $('layer-brush').disabled = !glyph;
       $('layer-brush-btn').disabled = !glyph;
     }
@@ -8950,10 +8961,10 @@
   // Build 32: the brush ribbon for the art layer.
   if ($('layer-brush')) $('layer-brush').addEventListener('click', applyBrushToArt);
   if ($('layer-brush-btn')) $('layer-brush-btn').addEventListener('click', applyBrushToArt);
-  ['brush-nib', 'brush-width', 'brush-thin'].forEach(function (id) {
+  ['brush-nib', 'brush-width', 'brush-thin', 'brush-flare', 'brush-curl'].forEach(function (id) {
     const el = $(id);
     if (el) el.addEventListener('input', function () {
-      setBrush({ nib: Number($('brush-nib').value), width: Number($('brush-width').value), thin: Number($('brush-thin').value) });
+      setBrush({ nib: Number($('brush-nib').value), width: Number($('brush-width').value), thin: Number($('brush-thin').value), flare: Number($('brush-flare').value), curl: Number($('brush-curl').value) });
     });
   });
   if ($('layer-refresh')) $('layer-refresh').addEventListener('click', refreshArtFromLine);
