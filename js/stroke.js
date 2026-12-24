@@ -1,16 +1,27 @@
 /* FontCraft — center stroke lines (js/stroke.js).
  *
- * Build 27: the center stroke line of a glyph is a smooth line that runs
- * through the middle of every stroke of the character. It is a guide, never
- * part of the font.
- *
- * How it works: the outlines are flattened and filled (nonzero winding, the
- * TrueType rule) into a fine grid, the filled cells are thinned to a
- * one-cell skeleton (Zhang-Suen), short corner spurs at junctions are pruned,
- * the skeleton pixels are traced into paths between their endpoints and
- * junctions, open ends are carried out to the edge of the glyph, and each
- * path is smoothed (Chaikin) and simplified (Douglas-Peucker). The result is
- * in font units.
+ * Build 28: the center stroke line of a glyph follows the pen. The outlines
+ * are flattened and filled (nonzero winding, the TrueType rule) into a fine
+ * grid, the filled cells are thinned to a one-cell skeleton (Zhang-Suen) and
+ * short corner spurs at junctions are pruned. The skeleton is then read as a
+ * graph of chains:
+ *   - junctions that sit close together (the waist of an 8, the crossing of
+ *     an x, the inside of a K) are one node, so the pen goes straight through
+ *     them instead of stopping there;
+ *   - at a junction the two arms that carry on straightest are joined, pair
+ *     by pair, so a line passes through the junction like a pen;
+ *   - a sharp turn inside a chain is a corner. Corners join inside one
+ *     stroke when the glyph has no junction (L, V, W, N, Z, 5, 7, 1), or
+ *     when the corner is pointed (the apex of A); square corners in a glyph
+ *     with junctions (E, F, P, B, R) end the stroke there, as a pen would;
+ *   - a stroke starts where a person starts to write: a stroke with a corner
+ *     starts at its left end, a smooth stroke starts at its top end, and a
+ *     closed loop (O, 0) runs counter-clockwise from the top;
+ *   - strokes come out in writing order: dots last, then top to bottom, then
+ *     left to right.
+ * Open ends are carried out to the edge of the glyph, and each stroke is
+ * smoothed (Chaikin) and simplified (Douglas-Peucker). The result is in font
+ * units. It is a guide, never part of the font.
  *
  * Browser: window.FontCraftStroke.  Node: require('./js/stroke.js').
  */
@@ -24,14 +35,22 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (Curve) {
   'use strict';
 
-  const RES = 220;        // cells across the longest side of the glyph
-  const PAD = 3;          // empty cells around the glyph
-  const FLAT_TOL = 0.25;  // curve flattening for the fill, font units
-  const PRUNE = 1.15;     // spur limit, times the local half stroke width (cells)
-  const MIN_SPUR = 2.5;   // spurs shorter than this many cells are always dropped
-  const CHAIKIN_STEPS = 2; // corner cutting steps on every path
-  const SIMPLIFY = 0.4;   // Douglas-Peucker limit after smoothing, in cells
-  const STEP = 0.25;      // endpoint extension step, in cells
+  const RES = 220;         // cells across the longest side of the glyph
+  const PAD = 3;           // empty cells around the glyph
+  const FLAT_TOL = 0.25;   // curve flattening for the fill, font units
+  const PRUNE = 1.15;      // spur limit, times the local half stroke width (cells)
+  const MIN_SPUR = 2.5;    // spurs shorter than this many cells are always dropped
+  const CHAIKIN_STEPS = 2; // corner cutting steps on every stroke
+  const SIMPLIFY = 0.4;    // Douglas-Peucker limit after smoothing, in cells
+  const STEP = 0.25;       // endpoint extension step, in cells
+  const CORNER_WIN = 0.9;  // corner window, times the local half stroke width (cells)
+  const CORNER_TURN = 1.3; // rad (about 74°): a square corner turns the line by at least this much
+  const CORNER_LOCAL = 0.72; // a square corner makes most of its turn inside the window
+  const CORNER_POINT = 2.2; // rad (about 126°): a pointed corner is sharp at any width
+  const SHARP_TURN = 1.9;  // rad (about 109°): a pointed corner stays one stroke (apex of A)
+  const ARM_CELLS = 10;    // cells along a chain used for the arm direction at a junction
+  const MIN_PAIR = 1.15;   // rad (about 66°): two arms join at a junction when nearly opposite
+  const BRIDGE = 4.5;      // junctions join across a chain shorter than this times the half stroke width
   const EPS = 1e-9;
   const SQRT2 = Math.SQRT2;
 
@@ -303,8 +322,6 @@
     return grid.fill[row * grid.cols + col] === 1;
   }
 
-  /* Walk one skeleton chain, collect pixel centres and the two terminal
-   * pixels it joins, and turn it into a path in font units. */
   function pixelPoint(grid, px) {
     const c = px % grid.cols;
     const r = (px - c) / grid.cols;
@@ -343,11 +360,16 @@
     return point;
   }
 
-  function tracePaths(grid) {
+  /* Read the skeleton as a graph: chains between nodes (junction clusters and
+   * free endpoints), pure loops with no node, and single-pixel dots. Each
+   * chain keeps the ids of the nodes at its two ends. */
+  function traceGraph(grid) {
     const mask = grid.mask;
     const cols = grid.cols;
     const deg = degrees(mask, cols, grid.rows);
-    const raw = [];
+    const chains = [];
+    const loops = [];
+    const dots = [];
 
     // Junction clusters: junction pixels that touch each other are one node.
     const clusterOf = new Int32Array(cols * grid.rows).fill(-1);
@@ -380,12 +402,12 @@
         return {
           x: grid.x0 + (cl.col + 0.5) * grid.cell,
           y: grid.y0 + (cl.row + 0.5) * grid.cell,
-          cluster: clusterOf[px],
-          endpoint: false
+          key: 'c' + clusterOf[px],
+          type: 'c'
         };
       }
       const pt = pixelPoint(grid, px);
-      return { x: pt.x, y: pt.y, cluster: -1, endpoint: deg[px] <= 1 };
+      return { x: pt.x, y: pt.y, key: 'e' + px, type: deg[px] <= 1 ? 'e' : 'k' };
     };
 
     const visited = new Uint8Array(cols * grid.rows);
@@ -395,8 +417,7 @@
       if (!mask[p]) continue;
       if (deg[p] === 2) continue;
       if (deg[p] === 0) {
-        const pt = pixelPoint(grid, p);
-        raw.push({ pts: [pt], closed: false, ends: [true, true] });
+        dots.push(pixelPoint(grid, p));
         continue;
       }
       for (const q of neighborList(mask, p, cols)) {
@@ -428,7 +449,7 @@
         const pts = [{ x: a.x, y: a.y }];
         for (const px of chain) pts.push(pixelPoint(grid, px));
         pts.push({ x: b.x, y: b.y });
-        raw.push({ pts: pts, closed: false, ends: [a.endpoint, b.endpoint] });
+        chains.push({ pts: pts, a: { t: a.type, id: a.key }, b: { t: b.type, id: b.key } });
       }
     }
 
@@ -451,9 +472,9 @@
         prev = cur;
         cur = next;
       }
-      if (pts.length >= 3) raw.push({ pts: pts, closed: true, ends: [false, false] });
+      if (pts.length >= 3) loops.push({ pts: pts });
     }
-    return raw;
+    return { chains: chains, loops: loops, dots: dots, clusters: clusters };
   }
 
   function dist2(a, b) {
@@ -562,12 +583,83 @@
     return out;
   }
 
+  /* Corners inside a polyline. The direction is read on the two sides of a
+   * pixel, over CORNER_WIN half stroke widths:
+   *   far   = turn between the straight parts before and after the window;
+   *   near  = turn between the two halves of the window itself.
+   * A square corner (the corners of E, D, 5) turns the line by about 90° and
+   * most of that turn sits inside the window. A pointed corner (the apex of
+   * A) turns it by far more. A round shoulder (the humps of m) turns it by
+   * less and spreads the turn out. Corners close to a chain end are left
+   * out: the skeleton bends there because of the node, not the pen. */
+  function cornerIndices(pts, closed, grid) {
+    const n = pts.length;
+    if (n < 5) return [];
+    const cols = grid.cols;
+    const dist = grid.dist;
+    const winOf = function (i) {
+      const col = Math.floor((pts[i].x - grid.x0) / grid.cell);
+      const row = Math.floor((pts[i].y - grid.y0) / grid.cell);
+      const r = col >= 0 && col < cols && row >= 0 && row < grid.rows ? dist[row * cols + col] || 1 : 1;
+      return Math.max(3, Math.min(14, Math.round(r * CORNER_WIN)));
+    };
+    const at = function (i) { return closed ? pts[((i % n) + n) % n] : pts[i]; };
+    const turnOf = function (a, b, c, d) {
+      const v1x = b.x - a.x, v1y = b.y - a.y, v2x = d.x - c.x, v2y = d.y - c.y;
+      const l1 = Math.hypot(v1x, v1y), l2 = Math.hypot(v2x, v2y);
+      if (l1 < EPS || l2 < EPS) return 0;
+      return Math.acos(Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y) / (l1 * l2))));
+    };
+    const far = new Float32Array(n);
+    const near = new Float32Array(n);
+    const wins = new Int32Array(n);
+    const score = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      if (!closed && (i === 0 || i === n - 1)) continue;
+      const w = winOf(i);
+      wins[i] = w;
+      if (closed ? w * 4 >= n : (i < 3 * w || i > n - 1 - 3 * w)) continue;
+      far[i] = turnOf(at(i - 2 * w), at(i - w), at(i + w), at(i + 2 * w));
+      near[i] = turnOf(at(i - w), at(i), at(i), at(i + w));
+      const isCorner = (far[i] >= CORNER_TURN && near[i] >= CORNER_LOCAL) || far[i] >= CORNER_POINT;
+      if (isCorner) score[i] = far[i] + 0.5 * near[i];
+    }
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      if (!score[i]) continue;
+      const w = wins[i];
+      let best = true;
+      for (let d = -2 * w; d <= 2 * w && best; d++) {
+        if (d === 0) continue;
+        let j = i + d;
+        if (closed) j = ((j % n) + n) % n;
+        else if (j < 1 || j > n - 2) continue;
+        if (score[j] > score[i] || (score[j] === score[i] && d < 0)) best = false;
+      }
+      if (best) out.push({ i: i, turn: far[i] });
+    }
+    return out;
+  }
+
+  function signedArea(pts) {
+    let s = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i];
+      const b = pts[(i + 1) % pts.length];
+      s += a.x * b.y - b.x * a.y;
+    }
+    return s / 2;
+  }
+
   /* The center stroke line of a glyph: an array of paths, each
-   * { closed: boolean, points: [{ x, y }, …] } in font units. Paths are
-   * sorted longest first. Empty when the glyph has no filled outline. */
+   * { closed: boolean, points: [{ x, y }, …] } in font units, in writing
+   * order (stroke 1 first). Empty when the glyph has no filled outline. */
   function skeleton(contours, options) {
     const opt = options && typeof options === 'object' ? options : {};
     const resolution = Number.isFinite(opt.resolution) && opt.resolution >= 24 ? Math.min(600, opt.resolution) : RES;
+    // A few characters break the usual direction rule: 5, J and j start at
+    // their top end even though a corner would send the start to the left.
+    const startHigh = opt.char === '5' || opt.char === 'J' || opt.char === 'j';
     const rings = ringsOf(contours);
     if (!rings.length) return [];
     const box = ringBounds(rings);
@@ -581,40 +673,367 @@
     g.dist = dist;
     thin(g.mask, g.cols, g.rows);
     pruneSpurs(g.mask, g.cols, g.rows, dist);
-    const raw = tracePaths(g);
+    const graph = traceGraph(g);
+    const cols = g.cols;
+    void cols;
 
-    const paths = [];
-    for (const item of raw) {
-      let pts = item.pts;
-      if (item.closed) {
-        if (pts.length < 3) continue;
-      } else if (pts.length === 1) {
-        // A dot (a filled spot thinned to one cell): one point in its middle.
-        const q = roundPoints(pts, false)[0];
-        if (q) paths.push({ closed: false, points: [q], length: 0 });
-        continue;
-      } else {
-        // Carry open ends out to the edge of the glyph.
-        if (item.ends[0] && pts.length >= 3) {
-          const inner = pts[Math.min(3, pts.length - 1)];
-          const moved = extendEnd(g, pts[0], inner);
-          pts = [moved].concat(pts.slice(1));
+    /* ---- 1. Junctions that sit close together become one node. ---- */
+    const parent = graph.clusters.map(function (_, i) { return i; });
+    const findC = function (i) {
+      let r = i;
+      while (parent[r] !== r) r = parent[r];
+      while (parent[i] !== r) { const n = parent[i]; parent[i] = r; i = n; }
+      return r;
+    };
+    const bridges = new Set();
+    for (let ci = 0; ci < graph.chains.length; ci++) {
+      const ch = graph.chains[ci];
+      if (ch.a.t !== 'c' || ch.b.t !== 'c' || ch.a.id === ch.b.id) continue;
+      const ia = Number(ch.a.id.slice(1)), ib = Number(ch.b.id.slice(1));
+      const ca = graph.clusters[ia], cb = graph.clusters[ib];
+      const da = dist[Math.round(ca.row) * cols + Math.round(ca.col)] || 1;
+      const db = dist[Math.round(cb.row) * cols + Math.round(cb.col)] || 1;
+      if (pathLength(ch.pts, false) <= BRIDGE * Math.min(da, db) * cell) {
+        const ra = findC(ia), rb = findC(ib);
+        if (ra !== rb) parent[ra] = rb;
+        bridges.add(ci);
+      }
+    }
+    const merged = new Map();
+    for (let i = 0; i < graph.clusters.length; i++) {
+      const r = findC(i);
+      const c = graph.clusters[i];
+      let m = merged.get(r);
+      if (!m) { m = { col: 0, row: 0, n: 0 }; merged.set(r, m); }
+      m.col += c.col;
+      m.row += c.row;
+      m.n++;
+    }
+
+    /* ---- 2. Which chains belong to a part of the glyph with a junction? ---- */
+    const keyRoot = new Map();
+    const kfind = function (x) {
+      let p = keyRoot.get(x);
+      if (p === undefined) { keyRoot.set(x, x); return x; }
+      if (p === x) return x;
+      const r = kfind(p);
+      keyRoot.set(x, r);
+      return r;
+    };
+    const kunion = function (a, b) {
+      const ra = kfind(a), rb = kfind(b);
+      if (ra !== rb) keyRoot.set(ra, rb);
+    };
+    const clusterKey = function (id) { return 'c' + findC(Number(String(id).slice(1))); };
+    const endKey = function (e) { return e.t === 'c' ? clusterKey(e.id) : e.id; };
+    for (let ci = 0; ci < graph.chains.length; ci++) {
+      if (bridges.has(ci)) continue;
+      const ch = graph.chains[ci];
+      kunion(endKey(ch.a), endKey(ch.b));
+    }
+    const junctionRoots = new Set();
+    for (const r of merged.keys()) junctionRoots.add(kfind('c' + r));
+
+    /* ---- 3. Cut chains at corners and build the arm graph. ---- */
+    const nodes = [];
+    const nodeAt = new Map();
+    const getNode = function (key, type, x, y, extra) {
+      let idx = nodeAt.get(key);
+      if (idx !== undefined) return idx;
+      idx = nodes.length;
+      const node = { key: key, type: type, x: x, y: y, arms: [], turn: 0, compJ: false, cut: false };
+      if (extra) { node.turn = extra.turn || 0; node.compJ = !!extra.compJ; node.cut = !!extra.cut; }
+      nodes.push(node);
+      nodeAt.set(key, idx);
+      return idx;
+    };
+    let cornerSeq = 0;
+    const segments = [];
+    const addPiece = function (pts, aKey, bKey) {
+      if (pts.length < 2) return;
+      segments.push({ pts: pts, aNode: nodeAt.get(aKey), bNode: nodeAt.get(bKey) });
+    };
+
+    for (let ci = 0; ci < graph.chains.length; ci++) {
+      if (bridges.has(ci)) continue;
+      const ch = graph.chains[ci];
+      const aKey = endKey(ch.a), bKey = endKey(ch.b);
+      const compJ = junctionRoots.has(kfind(aKey));
+      // Nodes at the two ends of the raw chain.
+      const ea = ch.a, eb = ch.b;
+      if (ea.t === 'c' || eb.t === 'c' || ea.t === 'e' || eb.t === 'e') {
+        const key = function (e) { return e.t === 'c' ? 'c' + findC(Number(String(e.id).slice(1))) : e.id; };
+        if (ea.t === 'c') {
+          const m = merged.get(findC(Number(String(ea.id).slice(1))));
+          getNode(aKey, 'c', g.x0 + (m.col / m.n + 0.5) * cell, g.y0 + (m.row / m.n + 0.5) * cell);
+        } else if (ea.t === 'e') {
+          getNode(aKey, 'e', ch.pts[0].x, ch.pts[0].y);
         }
-        if (item.ends[1] && pts.length >= 3) {
-          const inner = pts[Math.max(0, pts.length - 4)];
-          const moved = extendEnd(g, pts[pts.length - 1], inner);
-          pts = pts.slice(0, pts.length - 1).concat([moved]);
+        if (eb.t === 'c') {
+          const m = merged.get(findC(Number(String(eb.id).slice(1))));
+          getNode(bKey, 'c', g.x0 + (m.col / m.n + 0.5) * cell, g.y0 + (m.row / m.n + 0.5) * cell);
+        } else if (eb.t === 'e') {
+          getNode(bKey, 'e', ch.pts[ch.pts.length - 1].x, ch.pts[ch.pts.length - 1].y);
+        }
+        void key;
+      }
+      const corners = cornerIndices(ch.pts, false, g).filter(function (c) {
+        return c.i >= 2 && c.i <= ch.pts.length - 3;
+      });
+      let start = 0;
+      let fromKey = aKey;
+      for (const c of corners) {
+        const key = 'k' + (cornerSeq++);
+        const px = ch.pts[c.i];
+        getNode(key, 'k', px.x, px.y, { turn: c.turn, compJ: compJ, cut: false });
+        addPiece(ch.pts.slice(start, c.i + 1), fromKey, key);
+        start = c.i;
+        fromKey = key;
+      }
+      addPiece(ch.pts.slice(start), fromKey, bKey);
+    }
+
+    // Pure loops: cut at their corners, or keep as one closed loop.
+    const closedLoops = [];
+    for (const loop of graph.loops) {
+      // A plain ring is one loop, square corners and all. A ring with just
+      // two square corners is a bowl joined to a stem (the bowl of D): cut
+      // it there so the stem is its own stroke.
+      const cs = cornerIndices(loop.pts, true, g);
+      if (cs.length !== 2) { closedLoops.push(loop.pts); continue; }
+      const n = loop.pts.length;
+      const keys = cs.map(function (c) {
+        const key = 'k' + (cornerSeq++);
+        const px = loop.pts[c.i];
+        getNode(key, 'k', px.x, px.y, { turn: c.turn, compJ: false, cut: true });
+        return { key: key, i: c.i };
+      });
+      for (let k = 0; k < keys.length; k++) {
+        const from = keys[k], to = keys[(k + 1) % keys.length];
+        const arr = [];
+        let i = from.i;
+        for (let guard = 0; guard <= n; guard++) {
+          arr.push(loop.pts[i]);
+          if (i === to.i) break;
+          i = (i + 1) % n;
+        }
+        addPiece(arr, from.key, to.key);
+      }
+    }
+
+    /* ---- 4. Arms at every node, and the pairing that makes pen strokes. ---- */
+    for (let si = 0; si < segments.length; si++) {
+      const s = segments[si];
+      const n = s.pts.length;
+      // The arm direction is where the chain comes from, ARM_CELLS cells
+      // away from the node. A long look escapes the junction blob, where
+      // the skeleton bends for no reason a pen cares about.
+      const k = Math.min(ARM_CELLS, n - 1);
+      const a = s.pts[0], aFar = s.pts[k];
+      let dx = a.x - aFar.x, dy = a.y - aFar.y;
+      let l = Math.hypot(dx, dy);
+      if (l < EPS) { dx = 0; dy = 0; } else { dx /= l; dy /= l; }
+      nodes[s.aNode].arms.push({ id: si * 2, seg: si, side: 0, dx: dx, dy: dy });
+      const b = s.pts[n - 1], bFar = s.pts[n - 1 - k];
+      dx = b.x - bFar.x;
+      dy = b.y - bFar.y;
+      l = Math.hypot(dx, dy);
+      if (l < EPS) { dx = 0; dy = 0; } else { dx /= l; dy /= l; }
+      nodes[s.bNode].arms.push({ id: si * 2 + 1, seg: si, side: 1, dx: dx, dy: dy });
+    }
+    const mate = new Int32Array(segments.length * 2).fill(-1);
+    const pairArms = function (a, b) { mate[a.id] = b.id; mate[b.id] = a.id; };
+    for (const node of nodes) {
+      const arms = node.arms;
+      if (arms.length < 2) continue;
+      if (node.type === 'c') {
+        const cand = [];
+        for (let i = 0; i < arms.length; i++) {
+          for (let j = i + 1; j < arms.length; j++) {
+            const a = arms[i], b = arms[j];
+            const dot = a.dx * b.dx + a.dy * b.dy;
+            const ang = Math.acos(Math.max(-1, Math.min(1, dot)));
+            if (ang >= MIN_PAIR) cand.push({ a: a, b: b, ang: ang });
+          }
+        }
+        cand.sort(function (p, q) { return q.ang - p.ang || p.a.id - q.a.id || p.b.id - q.b.id; });
+        const used = new Set();
+        for (const c of cand) {
+          if (used.has(c.a.id) || used.has(c.b.id)) continue;
+          used.add(c.a.id);
+          used.add(c.b.id);
+          pairArms(c.a, c.b);
+        }
+      } else if (node.type === 'k') {
+        if (arms.length === 2 && !node.cut && (!node.compJ || node.turn >= SHARP_TURN)) {
+          pairArms(arms[0], arms[1]);
         }
       }
-      let work = simplify(pts, g.cell * 0.7, item.closed);
-      for (let s = 0; s < CHAIKIN_STEPS; s++) work = chaikin(work, item.closed);
-      work = simplify(work, g.cell * SIMPLIFY, item.closed);
-      work = roundPoints(work, item.closed);
-      if (item.closed && work.length < 3) continue;
-      if (!item.closed && work.length < 2) continue;
-      const len = pathLength(work, item.closed);
-      if (item.closed ? len < g.cell * 4 : len < Math.max(g.cell * 1.1, 0.8)) continue;
-      paths.push({ closed: item.closed, points: work, length: Math.round(len) });
+    }
+
+    /* ---- 5. Walk the chains into pen strokes. ---- */
+    const used = new Uint8Array(segments.length);
+    const rawStrokes = [];
+    const walkAll = function () {
+      used.fill(0);
+      rawStrokes.length = 0;
+      const walk = function (startHalf) {
+        const seq = [];
+        let h = startHalf;
+        let closed = false;
+        let cornerJoins = 0;
+        let repeat = false;
+        const seenJ = new Set();
+        const joinedCorners = [];
+        for (let guard = 0; guard <= segments.length + 2; guard++) {
+          const seg = h >> 1, side = h & 1;
+          if (used[seg]) break;
+          used[seg] = 1;
+          const s = segments[seg];
+          seq.push({ seg: seg, side: side });
+          const exitSide = side ^ 1;
+          const exitNode = exitSide === 0 ? s.aNode : s.bNode;
+          const other = (seg << 1) | exitSide;
+          const nxt = mate[other];
+          if (nodes[exitNode].type === 'c') {
+            // A pen stroke that comes back to the same junction is two
+            // strokes joined at a corner (the top of a 4).
+            if (seenJ.has(exitNode)) repeat = true;
+            else seenJ.add(exitNode);
+          }
+          if (nxt < 0) break;
+          if (nodes[exitNode].type === 'k') {
+            cornerJoins++;
+            joinedCorners.push(exitNode);
+          }
+          if (nxt === startHalf) { closed = true; break; }
+          h = nxt;
+        }
+        const pts = [];
+        let freeStart = false, freeEnd = false;
+        for (let k = 0; k < seq.length; k++) {
+          const s = segments[seq[k].seg];
+          const arr = seq[k].side === 0 ? s.pts : s.pts.slice().reverse();
+          const entryNode = seq[k].side === 0 ? s.aNode : s.bNode;
+          const exitNode = seq[k].side === 0 ? s.bNode : s.aNode;
+          if (k === 0) {
+            freeStart = nodes[entryNode].type === 'e';
+            for (const p of arr) pts.push(p);
+          } else {
+            for (let j = 1; j < arr.length; j++) pts.push(arr[j]);
+          }
+          if (k === seq.length - 1) freeEnd = nodes[exitNode].type === 'e';
+        }
+        if (closed && pts.length > 1) pts.pop(); // the last point repeats the first
+        return { pts: pts, closed: closed, freeStart: freeStart, freeEnd: freeEnd, angular: cornerJoins > 0, repeat: repeat, joinedCorners: joinedCorners };
+      };
+      // Open strokes: begin at a half-end that nothing pairs with.
+      for (let h = 0; h < segments.length * 2; h++) {
+        if (used[h >> 1] || mate[h] >= 0) continue;
+        rawStrokes.push(walk(h));
+      }
+      // Closed strokes: a cycle where every half-end is paired.
+      for (let h = 0; h < segments.length * 2; h += 2) {
+        if (used[h >> 1]) continue;
+        rawStrokes.push(walk(h));
+      }
+    };
+    for (let pass = 0; pass < 12; pass++) {
+      walkAll();
+      const bad = rawStrokes.find(function (st) { return st.repeat && st.joinedCorners.length; });
+      if (!bad) break;
+      // Break the sharpest joined corner of the stroke that crosses itself.
+      let worst = bad.joinedCorners[0];
+      for (const ci of bad.joinedCorners) {
+        if (nodes[ci].turn > nodes[worst].turn) worst = ci;
+      }
+      const arms = nodes[worst].arms;
+      mate[arms[0].id] = -1;
+      mate[arms[1].id] = -1;
+    }
+    for (const pts of closedLoops) rawStrokes.push({ pts: pts, closed: true, freeStart: false, freeEnd: false, angular: false });
+
+    /* ---- 6. Smooth each stroke, set its direction, and sort them. ---- */
+    const paths = [];
+    const smoothOpen = function (pts, freeStart, freeEnd) {
+      let work = pts;
+      if (work.length === 1) {
+        const q = roundPoints(work, false)[0];
+        return q ? { points: [q], length: 0, dot: true } : null;
+      }
+      if (work.length <= 4 || pathLength(work, false) < cell * 1.6) {
+        // A tiny skeleton piece is a dot (the dot of i, ! or ?).
+        let sx = 0, sy = 0;
+        for (const p of work) { sx += p.x; sy += p.y; }
+        return { points: [{ x: Math.round(sx / work.length), y: Math.round(sy / work.length) }], length: 0, dot: true };
+      }
+      // Carry the two raw pen ends out to the edge of the glyph.
+      if (freeStart && work.length >= 3) {
+        const moved = extendEnd(g, work[0], work[Math.min(3, work.length - 1)]);
+        work = [moved].concat(work.slice(1));
+      }
+      if (freeEnd && work.length >= 3) {
+        const moved = extendEnd(g, work[work.length - 1], work[Math.max(0, work.length - 4)]);
+        work = work.slice(0, work.length - 1).concat([moved]);
+      }
+      // Direction: a stroke with a corner starts at its left end; a smooth
+      // stroke starts at its top end. A near tie goes to the higher, then
+      // the left, end.
+      const a = work[0], b = work[work.length - 1];
+      const eps = cell * 0.75;
+      const flat = cell * 3; // ends this close in height count as level
+      let rev = false;
+      if (angularStroke && !startHigh) {
+        if (b.x < a.x - eps) rev = true;
+        else if (Math.abs(b.x - a.x) <= eps && b.y > a.y + eps) rev = true;
+      } else {
+        if (b.y > a.y + flat) rev = true;
+        else if (Math.abs(b.y - a.y) <= flat && b.x < a.x - eps) rev = true;
+      }
+      if (rev) work = work.slice().reverse();
+      let out = simplify(work, cell * 0.7, false);
+      for (let s = 0; s < CHAIKIN_STEPS; s++) out = chaikin(out, false);
+      out = simplify(out, cell * SIMPLIFY, false);
+      out = roundPoints(out, false);
+      if (out.length < 2) return null;
+      const len = pathLength(out, false);
+      if (len < Math.max(cell * 1.1, 0.8)) return null;
+      const p0 = out[0];
+      const p1 = out[Math.min(3, out.length - 1)];
+      const down = p1.y < p0.y && -p1.y + p0.y >= Math.abs(p1.x - p0.x);
+      return { points: out, length: Math.round(len), dot: false, startX: p0.x, down: down };
+    };
+    const smoothClosed = function (pts) {
+      if (pts.length < 3) return null;
+      let work = simplify(pts, cell * 0.7, true);
+      for (let s = 0; s < CHAIKIN_STEPS; s++) work = chaikin(work, true);
+      work = simplify(work, cell * SIMPLIFY, true);
+      let out = roundPoints(work, true);
+      if (out.length < 3) return null;
+      if (signedArea(out) < 0) out.reverse(); // counter-clockwise, as a pen draws O
+      let bi = 0;
+      for (let i = 1; i < out.length; i++) {
+        if (out[i].y > out[bi].y || (out[i].y === out[bi].y && out[i].x > out[bi].x)) bi = i;
+      }
+      if (bi) out = out.slice(bi).concat(out.slice(0, bi)); // start at the top
+      const len = pathLength(out, true);
+      if (len < cell * 4) return null;
+      return { points: out, length: Math.round(len), dot: false, startX: out[0].x, down: true };
+    };
+    let angularStroke = false;
+    for (const st of rawStrokes) {
+      if (st.closed) {
+        const res = smoothClosed(st.pts);
+        if (res) paths.push({ closed: true, points: res.points, length: res.length, dot: false, startX: res.startX, down: true });
+      } else {
+        angularStroke = st.angular;
+        const res = smoothOpen(st.pts, st.freeStart, st.freeEnd);
+        if (res) paths.push({ closed: false, points: res.points, length: res.length, dot: res.dot, startX: res.startX || (res.points[0] && res.points[0].x), down: res.down });
+      }
+    }
+    for (const p of graph.dots) {
+      const q = roundPoints([p], false)[0];
+      if (q) paths.push({ closed: false, points: [q], length: 0, dot: true, startX: q.x, down: false });
     }
     if (!paths.length) {
       // Safety net: a filled glyph always has a center (the middle of its ink).
@@ -628,14 +1047,26 @@
         n++;
       }
       if (n) {
-        paths.push({
-          closed: false,
-          points: [{ x: Math.round(g.x0 + sx / n * g.cell), y: Math.round(g.y0 + sy / n * g.cell) }],
-          length: 0
-        });
+        const q = { x: Math.round(g.x0 + sx / n * g.cell), y: Math.round(g.y0 + sy / n * g.cell) };
+        paths.push({ closed: false, points: [q], length: 0, dot: true, startX: q.x, down: false });
       }
     }
-    paths.sort(function (a, b) { return b.length - a.length; });
+    // Writing order: dots last, then top to bottom, left to right; a stroke
+    // that begins straight down (a stem) goes before one that begins across.
+    const topOf = function (p) {
+      let t = -Infinity;
+      for (const q of p.points) if (q.y > t) t = q.y;
+      return t;
+    };
+    for (const p of paths) p.top = topOf(p);
+    const tol = cell * 4; // strokes that start this close in height count as level
+    paths.sort(function (a, b) {
+      if (a.dot !== b.dot) return a.dot ? 1 : -1;
+      if (Math.abs(a.top - b.top) > tol) return b.top - a.top;
+      if (Math.abs(a.startX - b.startX) > tol) return a.startX - b.startX;
+      if (a.down !== b.down) return a.down ? -1 : 1;
+      return b.length - a.length;
+    });
     return paths.map(function (p) { return { closed: p.closed, points: p.points }; });
   }
 
@@ -655,7 +1086,7 @@
     }
     return {
       paths: list.length,
-      lines: list.length - dots,
+      strokes: list.length - dots,
       dots: dots,
       closed: closed,
       open: list.length - closed,

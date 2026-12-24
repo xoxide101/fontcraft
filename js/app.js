@@ -1398,7 +1398,7 @@
     if (strokeCache.key === key) return strokeCache.paths;
     let paths = [];
     if (Stroke && typeof Stroke.skeleton === 'function') {
-      try { paths = Stroke.skeleton(glyph.contours); } catch (err) { paths = []; }
+      try { paths = Stroke.skeleton(glyph.contours, { char: String.fromCodePoint(state.picked) }); } catch (err) { paths = []; }
     }
     strokeCache.key = key;
     strokeCache.paths = paths;
@@ -1417,13 +1417,13 @@
     const st = Stroke.stats(paths);
     if (!st.paths) {
       flash('Center stroke line on. This character has no outlines yet: draw or trace it to see the line.');
-    } else if (!st.lines) {
+    } else if (!st.strokes) {
       flash('Center stroke line on: ' + st.dots + (st.dots === 1 ? ' dot' : ' dots') +
         ' at the center of the filled ' + (st.dots === 1 ? 'shape' : 'shapes') + '.');
     } else {
-      flash('Center stroke line on: ' + st.lines + (st.lines === 1 ? ' line' : ' lines') +
+      flash('Center stroke line on: ' + st.strokes + (st.strokes === 1 ? ' stroke' : ' strokes') +
         (st.dots ? ' and ' + st.dots + (st.dots === 1 ? ' dot' : ' dots') : '') + ' · ' +
-        st.length.toLocaleString('en-US') + ' units through the middle of the strokes.');
+        st.length.toLocaleString('en-US') + ' units through the middle, in writing order. Numbered dots mark where each stroke starts.');
     }
   }
 
@@ -4144,9 +4144,11 @@
       ctx.restore();
     }
 
-    // Build 27: the center stroke line — a smooth line through the middle of
-    // every stroke of the character (View › Center stroke line, S). It is
-    // hidden while a drag changes the outlines and returns when the drag ends.
+    // Build 27–28: the center stroke line — a smooth line through the middle
+    // of every stroke of the character, in the order and direction a person
+    // writes it (View › Center stroke line, S). A small numbered disc marks
+    // where each stroke starts. It is hidden while a drag changes the outlines
+    // and returns when the drag ends.
     const dragChangesGlyph = gesture && gesture.kind !== 'pan';
     if (state.showStroke && glyph && glyph.contours.length && !dragChangesGlyph) {
       const paths = strokeFor(glyph);
@@ -4209,10 +4211,34 @@
           ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
           ctx.fill();
         }
+        // Build 28: a numbered disc marks the start of each stroke, so the
+        // order and direction of writing can be read at a glance.
+        let strokeNo = 0;
+        for (const path of paths) {
+          if (path.points.length === 1) continue;
+          strokeNo++;
+          const p = map(path.points[0].x, path.points[0].y);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 7, 0, Math.PI * 2);
+          ctx.fillStyle = col.paper;
+          ctx.globalAlpha = 0.9;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 5.6, 0, Math.PI * 2);
+          ctx.fillStyle = col.accent;
+          ctx.fill();
+          ctx.fillStyle = col.paper;
+          ctx.font = '700 9px system-ui, -apple-system, "Segoe UI", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(strokeNo), p.x, p.y + 0.5);
+        }
         ctx.font = '11px system-ui, -apple-system, "Segoe UI", sans-serif';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        ctx.fillText('Center stroke', left + 12, top + 10 + (refGhostDrawn ? 16 : 0));
+        ctx.fillStyle = col.accent;
+        ctx.fillText('Center stroke · writing order', left + 12, top + 10 + (refGhostDrawn ? 16 : 0));
         ctx.restore();
       }
     }

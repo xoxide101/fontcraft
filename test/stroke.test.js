@@ -1,5 +1,7 @@
 'use strict';
-/* Build 27: the center stroke line of a glyph (js/stroke.js). */
+/* Build 27–28: the center stroke line of a glyph (js/stroke.js): a line
+ * through the middle of the character, in the order and direction a person
+ * writes it. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Stroke = require('../js/stroke.js');
@@ -42,6 +44,17 @@ function endpoints(paths) {
   return out;
 }
 
+function onLine(points, x, y, tol) {
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len2 = dx * dx + dy * dy;
+    const t = len2 ? Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / len2)) : 0;
+    if (Math.hypot(x - (a.x + t * dx), y - (a.y + t * dy)) <= tol) return true;
+  }
+  return false;
+}
+
 function hasEndpoint(paths, x, y, tol) {
   const t = tol === undefined ? 12 : tol;
   return endpoints(paths).some(function (q) { return Math.abs(q.x - x) <= t && Math.abs(q.y - y) <= t; });
@@ -59,49 +72,56 @@ function checkShape(paths, label) {
   }
 }
 
+function hackGlyph(ch) {
+  const sfnt = Sfnt.parse(Builtin.loadSync('hack-regular'));
+  return sfnt.contours(sfnt.gidForCp(ch.codePointAt(0)));
+}
+
 test('no outline or a flat outline gives no center stroke', () => {
   assert.deepEqual(Stroke.skeleton([]), []);
   assert.deepEqual(Stroke.skeleton(null), []);
   assert.deepEqual(Stroke.skeleton([[]]), []);
   assert.deepEqual(Stroke.skeleton([[{ x: 0, y: 0, on: true }, { x: 500, y: 0, on: true }]]), []);
-  assert.deepEqual(Stroke.stats([]), { paths: 0, lines: 0, dots: 0, closed: 0, open: 0, points: 0, length: 0 });
+  assert.deepEqual(Stroke.stats([]), { paths: 0, strokes: 0, dots: 0, closed: 0, open: 0, points: 0, length: 0 });
 });
 
-test('a vertical stem gives one line down its middle, end to end', () => {
+test('a vertical stem gives one stroke down its middle, from the top', () => {
   const paths = Stroke.skeleton([rect(450, 0, 550, 700, true)]);
   checkShape(paths, 'stem');
   assert.equal(paths.length, 1);
   assert.equal(paths[0].closed, false);
   for (const q of paths[0].points) near(q.x, 500, 4, 'stem x');
-  near(paths[0].points[0].y, 0, 8, 'stem bottom');
-  near(paths[0].points[paths[0].points.length - 1].y, 700, 8, 'stem top');
+  near(paths[0].points[0].y, 700, 8, 'stem top');
+  near(paths[0].points[paths[0].points.length - 1].y, 0, 8, 'stem bottom');
   const st = Stroke.stats(paths);
+  assert.equal(st.strokes, 1);
   assert.equal(st.open, 1);
   assert.equal(st.closed, 0);
   near(st.length, 700, 15, 'stem length');
   near(Stroke.pathLength(paths[0].points, false), st.length, 1.5, 'stats length');
 });
 
-test('a horizontal bar gives one line across its middle', () => {
+test('a horizontal bar gives one stroke across its middle, left to right', () => {
   const paths = Stroke.skeleton([rect(50, 300, 550, 400, true)]);
   checkShape(paths, 'bar');
   assert.equal(paths.length, 1);
   for (const q of paths[0].points) near(q.y, 350, 4, 'bar y');
   assert.ok(hasEndpoint(paths, 50, 350, 6), 'left end');
-  assert.ok(hasEndpoint(paths, 550, 350,6), 'right end');
+  assert.ok(hasEndpoint(paths, 550, 350, 6), 'right end');
+  near(paths[0].points[0].x, 50, 8, 'starts at the left end');
   near(Stroke.pathLength(paths[0].points, false), 500, 12, 'bar length');
 });
 
-test('two separate stems give two separate lines', () => {
+test('two separate stems give two strokes, left then right', () => {
   const paths = Stroke.skeleton([rect(100, 0, 200, 700, true), rect(400, 0, 500, 700, true)]);
   checkShape(paths, 'two stems');
   assert.equal(paths.length, 2);
-  const xs = paths.map(function (p) { return p.points[0].x; }).sort(function (a, b) { return a - b; });
-  near(xs[0], 150, 4, 'left stem');
-  near(xs[1], 450, 4, 'right stem');
+  const xs = paths.map(function (p) { return p.points[0].x; });
+  near(xs[0], 150, 4, 'left stem first');
+  near(xs[1], 450, 4, 'right stem second');
 });
 
-test('a ring (an O with a counter) gives one smooth closed loop in the middle of the band', () => {
+test('a ring (an O with a counter) gives one smooth closed loop, drawn from the top', () => {
   const paths = Stroke.skeleton([rect(50, 0, 550, 700, true), rect(150, 100, 450, 600, false)]);
   checkShape(paths, 'ring');
   assert.equal(paths.length, 1);
@@ -112,6 +132,12 @@ test('a ring (an O with a counter) gives one smooth closed loop in the middle of
     const inCounter = q.x > 170 && q.x < 430 && q.y > 120 && q.y < 580;
     assert.ok(!inCounter, 'point inside the counter: ' + q.x + ',' + q.y);
   }
+  // The loop starts at its top and runs counter-clockwise (to the left first).
+  const top = paths[0].points[0];
+  const maxY = Math.max.apply(null, paths[0].points.map(function (q) { return q.y; }));
+  assert.equal(top.y, maxY, 'loop starts at its top point');
+  assert.ok(top.y > 630, 'loop top is in the top band of the ring');
+  assert.ok(paths[0].points[1].x < top.x, 'counter-clockwise: the next point is left of the top');
   // The mid-square of the ring is 400 x 600: about 2,000 units round.
   near(Stroke.stats(paths).length, 1900, 160, 'ring length');
 });
@@ -123,49 +149,50 @@ test('a ring drawn the other way round (winding flipped) gives the same loop', (
   near(Stroke.stats(paths).length, 1900, 160, 'ring length');
 });
 
-test('a T gives three lines that meet at the middle of the top bar', () => {
+test('a T gives two strokes: the top bar first, then the stem', () => {
   const paths = Stroke.skeleton([rect(250, 0, 350, 600, true), rect(50, 550, 550, 650, true)]);
   checkShape(paths, 'T');
-  assert.equal(paths.length, 3);
+  assert.equal(paths.length, 2);
   assert.ok(paths.every(function (p) { return !p.closed; }));
-  assert.ok(hasEndpoint(paths, 300, 0, 8), 'stem bottom');
-  assert.ok(hasEndpoint(paths, 50, 600, 8), 'left arm');
-  assert.ok(hasEndpoint(paths, 550, 600, 8), 'right arm');
-  // Every line touches the junction near (300, 600).
-  for (const p of paths) {
-    const hit = p.points.some(function (q) { return Math.abs(q.x - 300) <= 10 && Math.abs(q.y - 600) <= 10; });
-    assert.ok(hit, 'a line misses the junction');
-  }
+  // Stroke 1: the bar, left to right.
+  near(paths[0].points[0].x, 50, 8, 'bar starts at the left');
+  near(paths[0].points[0].y, 600, 8, 'bar start height');
+  near(paths[0].points[paths[0].points.length - 1].x, 550, 8, 'bar ends at the right');
+  for (const q of paths[0].points) near(q.y, 600, 8, 'bar y');
+  // Stroke 2: the stem, from the middle of the bar down to the foot.
+  near(paths[1].points[0].y, 600, 10, 'stem starts at the bar');
+  near(paths[1].points[paths[1].points.length - 1].y, 0, 8, 'stem ends at the foot');
+  for (const q of paths[1].points) near(q.x, 300, 6, 'stem x');
   near(Stroke.stats(paths).length, 600 + 250 + 250, 45, 'T total length');
 });
 
-test('a plus gives four lines that meet in the centre', () => {
+test('a plus gives two strokes that cross in the centre: down first, then across', () => {
   const paths = Stroke.skeleton([rect(250, 0, 350, 700, true), rect(50, 300, 550, 400, true)]);
   checkShape(paths, 'plus');
-  assert.equal(paths.length, 4);
-  assert.ok(paths.every(function (p) { return !p.closed && p.points.length === 2; }));
-  for (const p of paths) {
-    const d = Math.min(
-      Math.hypot(p.points[0].x - 300, p.points[0].y - 350),
-      Math.hypot(p.points[p.points.length - 1].x - 300, p.points[p.points.length - 1].y - 350)
-    );
-    near(d, 0, 8, 'centre');
-  }
-  assert.ok(hasEndpoint(paths, 50, 350, 6));
-  assert.ok(hasEndpoint(paths, 550, 350, 6));
-  assert.ok(hasEndpoint(paths, 300, 0, 8));
-  assert.ok(hasEndpoint(paths, 300, 700, 8));
+  assert.equal(paths.length, 2);
+  assert.ok(paths.every(function (p) { return !p.closed; }));
+  assert.ok(hasEndpoint(paths, 300, 700, 8), 'top');
+  assert.ok(hasEndpoint(paths, 300, 0, 8), 'bottom');
+  assert.ok(hasEndpoint(paths, 50, 350, 6), 'left');
+  assert.ok(hasEndpoint(paths, 550, 350, 6), 'right');
+  // Stroke 1 is the vertical: starts at the top, passes through the centre.
+  near(paths[0].points[0].y, 700, 8, 'vertical starts at the top');
+  near(paths[0].points[paths[0].points.length - 1].y, 0, 8, 'vertical ends at the bottom');
+  assert.ok(onLine(paths[0].points, 300, 350, 8), 'vertical crosses the centre');
+  // Stroke 2 is the horizontal: left to right.
+  near(paths[1].points[0].x, 50, 8, 'horizontal starts at the left');
+  near(paths[1].points[paths[1].points.length - 1].x, 550, 8, 'horizontal ends at the right');
+  assert.ok(onLine(paths[1].points, 300, 350, 8), 'horizontal crosses the centre');
 });
 
-test('an L gives one line that turns at the corner', () => {
+test('an L gives one stroke that starts at the top and turns at the corner', () => {
   const paths = Stroke.skeleton([rect(50, 0, 150, 650, true), rect(50, 0, 450, 100, true)]);
   checkShape(paths, 'L');
   assert.equal(paths.length, 1);
-  assert.ok(hasEndpoint(paths, 450, 50, 8), 'right end of the foot');
-  assert.ok(hasEndpoint(paths, 100, 650, 8), 'top of the stem');
-  // The turn sits in the middle of the corner square (50..150, 0..100); every
-  // point is on the middle of the foot (y about 50) or the middle of the stem
-  // (x about 100).
+  near(paths[0].points[0].x, 100, 8, 'starts at the top of the stem');
+  near(paths[0].points[0].y, 650, 8, 'top of the stem');
+  near(paths[0].points[paths[0].points.length - 1].x, 450, 8, 'ends at the right end of the foot');
+  near(paths[0].points[paths[0].points.length - 1].y, 50, 8, 'foot height');
   for (const q of paths[0].points) {
     const onFoot = Math.abs(q.y - 50) <= 6;
     const onStem = Math.abs(q.x - 100) <= 6;
@@ -213,6 +240,8 @@ test('a dot gives one point in its middle', () => {
   near(paths[0].points[0].y, 350, 4, 'dot y');
   assert.equal(Stroke.stats(paths).points, 1);
   assert.equal(Stroke.stats(paths).length, 0);
+  assert.equal(Stroke.stats(paths).strokes, 0);
+  assert.equal(Stroke.stats(paths).dots, 1);
 });
 
 test('the resolution option changes the detail and keeps the shape', () => {
@@ -235,54 +264,105 @@ test('pathLength measures an open line once and a closed loop with its closing e
   assert.equal(Stroke.pathLength([{ x: 1, y: 2 }, { x: 4, y: 6 }], false), 5);
 });
 
-test('stats counts lines, dots and closed loops apart', () => {
-  assert.deepEqual(Stroke.stats([]), { paths: 0, lines: 0, dots: 0, closed: 0, open: 0, points: 0, length: 0 });
+test('stats counts strokes, dots and closed loops apart', () => {
+  assert.deepEqual(Stroke.stats([]), { paths: 0, strokes: 0, dots: 0, closed: 0, open: 0, points: 0, length: 0 });
   const paths = [
     { closed: false, points: [{ x: 0, y: 0 }] },                          // a dot: no length
-    { closed: false, points: [{ x: 0, y: 0 }, { x: 30, y: 40 }] },        // a line, 50 long
+    { closed: false, points: [{ x: 0, y: 0 }, { x: 30, y: 40 }] },        // a stroke, 50 long
     { closed: true, points: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }] } // a loop, 400 round
   ];
   const st = Stroke.stats(paths);
   assert.equal(st.paths, 3);
-  assert.equal(st.lines, 2);
+  assert.equal(st.strokes, 2);
   assert.equal(st.dots, 1);
   assert.equal(st.closed, 1);
   assert.equal(st.open, 2);
   assert.equal(st.points, 7);
   assert.equal(st.length, 450);
-  // A filled disc has no stroke to follow: it gives one dot and no line.
+  // A filled disc has no stroke to follow: it gives one dot and no stroke.
   const disc = Stroke.stats(Stroke.skeleton([rect(250, 300, 350, 400, true)]));
-  assert.equal(disc.lines, 0);
+  assert.equal(disc.strokes, 0);
   assert.equal(disc.dots, 1);
   assert.equal(disc.length, 0);
 });
 
-test('built-in Hack glyphs get the right number of lines (A, T, O, L, H, B, g)', () => {
-  const sfnt = Sfnt.parse(Builtin.loadSync('hack-regular'));
-  const glyph = function (ch) { return sfnt.contours(sfnt.gidForCp(ch.codePointAt(0))); };
-  const count = function (ch) { return Stroke.skeleton(glyph(ch)).length; };
-  assert.equal(count('A'), 4); // arch over the apex, crossbar, two legs below it
-  assert.equal(count('T'), 3);
+test('built-in Hack glyphs get the right number of pen strokes (A, T, O, L, H, B, g)', () => {
+  const count = function (ch) { return Stroke.skeleton(hackGlyph(ch), { char: ch }).length; };
+  assert.equal(count('A'), 2); // the arch over the apex, then the crossbar
+  assert.equal(count('T'), 2); // the top bar, then the stem
   assert.equal(count('O'), 1);
   assert.equal(count('L'), 1);
-  assert.equal(count('H'), 5); // two stems cut at the crossbar, and the crossbar
-  assert.equal(count('B'), 3);
-  assert.equal(count('g'), 4);
+  assert.equal(count('H'), 3); // left stem, right stem, crossbar
+  assert.equal(count('B'), 3); // stem, top bowl with the waist bar, lower bowl
+  assert.equal(count('g'), 2); // bowl with the descender hook, and the right side of the bowl
+  assert.equal(count('E'), 4); // stem, top bar, middle bar, bottom bar
+  assert.equal(count('F'), 3);
+  assert.equal(count('P'), 2);
+  assert.equal(count('R'), 3);
+  assert.equal(count('4'), 2);
+  assert.equal(count('x'), 2);
+  assert.equal(count('X'), 2);
+  assert.equal(count('8'), 1);
+  assert.equal(count('i'), 2); // the stem and the dot
+  assert.equal(count('!'), 2);
   for (const ch of 'ABOgHT&@8S5mnao0') {
-    const paths = Stroke.skeleton(glyph(ch));
+    const paths = Stroke.skeleton(hackGlyph(ch), { char: ch });
     checkShape(paths, ch);
     assert.ok(paths.length >= 1, ch + ' has a center stroke');
     const st = Stroke.stats(paths);
     assert.equal(st.paths, paths.length);
+    assert.equal(st.strokes + st.dots, paths.length);
     assert.equal(st.open + st.closed, paths.length);
     assert.ok(st.length > 500, ch + ' has a real length');
   }
-  // The loop of O stays inside the O and is closed; the T stem starts at the foot.
-  const o = Stroke.skeleton(glyph('O'));
+  // The loop of O stays inside the O and is closed.
+  const o = Stroke.skeleton(hackGlyph('O'), { char: 'O' });
   assert.equal(o[0].closed, true);
   const box = bounds(o);
   assert.ok(box.xMax - box.xMin > 400 && box.yMax - box.yMin > 800, 'O loop is as big as the O');
-  const t = Stroke.skeleton(glyph('T'));
-  assert.ok(t.some(function (p) { return !p.closed && p.points[0].y < 60; }), 'T stem reaches the foot');
-  assert.ok(t.some(function (p) { return !p.closed && p.points[0].y > 1100 || p.points[p.points.length - 1].y > 1100; }), 'T bar reaches the top');
+});
+
+test('Hack strokes follow the pen: junctions go straight through, bars run left to right, stems run down', () => {
+  // H: left stem, right stem, then the crossbar from left to right.
+  const h = Stroke.skeleton(hackGlyph('H'), { char: 'H' });
+  assert.equal(h.length, 3);
+  for (const p of h) assert.equal(p.closed, false);
+  assert.ok(h[0].points[0].y > 1400 && h[0].points[h[0].points.length - 1].y < 60, 'left stem: top to bottom');
+  assert.ok(h[0].points[0].x < h[1].points[0].x, 'left stem before right stem');
+  assert.ok(h[2].points[0].x < 300 && h[2].points[h[2].points.length - 1].x > 900, 'crossbar: left to right');
+  // A: one arch from the left foot over the apex to the right foot, then the crossbar.
+  const a = Stroke.skeleton(hackGlyph('A'), { char: 'A' });
+  assert.equal(a.length, 2);
+  const arch = a[0];
+  assert.ok(arch.points[0].x < 300 && arch.points[0].y < 80, 'arch starts at the left foot');
+  assert.ok(arch.points[arch.points.length - 1].x > 1000 && arch.points[arch.points.length - 1].y < 80, 'arch ends at the right foot');
+  assert.ok(arch.points.some(function (q) { return q.y > 1300; }), 'arch reaches the apex');
+  for (const q of a[1].points) near(q.y, 478, 25, 'crossbar y');
+  // E: stem first, then the three bars from top to bottom.
+  const e = Stroke.skeleton(hackGlyph('E'), { char: 'E' });
+  assert.equal(e.length, 4);
+  assert.ok(e[0].points[0].y > 1350 && e[0].points[0].x < 400 && e[0].points[e[0].points.length - 1].y < 160, 'E stem runs down first');
+  assert.ok(e[1].points[0].x < 400 && e[1].points[e[1].points.length - 1].x > 1000, 'top bar runs left to right');
+  assert.ok(e[2].points[0].x < 400 && e[2].points[e[2].points.length - 1].x > 1000, 'middle bar runs left to right');
+  assert.ok(e[3].points[0].x < 400 && e[3].points[e[3].points.length - 1].x > 1000, 'bottom bar runs left to right');
+  // 8: one closed stroke in a figure eight.
+  const eight = Stroke.skeleton(hackGlyph('8'), { char: '8' });
+  assert.equal(eight.length, 1);
+  assert.equal(eight[0].closed, true);
+  // x: two diagonals; the top-left to bottom-right one comes first.
+  const x = Stroke.skeleton(hackGlyph('x'), { char: 'x' });
+  assert.equal(x.length, 2);
+  assert.ok(x[0].points[0].x < 200 && x[0].points[0].y > 1000, 'first diagonal starts at the top left');
+  assert.ok(x[0].points[x[0].points.length - 1].x > 1000 && x[0].points[x[0].points.length - 1].y < 60, 'first diagonal ends at the bottom right');
+  assert.ok(x[1].points[0].x > 1000 && x[1].points[0].y > 1000, 'second diagonal starts at the top right');
+  // 5, J and j start at their top end (the character hint).
+  const five = Stroke.skeleton(hackGlyph('5'), { char: '5' });
+  assert.ok(five[0].points[0].y > 1350, '5 starts at the top right');
+  const jay = Stroke.skeleton(hackGlyph('J'), { char: 'J' });
+  assert.ok(jay[0].points[0].y > 1350, 'J starts at the top');
+  // The dots of i and ! come last, after the stroke.
+  const i = Stroke.skeleton(hackGlyph('i'), { char: 'i' });
+  assert.ok(i[0].points.length > 2, 'i starts with the stem');
+  assert.equal(i[1].points.length, 1, 'then the dot');
+  assert.ok(i[1].points[0].y > i[0].points[0].y, 'the dot sits above the stem');
 });

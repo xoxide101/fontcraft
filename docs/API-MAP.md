@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 24, 2026 (Build 27).
+Last update: December 24, 2026 (Build 28).
 
 FontCraft keeps the font project in one plain object and loads its scripts as
 classic UMD-style files: in the browser each sets a `window.FontCraft*`
@@ -46,7 +46,7 @@ global; in Node `require('./js/…')` returns the same API.
 Script order in `index.html`: model, sfnt, ttf, vendor/craft-polyclip, vector,
 curve, trace, craft-fonts, view, vendor/brotli-encode, woff, spacing, zip,
 starter, send, fontlib, clean, snap, langs, palette, specimen, style,
-classify, scripts, backup, preflight, sourcecopy, fontinfo, cmfind, organize, compare, stroke (Build 27), app.
+classify, scripts, backup, preflight, sourcecopy, fontinfo, cmfind, organize, compare, stroke (Build 27; pen strokes Build 28), app.
 
 ## `js/model.js`
 
@@ -248,34 +248,69 @@ A contour is the model's closed list of nodes `{ x, y, on }`.
 
 ## `js/stroke.js`
 
-The center stroke line of a glyph (Build 27). `window.FontCraftStroke`;
-in Node `require('./js/stroke.js')` needs `./curve.js` next to it (UMD).
-Fresh JavaScript, no copied code. Input: the model's `contours`
+The center stroke line of a glyph, in the order and direction a person writes
+it (Build 27; Build 28 adds the pen strokes). `window.FontCraftStroke`; in
+Node `require('./js/stroke.js')` needs `./curve.js` next to it (UMD). Fresh
+JavaScript, no copied code. Input: the model's `contours`
 (`[{ nodes: [{ x, y, on }] }]`).
 
 - `RES` (220), `PAD` (3): grid cells across the glyph box and padding.
-- `skeleton(contours, { resolution? })` → `[{ closed, points: [{ x, y }] }]`,
-  whole font units, longest path first. Steps: flatten the contours and
-  rasterize the filled area with the nonzero winding rule (TrueType), thin
-  to a one-cell skeleton (Zhang-Suen), prune corner spurs shorter than
-  `PRUNE` (1.15) × the local half stroke width, trace chains (diagonal
-  neighbours are ignored when a shared orthogonal skeleton cell exists),
-  extend open ends to the glyph edge along the filled mask, simplify (RDP),
-  smooth (Chaikin, twice), simplify again and round. A dot gives a
-  one-point path (`points.length === 1`).
-- `stats(paths)` → `{ paths, lines, dots, closed, open, points, length }`:
-  number of paths, lines (two or more points), dots (one-point paths, a
-  filled shape with no stroke to follow), closed and open paths, points and
-  total length in font units (`length` is rounded).
+- `skeleton(contours, { resolution?, char? })` → `[{ closed, points: [{ x, y }] }]`,
+  whole font units, in writing order (stroke 1 first). The contours are
+  flattened and rasterized with the nonzero winding rule (TrueType), thinned
+  to a one-cell skeleton (Zhang-Suen), and corner spurs shorter than `PRUNE`
+  (1.15) × the local half stroke width are pruned. The skeleton is then read
+  as a graph of chains between junction clusters and free endpoints, pure
+  loops and single-pixel dots:
+  1. **Junctions as one node:** two junction clusters joined by a chain
+     shorter than `BRIDGE` (4.5) × the smaller local half stroke width are
+     merged (`x`, `X`, `B`, `k`, `&`, `$`).
+  2. **Straight through:** at a junction the arms are paired greedily, most
+     opposite first, when the angle between the arriving directions (read
+     `ARM_CELLS` = 10 cells along the chain, away from the junction blob) is
+     at least `MIN_PAIR` (1.15 rad). A ring whose arms arrive in the same
+     direction stays open at the stem (`b`, `d`, `p`, `q`).
+  3. **Corners:** a corner turns the line by at least `CORNER_TURN` (1.3 rad)
+     between the straight parts before and after it, with the turn inside the
+     window (`CORNER_LOCAL` 0.72 rad over `CORNER_WIN` = 0.9 half stroke
+     widths), or by `CORNER_POINT` (2.2 rad). Corners in a part of the glyph
+     with no junction are joined (L, V, W, M, N, Z, 2, 5, 7, 1); in a part with
+     junctions a corner is joined only when it is at least `SHARP_TURN`
+     (1.9 rad: the apex of A, the top of 4), so square corners end a stroke
+     (E, F, P, B, R, 5). A closed loop with exactly two square corners is cut
+     into a stem and a bowl (D); other loops stay closed (O, o, 0, 8).
+  4. **Direction:** an open stroke with a joined corner starts at its left
+     end (higher on a tie); a smooth stroke starts at its top end (left on a
+     level tie). `char` `5`, `J` or `j` starts at the top end. Closed loops
+     run counter-clockwise from the top-most point (right-most on a flat top).
+  5. **Walking:** strokes start at half-ends that nothing pairs with; cycles
+     with every half-end paired become closed strokes. A stroke that comes
+     back to the same junction through a joined corner is split at its
+     sharpest joined corner (the stem and the diagonal plus bar of 4).
+  6. **Shape:** raw pen ends are carried out to the fill edge, each stroke is
+     simplified (RDP, 0.7 cells), smoothed (Chaikin, twice), simplified again
+     (0.4 cells) and rounded. A tiny chain of four cells or fewer (or shorter
+     than 1.6 cells) is a dot: one point, `points.length === 1`.
+  7. **Writing order:** dots last; then top-most point, higher first (4 cells
+     of tolerance); then start x, left first; then stems (a stroke that begins
+     straight down) before bars; then longer first.
+- `stats(paths)` → `{ paths, strokes, dots, closed, open, points, length }`:
+  number of paths, strokes (two or more points; was `lines` in Build 27), dots
+  (one-point paths, a filled shape or a small spot with no stroke to follow),
+  closed and open paths, points and total length in font units (`length` is
+  rounded).
 - `pathLength(points, closed)` → length of one polyline in the units of the
   points; a closed loop counts the edge from its last point back to its
   first once.
 
 In `js/app.js`, `strokeFor(glyph)` caches the result per picked glyph and
-`strokeVersion` (`refresh()` bumps it); `drawGlyphCanvas` draws each path as
-a smoothed quadratic curve (midpoint smoothing) with a paper halo (5.5 px,
-0.82) and an accent line (2.2 px round), a 3 px dot for a one-point path,
-and the label `Center stroke`.
+`strokeVersion` (`refresh()` bumps it) and passes `{ char }` (the picked
+character). `drawGlyphCanvas` draws each path as a smoothed quadratic curve
+(midpoint smoothing) with a paper halo (5.5 px, 0.82) and an accent line
+(2.2 px round), a 3 px dot for a one-point path, a numbered start disc for
+every stroke with two or more points (paper ring 7 px, accent disc 5.6 px,
+9 px bold number), and the label `Center stroke · writing order`. The flash
+text uses `strokes` and says the strokes are in writing order.
 
 ## `js/trace.js`
 
@@ -1326,3 +1361,5 @@ Build 27 adds `stroke` (center stroke line on/off, default on) and
 the window state (open, minimized, closed), the fullscreen state and the
 stroke cache stay in memory. `js/stroke.js` (`?v=28`) loads after
 `js/curve.js` and before `js/app.js` (`?v=30`).
+Build 28 adds no key: the pen strokes are computed from the outlines, and
+`js/stroke.js` (`?v=29`) loads before `js/app.js` (`?v=31`).
