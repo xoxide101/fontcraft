@@ -2497,6 +2497,7 @@ root git is a different repo: never stage or commit FontCraft there.
 | 31 | `7f09a82` | Art layer of a letter and the Layers panel: `js/model.js` (`?v=5`) keeps optional `glyph.art = { name, visible, line, strokes }` (`cleanArt`: name ≤ 40, visible, line `'shape'`/`'follow'`, ≤ 128 strokes × 2048 points clamped to ±16384, absent when empty; export and `glyphBounds` ignore it); `js/app.js` (`?v=34`) adds `glyphArt`, `copyLinePaths`, `applyLineToArt`, `refreshArtFromLine`, `removeArt`, `toggleArt`, `toggleOutlines`, `updateLayersPanel`; the line is live until the letter has an art layer, then the fixed layer strokes are drawn (label `Art layer · writing order`, also during drags); Inspector Layers block `#layers-block` first (outlines eye, art eye, Apply line / Refresh / Remove), ribbon `#layer-apply-btn`, View `art-apply`, `art-refresh`, `art-remove`, `outlines`; CSS `?v=27`; tests 369 (`model` 25) |
 | fix | `c506678` | Build 31 fix: art layer texts name dots (`1 dot at the center of the filled shape`, `Art · True shape line · 1 dot`) instead of `0 strokes and 1 dot · 0 units`; `js/app.js` `?v=34` |
 | fix | `720d3ec` | Build 31 fix: `js/model.js` `?v=5` (the mark had stayed at `?v=4`, so a cached Build 30 model dropped `glyph.art` on save) |
+| docs | `870d651` | Build 31 row, the two fix rows, the Build 31 checks (Node tests, dev preview host, live checks and fixes) and the docs for the art layer and the Layers panel |
 
 ## Docs index
 
