@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 24, 2026 (Build 18).
+Last update: December 24, 2026 (Build 27).
 
 FontCraft keeps the font project in one plain object and loads its scripts as
 classic UMD-style files: in the browser each sets a `window.FontCraft*`
@@ -13,6 +13,7 @@ global; in Node `require('./js/…')` returns the same API.
 | `js/ttf.js` | `window.FontCraftTTF` | `require('./js/ttf.js')` |
 | `js/vector.js` | `window.FontCraftVector` | `require('./js/vector.js')` |
 | `js/curve.js` | `window.FontCraftCurve` | `require('./js/curve.js')` |
+| `js/stroke.js` | `window.FontCraftStroke` | `require('./js/stroke.js')` |
 | `js/trace.js` | `window.FontCraftTrace` | `require('./js/trace.js')` |
 | `js/vendor/craft-polyclip.js` | `window.polygonClipping` | `require('./js/vendor/craft-polyclip.js')` |
 | `js/craft-fonts.js` | `window.FontCraftCatalog` | `require('./js/craft-fonts.js')` |
@@ -45,7 +46,7 @@ global; in Node `require('./js/…')` returns the same API.
 Script order in `index.html`: model, sfnt, ttf, vendor/craft-polyclip, vector,
 curve, trace, craft-fonts, view, vendor/brotli-encode, woff, spacing, zip,
 starter, send, fontlib, clean, snap, langs, palette, specimen, style,
-classify, scripts, backup, preflight, sourcecopy, fontinfo, cmfind, organize, compare, app.
+classify, scripts, backup, preflight, sourcecopy, fontinfo, cmfind, organize, compare, stroke (Build 27), app.
 
 ## `js/model.js`
 
@@ -244,6 +245,35 @@ A contour is the model's closed list of nodes `{ x, y, on }`.
   control point at the angle and length around its anchor, whole font units;
   null when the index is not a handle, the numbers are not finite, or the
   length is 0 or less (Build 11).
+
+## `js/stroke.js`
+
+The center stroke line of a glyph (Build 27). `window.FontCraftStroke`;
+in Node `require('./js/stroke.js')` needs `./curve.js` next to it (UMD).
+Fresh JavaScript, no copied code. Input: the model's `contours`
+(`[{ nodes: [{ x, y, on }] }]`).
+
+- `RES` (220), `PAD` (3): grid cells across the glyph box and padding.
+- `skeleton(contours, { resolution? })` → `[{ closed, points: [{ x, y }] }]`,
+  whole font units, longest path first. Steps: flatten the contours and
+  rasterize the filled area with the nonzero winding rule (TrueType), thin
+  to a one-cell skeleton (Zhang-Suen), prune corner spurs shorter than
+  `PRUNE` (1.15) × the local half stroke width, trace chains (diagonal
+  neighbours are ignored when a shared orthogonal skeleton cell exists),
+  extend open ends to the glyph edge along the filled mask, simplify (RDP),
+  smooth (Chaikin, twice), simplify again and round. A dot gives a
+  one-point path (`points.length === 1`).
+- `stats(paths)` → `{ paths, closed, open, points, length }`: number of
+  paths, closed and open paths, points and total length in font units
+  (`length` is rounded).
+- `pathLength(points, closed)` → length of one polyline (or closed loop) in
+  the units of the points.
+
+In `js/app.js`, `strokeFor(glyph)` caches the result per picked glyph and
+`strokeVersion` (`refresh()` bumps it); `drawGlyphCanvas` draws each path as
+a smoothed quadratic curve (midpoint smoothing) with a paper halo (5.5 px,
+0.82) and an accent line (2.2 px round), a 3 px dot for a one-point path,
+and the label `Center stroke`.
 
 ## `js/trace.js`
 
@@ -1203,7 +1233,7 @@ Keys and stores:
 | Where | What |
 | --- | --- |
 | localStorage `fontcraft.project.v1` | The open project (`serializeFont` text; overlay only for imported fonts) |
-| localStorage `fontcraft.ui.v1` | `{ picked, tool, shape, tab, zoom, gridCols, trace }` (`trace` = `{ preset, threshold, paths, corners, noise, snap, preview }`) |
+| localStorage `fontcraft.ui.v1` | `{ picked, tool, shape, tab, zoom, gridCols, grid, ref, stroke, ribbon, trace }` (`trace` = `{ preset, threshold, paths, corners, noise, snap, preview }`; `grid`, `ref` Build 23; `stroke`, `ribbon` Build 27) |
 | localStorage `fontcraft.library.v1` | Library source: `{ source: 'auto' | 'custom', url }` (Build 9) |
 | localStorage `fontcraft.theme.v1` | Colour theme id: `system` (default) or `light`, `dark`, `solarized`, `dracula`, `nord`, `gruvbox`, `one-dark` (Build 11) |
 | localStorage `fontcraft.appearance.v1` | Accent colour and interface font: `{ accent: null | '#rrggbb', font: 'default' | 'serif' | 'mono' }` (Build 12) |
@@ -1289,3 +1319,8 @@ Build 26 changes no key either: `loadBuild` writes ` · Build <build>` into
 `#build-rev` (the static fallback in `index.html` is ` · Build 26`), matching
 `#status-build`; the `.pill` element reads `Works offline`; `.glyph-group h3`
 loses its uppercase transform.
+Build 27 adds `stroke` (center stroke line on/off, default on) and
+`ribbon` (ribbon shown, default on) to `fontcraft.ui.v1` and no other key:
+the window state (open, minimized, closed), the fullscreen state and the
+stroke cache stay in memory. `js/stroke.js` (`?v=27`) loads after
+`js/curve.js` and before `js/app.js` (`?v=29`).

@@ -1,6 +1,6 @@
 # FontCraft — handoff and project map
 
-Last update: December 24, 2026 (Build 26).
+Last update: December 24, 2026 (Build 27).
 
 This page is the short way into the project. It says where the work lives, what
 the app does now, how to check a change, how to ship it, and what comes next.
@@ -32,28 +32,28 @@ GitHub Pages serves the same folder that holds the code. There is no build
 output and no second copy to keep in step. A push to `main` changes the live
 site. `index.html` must stay at the repo root for Pages to find it.
 
-## State of the work (Build 26)
+## State of the work (Build 27)
 
-- `build.json`: app `fontcraft`, version 1, revision 27, build 26. The bottom
-  bar reads `Build <build>` (26); the badge reads `v1 · Build 26`. `#build-rev`
-  has a static fallback (` · Build 26`), so the revision also shows on
-  `file://`; both numbers are the build number now.
-- Tests: 348, all pass (`npm test` in this folder): `model` 22, `sfnt` 7,
+- `build.json`: app `fontcraft`, version 1, revision 28, build 27. The bottom
+  bar reads `Build <build>` (27); the badge reads `v1 · Build 27`. `#build-rev`
+  has a static fallback (` · Build 27`), so the build number also shows on
+  `file://`; both numbers are the build number.
+- Tests: 361, all pass (`npm test` in this folder): `model` 22, `sfnt` 7,
   `ttf` 14, `vector` 8, `curve` 15, `trace` 7, `woff` 9, `spacing` 12,
   `zip` 7, `starter` 5, `send` 6, `fontlib` 20, `clean` 23, `snap` 7,
   `langs` 5, `palette` 5, `specimen` 6, `style` 5, `classify` 8, `scripts` 8,
   `backup` 6, `preflight` 6, `sourcecopy` 6, `fontinfo` 8, `cmfind` 8,
   `organize` 9, `compare` 12, `category` 9, `collection` 7, `features` 4,
   `pairing` 9, `appfont` 10, `quicklook` 11, `ufo` 11, `builtin` 4, `view` 8,
-  `unicode` 14, `imgfont` 7.
+  `unicode` 14, `imgfont` 7, `stroke` 13.
 - No build step, no backend, no API keys. Static HTML, CSS and classic JS.
   `AGENTS.md` at the repo root tells coding agents the layout, rules and ship
   steps.
 - The page still opens offline by double-click on `index.html` (classic
   scripts, no ES modules; no network calls on load). The first download of a
   Craft Fonts entry and the **Library…** dialog need a network link.
-- Module `?v=` marks: `js/app.js` at `?v=28`; `css/fontcraft.css` at `?v=24`;
-  `js/unicode.js`, `js/imgfont.js` at `?v=24`; `js/builtin.js` at `?v=23`;
+- Module `?v=` marks: `js/app.js` at `?v=29`; `js/stroke.js` at `?v=27`;
+  `css/fontcraft.css` at `?v=26`; `js/unicode.js`, `js/imgfont.js` at `?v=24`; `js/builtin.js` at `?v=23`;
   `js/quicklook.js`, `js/ufo.js`, `js/zip.js` at
   `?v=22`; `js/appfont.js` at `?v=20`; `js/compare.js`, `js/pairing.js` at
   `?v=19`; `js/category.js`, `js/collection.js` at `?v=18`; `js/fontinfo.js`,
@@ -65,7 +65,45 @@ site. `index.html` must stay at the repo root for Pages to find it.
   `js/woff.js`, `js/spacing.js`, `js/vendor/brotli-encode.js` at `?v=8`;
   `js/starter.js`, `js/send.js` at `?v=7`; `js/vector.js`, `js/trace.js`,
   `js/sfnt.js`, `js/view.js` at `?v=5`; `js/model.js` at `?v=4`; the rest at
-  `?v=3`. 41 classic scripts.
+  `?v=3`. 42 classic scripts.
+- Build 27 check (cloud browser from this chat's preview, Chromium, on the
+  local preview host, viewport 1280×800 and 600×760): title bar `FontCraft —
+  Hack`, `Search commands` + `Ctrl K`, `Works offline`, `FontCraft v1 · Build
+  27`, the three window controls; 42 scripts, 0 modules,
+  `css/fontcraft.css?v=26`, `js/stroke.js?v=27`, `js/app.js?v=29`;
+  `build.json` fetch 200. Hack Regular loaded from File › Default fonts
+  (Load): center stroke line on A (4 lines · 3,726 units), B (3 · 4,560), O
+  (1 · 3,697), S (1 · 3,341), g (4 · 4,345), 8 (3 · 4,354), & (6 · 4,493), @
+  (4 · 5,691); accent pixels on the canvas (A) 2,084 with the line, 807 with
+  `S` off, 2,084 again with `S` on; the same rise and drop for every picked
+  glyph; `#stroke-btn` `.active` and `aria-pressed` follow `S`; View menu
+  lists `Center stroke line` (`S`, ✓) and `Ribbon` (`Ctrl+F1`, unchecked
+  when collapsed). Ribbon chevron: collapsed height 27 px, groups
+  `display: none`, `aria-expanded` false, flash `Ribbon collapsed (Ctrl+F1
+  shows it again).`; `Ctrl+F1` brings it back (height 108 px, flash `Ribbon
+  shown.`). `#zoom-slider` 250 → `250%`, + → `275%`, Fit → `100%`, − →
+  `75%`, 800% disables +, Fit → `100%`. `#palette-btn` opens
+  `#palette-dialog`; `center` → `Center stroke line View S`, `ribbon` →
+  `Ribbon View Ctrl+F1`. Minimize: `#app` hidden, `#desktop` shown (flex,
+  1280×800), hint `FontCraft is minimized. Click FontCraft on the taskbar to
+  open it again.`, `#task-app` shown, clock `12:31 PM`; `#task-app` restores.
+  Close: hint `FontCraft is closed. Click the FontCraft icon to open it
+  again.`, `#task-app` hidden, `#desk-icon` shown; `#desk-icon` restores.
+  Maximize: `document.fullscreenElement` set, button `Restore down`, icons
+  swapped; click again → `Maximize`. Dark attribute on `<html>`: `--bg
+  #202020`, `--panel #2b2b2b`, `--accent #60cdff`. Reload (`?b27=3`) keeps
+  Hack, @ picked, center stroke on (`ui.stroke` true), ribbon collapsed
+  (`ui.ribbon` false), badge ` · Build 27`. 600 px viewport: title bar 40 px
+  high, no overflow, document scroll width 590 of 600, controls at x
+  363–590. No page errors, no app console messages (one Canvas2D readback
+  warning came from the check's own `getImageData` pixel probe; the preview
+  proxy adds its own RUM request). Screenshots viewed: main window with Hack
+  A, B, O, g center strokes, collapsed ribbon on @, View menu, desktop
+  minimized and closed, dark theme, 600 px title bar, palette search. Not
+  checked: double-click offline `file://` in a browser this build (static
+  check only: 43 local refs exist, 0 external URLs, 42 classic scripts, CSS
+  has no `url()` or `@import`); title bar double-click fullscreen (same
+  function as Maximize); the start screen and other dialogs in the new look.
 - Build 26 check (real Chromium in the VM, 1280×800; 20 checks pass): offline
   `file://` — badge `FontCraft v1 · Build 26`, bottom `Build 26`, about
   `Build 26`, no revision number in the badge; pill `Works offline` in muted
@@ -1289,7 +1327,7 @@ site. `index.html` must stay at the repo root for Pages to find it.
   - Noto Sans Arabic Regular (1,711 glyphs) imported, U+0628 opened
     (3 shapes, 51 points), exported 155,596 bytes, Font check pass.
 
-## What the app is (Build 26)
+## What the app is (Build 27)
 
 FontCraft is an offline font studio and creation tool. The full spec and the
 short plan are in [SPEC.md](SPEC.md); export/import notes are in
@@ -1500,6 +1538,30 @@ Built so far:
      so the lowercase group reads `a–z`; `loadBuild` writes ` · Build <build>`
      into `#build-rev` (same number as `#status-build`); the `.pill` element
      reads `Works offline` in muted panel colors with a line border.
+     Build 27 adds the Windows 11 look and the center stroke line (see the
+     next item).
+   - **Windows 11 look, window controls and center stroke line (Build 27):**
+     `js/stroke.js` (`FontCraftStroke`) turns the outlines of a glyph into
+     smooth center lines: rasterize the filled contours (nonzero rule) into a
+     grid of `RES` 220 cells, thin with Zhang-Suen, prune corner spurs
+     shorter than 1.15 × the local half stroke width, trace chains, extend
+     open ends to the fill edge, simplify, Chaikin ×2, simplify again and
+     round to whole font units (`skeleton`); `stats` counts paths and length.
+     In `js/app.js` the cell draws the line in the accent colour with a paper
+     halo and the `Center stroke` label, cached per glyph until `refresh()`
+     bumps `strokeVersion`, hidden during a glyph-changing drag; toggled by
+     `#stroke-btn`, View › Center stroke line or `S`, saved as `stroke`.
+     The top bar is a title bar (`#titlebar`) with the mark, `FontCraft —
+     <project>`, the search-style `#palette-btn`, the pill, the badge and the
+     window controls; `#desktop` is the desktop shell for minimized (taskbar
+     button `#task-app`, clock `#task-clock`) and closed (`#desk-icon`);
+     `toggleMaximize` uses the Fullscreen API, updated on
+     `fullscreenchange`; the title bar stays on one line on narrow screens.
+     The ribbon collapses with `#ribbon-collapse` or `Ctrl+F1` (View ›
+     Ribbon, saved as `ribbon`); `#zoom-slider` (25–800) drives `setZoom` and
+     follows `updateZoomUI`. The light and dark tokens are Windows 11
+     colours, with `Segoe UI Variable Text`, `Segoe UI` first in the font
+     stack.
    - **Direct editing, grid, hi-res canvas and built-in fonts (Build 23):**
      `Curve.anchorOf(nodes)` gives the anchor of a shape (bounding-box
      centre) and `Curve.movePoint(nodes, index, x, y)` moves a point the way
@@ -1919,6 +1981,7 @@ saved in the project file.
     js/ttf.js               writes a .ttf: ten tables, checksums, source merge, kern + GPOS
     js/vector.js            curve flattening, Remove overlap, Subtract, Intersect, Exclude
     js/curve.js             curve and path math: Curve tool, Add/Convert/Delete point, Simplify, Flip, Rotate, shape anchors (anchorOf, movePoint)
+    js/stroke.js            center stroke line of a glyph (Build 27): raster fill, Zhang-Suen thinning, spur prune, chains, RDP + Chaikin, stats
     js/builtin.js           built-in default fonts catalogue and loader; data in js/builtin/hack-*.js (base64 TrueType, loaded on demand)
     js/unicode.js           Unicode code points, codes, ranges and the block list for Add characters (Build 24)
     js/imgfont.js           picture file names to characters, plans and sheet cells for Image to font (Build 24)
@@ -1990,6 +2053,7 @@ saved in the project file.
     test/collection.test.js 7 tests for js/collection.js
     test/features.test.js   4 tests for the GSUB feature tags and the extra OS/2 facts
     test/view.test.js       7 tests for js/view.js (zoom, pan, layout)
+    test/stroke.test.js     13 tests for js/stroke.js (empty, stem, bar, two stems, ring, winding, T, plus, L, curved O, dot, resolution, Hack line counts)
     AGENTS.md               notes for coding agents (layout, rules, checks, ship)
     docs/SPEC.md            product spec and the short plan
     docs/TTF-PLAN.md        TrueType export and import notes, as built
@@ -2001,7 +2065,8 @@ saved in the project file.
 API. The other modules follow the same pattern (`FontCraftSfnt`,
 `FontCraftTTF`, `FontCraftVector`, `FontCraftCurve`, `FontCraftTrace`,
 `FontCraftWOFF`, `FontCraftSpacing`, `FontCraftZip`, `FontCraftStarter`,
-`FontCraftSend`, `FontCraftCatalog`, `FontCraftSnap`, `FontCraftLangs`; the vendored
+`FontCraftSend`, `FontCraftCatalog`, `FontCraftSnap`, `FontCraftLangs`,
+`FontCraftStroke`; the vendored
 clipper sets `window.polygonClipping`; the vendored Brotli script sets
 `window.FontCraftBrotli` and `window.FontCraftBrotliDecode` and is
 browser-only (Node tests load it with `vm.runInThisContext`). That is how
@@ -2018,8 +2083,11 @@ the package's own decoder, and the bundle's decoder (`dec/*`,
 
 - `fontcraft.project.v1` — the open project, `serializeFont` text (autosave).
   For an imported font: the overlay glyphs only, plus the `source` link.
-- `fontcraft.ui.v1` — `{ picked, tool, shape, tab, zoom, gridCols, trace }`
-  (`trace` = `{ preset, threshold, paths, corners, noise, snap, preview }`).
+- `fontcraft.ui.v1` — `{ picked, tool, shape, tab, zoom, gridCols, grid, ref,
+  stroke, ribbon, trace }`
+  (`trace` = `{ preset, threshold, paths, corners, noise, snap, preview }`;
+  `grid` and `ref` Build 23; `stroke` = center stroke line on/off and
+  `ribbon` = ribbon shown, both Build 27, both true by default).
   Picture guides and the trace preview stay in memory only.
 - `fontcraft.library.v1` — the library source: `{ source: 'auto' | 'custom',
   url }` (Build 9). The loaded library list, the open category and a download
@@ -2061,6 +2129,9 @@ roles }`); `loadAppFont` reads it at start and every change in the App
 font dialog writes it back. The `FontCraftApp<N>` `FontFace`s stay in
 memory. Build 21 adds no key: QuickLook keeps its state (the font, the
 sample text, the size) and its `FontCraftLook<N>` `FontFace`s in memory.
+Build 27 adds `stroke` and `ribbon` to `fontcraft.ui.v1` and no other key:
+the window state (open, minimized, closed), the fullscreen state and the
+stroke cache (`strokeCache`, `strokeVersion`) stay in memory.
 - IndexedDB database `fontcraft`, object store `sources` — `key → Uint8Array`
   of each imported font (key = content hash from `Sfnt.keyFor`, about 20–25
   MB for the CFF CJK font, 4–8 MB for the Japanese fonts).
@@ -2078,8 +2149,8 @@ sample text, the size) and its `FontCraftLook<N>` `FontFace`s in memory.
     cd apps/fontcraft
     open index.html                  # double-click works offline
     python3 -m http.server 8000      # or open http://localhost:8000/
-    for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/builtin.js js/unicode.js js/imgfont.js js/fontlib.js js/clean.js js/snap.js js/langs.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/category.js js/collection.js js/compare.js js/pairing.js js/appfont.js js/quicklook.js js/ufo.js js/app.js; do node --check "$f"; done
-    npm test                         # node --test: 348 tests
+    for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/builtin.js js/unicode.js js/imgfont.js js/fontlib.js js/clean.js js/snap.js js/langs.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/category.js js/collection.js js/compare.js js/pairing.js js/appfont.js js/quicklook.js js/ufo.js js/stroke.js js/app.js; do node --check "$f"; done
+    npm test                         # node --test: 361 tests
 
 Optional external check of an exported file (fontTools):
 
@@ -2091,7 +2162,7 @@ The live repo root is the app folder.
 
 1. Make the change in this folder. If a script or stylesheet changed, bump its
    `?v=` mark in `index.html` (see the marks list under State of the work
-   above; Build 26 is `?v=28` for `app.js`, `?v=24` for the CSS, `unicode.js` and `imgfont.js`, `?v=4` for `model.js`, `?v=23` for `builtin.js`, `?v=22` for `ufo.js`, `zip.js` and `quicklook.js`, `?v=12` for `curve.js`, `?v=5` for `view.js`). `AGENTS.md` has the same notes in short form.
+   above; Build 27 is `?v=29` for `app.js`, `?v=26` for the CSS, `?v=27` for `stroke.js`, `?v=24` for `unicode.js` and `imgfont.js`, `?v=4` for `model.js`, `?v=23` for `builtin.js`, `?v=22` for `ufo.js`, `zip.js` and `quicklook.js`, `?v=12` for `curve.js`, `?v=5` for `view.js`). `AGENTS.md` has the same notes in short form.
 2. Bump `"revision"` in `build.json`, add a line at the top of `VERSION`, and
    update `README.md` and `docs/SPEC.md` where the change is described.
 3. Run the checks above and `npm test`.
@@ -2164,6 +2235,8 @@ root git is a different repo: never stage or commit FontCraft there.
 | 26 | `b1eb57c` | Clearer chrome: lowercase heading shows `a–z` (no uppercase transform on `.glyph-group h3`); the top badge shows the build number (`v1 · Build 26`, `#build-rev` from `loadBuild`) like the bottom bar; the pill reads `Works offline` in muted colors; `app.js` `?v=28`, CSS `?v=24`; tests stay 348. |
 | docs | `ee3a3ce` | Build 26 row, the Build 26 checks and the docs for the label, badge and pill fixes |
 | fix | `8282cc1` | Build 22 fix: the UFO export read-back check parses the zip files directly (`Zip.readZip`, `UFO.parsePlist`, `UFO.parseGlif`; counts match), so a package with more than the model's 1,024 glyphs passes; `app.js` mark `?v=24`; real TTC `wqy-zenhei.ttc` (3 faces, 44,960 glyphs each) tested: dialog, import, CJK pick, TTF export (11 MB), UFO export (4,097 glyphs, 15 MB) all pass |
+| 27 | `PENDING27` | Windows 11 look, window controls and the center stroke line: `js/stroke.js` (`FontCraftStroke`: `skeleton`, `stats`, `pathLength`) draws a smooth center line through the middle of every stroke of a glyph (nonzero fill raster, Zhang-Suen thinning, spur pruning, endpoint extension, Chaikin smoothing; accent line with a paper halo; ribbon Center stroke, View › Center stroke line, `S`; saved as `stroke`); Windows 11 title bar (`FontCraft — <project>`, search-style command button, window controls) with a desktop shell for minimize (taskbar button and clock) and close (FontCraft icon) and Fullscreen API maximize; collapsible ribbon (`Ctrl+F1`, chevron, saved `ribbon`); zoom slider (25%–800%); Fluent restyle of the light and dark tokens; `app.js` `?v=29`, CSS `?v=26`, `stroke.js` `?v=27`; tests 361 (`stroke` 13). |
+| docs | `PENDINGDOCS` | Build 27 row, the Build 27 checks and the docs for the Windows 11 look, window controls, ribbon, zoom slider and center stroke line |
 
 ## Docs index
 

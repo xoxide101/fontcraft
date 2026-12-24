@@ -30,6 +30,13 @@
  * Transform, Add extrema, Cleanup glyph, Correct direction, and Validate
  * font with per-glyph and Fix all repairs.
  *
+ * Build 27: the Windows 11 look — a title bar with window controls (minimize
+ * to a desktop and taskbar, maximize in full screen, close and reopen from a
+ * desktop icon), a collapsible ribbon (Ctrl+F1) and a scale slider — and the
+ * center stroke line: a smooth line through the middle of every stroke of the
+ * character, drawn on the canvas for every glyph (js/stroke.js, View › Center
+ * stroke line, S).
+ *
  * Imported fonts stay in the browser (IndexedDB) as the source. The project
  * holds only the glyphs you open for editing or add; TTF export merges the
  * edited glyphs back into the source font. Everything stays in this browser.
@@ -70,6 +77,8 @@
   // Build 24: the whole Unicode range (codes, ranges, blocks) and pictures to glyphs.
   const Unicode = window.FontCraftUnicode;
   const ImgFont = window.FontCraftImgFont;
+  // Build 27: the center stroke line of a glyph.
+  const Stroke = window.FontCraftStroke;
   // Build 18: font collections, the category of a font file and its GSUB features (tuna-fonts).
   const Collection = window.FontCraftCollection;
   const Category = window.FontCraftCategory;
@@ -146,6 +155,8 @@
     zoom: 1, // 1 = fit: the whole glyph box is on screen
     gridCols: GRID_COLS.value,
     showGrid: true, // Build 23: the font-unit grid reference on the canvas
+    showStroke: true, // Build 27: the center stroke line on the canvas
+    ribbonOpen: true, // Build 27: the ribbon is shown (Ctrl+F1 collapses it)
     refFont: '', // Build 23: built-in reference font id ('' = none)
     selectedShape: null, // Build 23: picked shape (contour index) on the canvas
     guides: {}, // picture guides by codepoint: { canvas, name, width, height } (this session)
@@ -173,6 +184,8 @@
   let sendBuild = null;
   let cellMenuCp = null;
   let snapGuides = null; // { guideX, guideY } shown while a point snaps (this drag)
+  let strokeVersion = 0; // Build 27: bumped when the outlines change
+  const strokeCache = { key: '', paths: [] }; // Build 27: last center stroke line
   let langPicked = 'en'; // picked language in the Languages dialog
   let backups = []; // Build 15: saved project backups (fontcraft.backups.v1)
   let organize = {}; // Build 17: tags, favorites and notes by family (fontcraft.organize.v1)
@@ -393,6 +406,8 @@
     $('zoom-in').disabled = state.zoom >= View.MAX_ZOOM;
     const panned = Math.abs(pan.x) > 0.5 || Math.abs(pan.y) > 0.5;
     $('zoom-fit').classList.toggle('active', state.zoom === 1 && !panned);
+    const slider = $('zoom-slider');
+    if (slider && document.activeElement !== slider) slider.value = String(Math.round(state.zoom * 100));
   }
 
   function applyCursor() {
@@ -504,10 +519,12 @@
         { label: 'QuickLook…', cmd: 'quicklook', hint: 'A large preview of one font at a time: sample text and presets, the weights of the family, the character set and details. Arrow up and down move through the fonts, arrow left and right through the weights (yunatype QuickLook)' },
         { label: 'Organize…', cmd: 'organize', hint: 'Tags, favorite star and notes for each font family in this browser, with Export and Import data (ZFontManager tags, favorites and notes)' },
         { sep: true },
+        { label: 'Ribbon', keys: 'Ctrl+F1', cmd: 'ribbon', hint: 'Collapse or show the ribbon', check: function () { return state.ribbonOpen; } },
         { label: 'Zoom in', keys: 'Ctrl++', cmd: 'zoom-in' },
         { label: 'Zoom out', keys: 'Ctrl+−', cmd: 'zoom-out' },
         { label: 'Fit glyph', keys: 'F', cmd: 'fit', hint: 'Fit the glyph box on screen (100%)' },
         { label: 'Grid reference', keys: 'G', cmd: 'grid', hint: 'Show or hide the font-unit grid behind the outlines', check: function () { return state.showGrid; } },
+        { label: 'Center stroke line', keys: 'S', cmd: 'stroke', hint: 'Show or hide the center stroke line: a smooth line through the middle of every stroke of this character', check: function () { return state.showStroke; } },
         { sep: true },
         { label: 'Preview…', cmd: 'preview', hint: 'Tester, Waterfall and Compare with the font from this project' },
         { label: 'Languages…', cmd: 'languages', hint: 'Language coverage: the characters each language needs, what is missing, and Generate (Shift Languages)' },
@@ -686,6 +703,8 @@
       case 'appearance': openAppearance(); break;
       case 'zoom-in': zoomBy(1); break;
       case 'zoom-out': zoomBy(-1); break;
+      case 'stroke': toggleStroke(); break;
+      case 'ribbon': toggleRibbon(); break;
       case 'fit': fitView(); break;
       case 'grid': toggleGrid(); break;
       case 'tab-characters': setTab('characters'); break;
@@ -876,6 +895,7 @@
         picked: state.picked, tool: state.tool, shape: state.shape, tab: state.tab, zoom: state.zoom,
         gridCols: state.gridCols,
         grid: state.showGrid, ref: state.refFont,
+        stroke: state.showStroke, ribbon: state.ribbonOpen,
         trace: { preset: t.preset, threshold: t.threshold, paths: t.paths, corners: t.corners, noise: t.noise, snap: t.snap, preview: t.preview }
       }));
     } catch (err) {
@@ -900,6 +920,8 @@
         if (Number.isFinite(ui.zoom)) state.zoom = View.clampZoom(ui.zoom);
         if (Number.isFinite(ui.gridCols)) state.gridCols = clamp(Math.round(ui.gridCols), GRID_COLS.min, GRID_COLS.max);
         if (typeof ui.grid === 'boolean') state.showGrid = ui.grid;
+        if (typeof ui.stroke === 'boolean') state.showStroke = ui.stroke;
+        if (typeof ui.ribbon === 'boolean') state.ribbonOpen = ui.ribbon;
         if (typeof ui.ref === 'string' && typeof Builtin !== 'undefined' && Builtin.find(ui.ref)) state.refFont = ui.ref;
         if (ui.trace && typeof ui.trace === 'object') {
           const s = Trace.settings(ui.trace);
@@ -1365,6 +1387,121 @@
     flash(state.showGrid
       ? 'Grid reference on: a line every ' + g.step + ' units, a strong line every ' + g.major + '.'
       : 'Grid reference off.');
+  }
+
+  // ---- Build 27: center stroke line, ribbon and the Windows window frame ----
+
+  /* The center stroke line of a glyph. Cached until the outlines change:
+   * refresh() bumps strokeVersion after every edit, undo, redo and pick. */
+  function strokeFor(glyph) {
+    const key = state.picked + ':' + strokeVersion;
+    if (strokeCache.key === key) return strokeCache.paths;
+    let paths = [];
+    if (Stroke && typeof Stroke.skeleton === 'function') {
+      try { paths = Stroke.skeleton(glyph.contours); } catch (err) { paths = []; }
+    }
+    strokeCache.key = key;
+    strokeCache.paths = paths;
+    return paths;
+  }
+
+  function toggleStroke() {
+    state.showStroke = !state.showStroke;
+    syncMenuChecks();
+    updateRibbon();
+    drawGlyphCanvas();
+    scheduleSave();
+    if (!state.showStroke) { flash('Center stroke line off.'); return; }
+    const glyph = currentGlyph();
+    const paths = glyph && glyph.contours.length ? strokeFor(glyph) : [];
+    const st = Stroke.stats(paths);
+    if (!st.paths) {
+      flash('Center stroke line on. This character has no outlines yet: draw or trace it to see the line.');
+    } else {
+      flash('Center stroke line on: ' + st.paths + (st.paths === 1 ? ' line' : ' lines') + ' · ' +
+        st.length.toLocaleString('en-US') + ' units through the middle of the strokes.');
+    }
+  }
+
+  function applyRibbon() {
+    const nav = document.querySelector('.ribbon');
+    if (nav) nav.classList.toggle('collapsed', !state.ribbonOpen);
+    const btn = $('ribbon-collapse');
+    if (btn) {
+      btn.title = state.ribbonOpen ? 'Collapse the ribbon (Ctrl+F1)' : 'Show the ribbon (Ctrl+F1)';
+      btn.setAttribute('aria-label', state.ribbonOpen ? 'Collapse the ribbon' : 'Show the ribbon');
+      btn.setAttribute('aria-expanded', state.ribbonOpen ? 'true' : 'false');
+    }
+  }
+
+  function toggleRibbon() {
+    state.ribbonOpen = !state.ribbonOpen;
+    applyRibbon();
+    syncMenuChecks();
+    scheduleSave();
+    flash(state.ribbonOpen ? 'Ribbon shown.' : 'Ribbon collapsed (Ctrl+F1 shows it again).', 2200);
+    requestAnimationFrame(function () { drawGlyphCanvas(); });
+  }
+
+  /* The taskbar clock on the desktop (minimized or closed window). */
+  function updateClock() {
+    const el = $('task-clock');
+    if (!el) return;
+    const d = new Date();
+    let h = d.getHours();
+    const m = String(d.getMinutes()).padStart(2, '0');
+    const suffix = h >= 12 ? 'PM' : 'AM';
+    h = h % 12 || 12;
+    el.textContent = h + ':' + m + ' ' + suffix;
+    el.title = d.toLocaleDateString();
+  }
+
+  /* Minimize (desktop with the taskbar button), close (desktop with the
+   * FontCraft icon) or open the window again. The project is saved first. */
+  function setWindowState(mode) {
+    const name = mode === 'min' || mode === 'closed' ? mode : 'open';
+    const open = name === 'open';
+    $('app').hidden = !open;
+    $('desktop').hidden = open;
+    $('task-app').hidden = name === 'closed';
+    $('desk-icon').hidden = name !== 'closed';
+    $('desktop-hint').textContent = name === 'closed'
+      ? 'FontCraft is closed. Click the FontCraft icon to open it again.'
+      : 'FontCraft is minimized. Click FontCraft on the taskbar to open it again.';
+    if (open) {
+      requestDraw();
+    } else {
+      saveNow();
+      updateClock();
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    }
+  }
+
+  function updateMaxButton() {
+    const maxed = !!document.fullscreenElement;
+    const btn = $('win-max');
+    if (!btn) return;
+    btn.title = maxed ? 'Restore down' : 'Maximize';
+    btn.setAttribute('aria-label', maxed ? 'Restore down' : 'Maximize');
+    const a = btn.querySelector('.ico-max');
+    const b = btn.querySelector('.ico-restore');
+    if (a) a.hidden = maxed;
+    if (b) b.hidden = !maxed;
+  }
+
+  function toggleMaximize() {
+    if (document.fullscreenElement) {
+      if (document.exitFullscreen) document.exitFullscreen().catch(function () {});
+      return;
+    }
+    const root = document.documentElement;
+    if (root.requestFullscreen) {
+      root.requestFullscreen().catch(function () {
+        flash('This browser did not make the window full screen.');
+      });
+    } else {
+      flash('This browser cannot make the window full screen.');
+    }
   }
 
   /* Use a built-in font as the drawing reference: a faint ghost of the
@@ -3943,6 +4080,7 @@
 
     // Built-in reference font: a faint ghost of the picked character behind
     // the outlines (Default fonts… › Reference).
+    let refGhostDrawn = false;
     if (glyph && ref.sfnt) {
       const k = (font.unitsPerEm || 1000) / (ref.sfnt.unitsPerEm || 1000);
       const rgid = ref.sfnt.hasCp(state.picked) ? ref.sfnt.gidForCp(state.picked) : 0;
@@ -3968,6 +4106,7 @@
         ctx.textBaseline = 'top';
         ctx.fillText('Reference: ' + Builtin.label(ref.entry), left + 12, top + 10);
         ctx.restore();
+        refGhostDrawn = true;
       }
     }
 
@@ -3999,6 +4138,79 @@
       ctx.lineWidth = 1.5;
       ctx.stroke();
       ctx.restore();
+    }
+
+    // Build 27: the center stroke line — a smooth line through the middle of
+    // every stroke of the character (View › Center stroke line, S). It is
+    // hidden while a drag changes the outlines and returns when the drag ends.
+    const dragChangesGlyph = gesture && gesture.kind !== 'pan';
+    if (state.showStroke && glyph && glyph.contours.length && !dragChangesGlyph) {
+      const paths = strokeFor(glyph);
+      if (paths.length) {
+        const traceStrokePath = function (path) {
+          const pts = path.points;
+          if (pts.length < 2) return;
+          if (path.closed) {
+            const n = pts.length;
+            const first = map((pts[n - 1].x + pts[0].x) / 2, (pts[n - 1].y + pts[0].y) / 2);
+            ctx.moveTo(first.x, first.y);
+            for (let i = 0; i < n; i++) {
+              const a = pts[i];
+              const b = pts[(i + 1) % n];
+              const m = map((a.x + b.x) / 2, (a.y + b.y) / 2);
+              const p = map(a.x, a.y);
+              ctx.quadraticCurveTo(p.x, p.y, m.x, m.y);
+            }
+            ctx.closePath();
+            return;
+          }
+          const p0 = map(pts[0].x, pts[0].y);
+          ctx.moveTo(p0.x, p0.y);
+          if (pts.length === 2) {
+            const p1 = map(pts[1].x, pts[1].y);
+            ctx.lineTo(p1.x, p1.y);
+            return;
+          }
+          for (let i = 1; i < pts.length - 1; i++) {
+            const a = pts[i];
+            const b = pts[i + 1];
+            const m = map((a.x + b.x) / 2, (a.y + b.y) / 2);
+            const p = map(a.x, a.y);
+            ctx.quadraticCurveTo(p.x, p.y, m.x, m.y);
+          }
+          const last = map(pts[pts.length - 1].x, pts[pts.length - 1].y);
+          ctx.lineTo(last.x, last.y);
+        };
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        // A soft paper halo keeps the line clear on any fill colour.
+        ctx.strokeStyle = col.paper;
+        ctx.globalAlpha = 0.82;
+        ctx.lineWidth = 5.5;
+        ctx.beginPath();
+        for (const path of paths) traceStrokePath(path);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = col.accent;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        for (const path of paths) traceStrokePath(path);
+        ctx.stroke();
+        ctx.fillStyle = col.accent;
+        for (const path of paths) {
+          if (path.points.length !== 1) continue;
+          const p = map(path.points[0].x, path.points[0].y);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.font = '11px system-ui, -apple-system, "Segoe UI", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText('Center stroke', left + 12, top + 10 + (refGhostDrawn ? 16 : 0));
+        ctx.restore();
+      }
     }
 
     // Shape preview while dragging.
@@ -5475,6 +5687,7 @@
     $('insp-x').textContent = String(font.xHeight);
     $('insp-desc').textContent = String(font.descender);
     $('project-name').textContent = font.family;
+    document.title = (font.family || 'Untitled font') + ' — FontCraft';
     $('status-mid').textContent = (font.family || 'Untitled font') + ' · ' + font.style + ' · ' + font.unitsPerEm + ' upm';
     updateCategories();
     updateSourceBlock();
@@ -5511,6 +5724,11 @@
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
     $('shape-kind').value = state.shape;
+    const strokeBtn = $('stroke-btn');
+    if (strokeBtn) {
+      strokeBtn.classList.toggle('active', state.showStroke);
+      strokeBtn.setAttribute('aria-pressed', state.showStroke ? 'true' : 'false');
+    }
     applyCursor();
     if (!statusTimer) setStatus(toolHint());
   }
@@ -5521,6 +5739,7 @@
   }
 
   function refresh() {
+    strokeVersion++;
     renderGrid();
     updateInspector();
     updateInspectorTrace();
@@ -8339,6 +8558,23 @@
   $('zoom-in').addEventListener('click', function () { zoomBy(1); });
   $('zoom-pct').addEventListener('click', fitView);
   $('zoom-fit').addEventListener('click', fitView);
+  $('zoom-slider').addEventListener('input', function () {
+    setZoom(Number($('zoom-slider').value) / 100);
+  });
+  // Build 27: center stroke, ribbon and the Windows 11 window controls.
+  $('stroke-btn').addEventListener('click', toggleStroke);
+  $('ribbon-collapse').addEventListener('click', toggleRibbon);
+  $('win-min').addEventListener('click', function () { setWindowState('min'); });
+  $('win-max').addEventListener('click', toggleMaximize);
+  $('win-close').addEventListener('click', function () { setWindowState('closed'); });
+  $('task-app').addEventListener('click', function () { setWindowState('open'); });
+  $('desk-icon').addEventListener('click', function () { setWindowState('open'); });
+  $('titlebar').addEventListener('dblclick', function (e) {
+    if (e.target && e.target.closest && e.target.closest('button, input, select, a, kbd')) return;
+    toggleMaximize();
+  });
+  document.addEventListener('fullscreenchange', updateMaxButton);
+  setInterval(updateClock, 20000);
   $('reverse-btn').addEventListener('click', reverseOutline);
   $('merge-btn').addEventListener('click', mergeOutlines);
   $('craft-tab-btn').addEventListener('click', function () { setTab('craft'); });
@@ -8494,6 +8730,11 @@
       fitView();
       return;
     }
+    if (mod && key === 'f1') {
+      e.preventDefault();
+      toggleRibbon();
+      return;
+    }
     if (e.key === ' ' && !typing && !mod && !e.altKey && !dialogOpen && tag !== 'button') {
       e.preventDefault();
       if (!spaceDown) { spaceDown = true; applyCursor(); }
@@ -8512,6 +8753,7 @@
     }
     if (key === 'f') { fitView(); return; }
     if (key === 'g') { toggleGrid(); return; }
+    if (key === 's') { toggleStroke(); return; }
     if (key === 'v') setTool('select');
     else if (key === 'p') setTool('pen');
     else if (key === 'c') setTool(e.shiftKey ? 'convert' : 'curve');
@@ -8591,6 +8833,9 @@
   buildMenubar();
   const hadSaved = loadSaved();
   syncMenuChecks();
+  applyRibbon();
+  updateClock();
+  updateMaxButton();
   loadLibraryPrefs();
   loadBackups();
   loadOrganize();

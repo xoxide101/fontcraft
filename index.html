@@ -7,24 +7,40 @@
 <meta name="description" content="FontCraft is an offline font studio in the browser: import TTF and OTF fonts, edit vector outlines, and export real TrueType fonts.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c2185b'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='20' font-weight='700' text-anchor='middle' fill='%23fff'%3EA%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/fontcraft.css?v=24">
+<link rel="stylesheet" href="css/fontcraft.css?v=26">
 </head>
 <body>
 <div class="drop-overlay" id="drop-overlay" hidden aria-hidden="true"><div class="drop-box">Drop a font or a FontCraft project to open it</div></div>
+<div class="desktop" id="desktop" hidden>
+  <p class="desktop-hint" id="desktop-hint">FontCraft is closed. Click the FontCraft icon to open it again.</p>
+  <button class="desk-icon" type="button" id="desk-icon" title="Open FontCraft" hidden><span class="mark" aria-hidden="true">A</span><span>FontCraft</span></button>
+  <div class="taskbar">
+    <button class="task-app" type="button" id="task-app" title="FontCraft"><span class="mark task-mark" aria-hidden="true">A</span><span>FontCraft</span></button>
+    <span class="task-spacer"></span>
+    <span class="task-clock" id="task-clock">12:00 PM</span>
+  </div>
+</div>
 <div class="app" id="app">
-  <header class="topbar">
+  <header class="topbar" id="titlebar">
     <div class="brand">
       <span class="mark" aria-hidden="true">A</span>
-      <div class="brand-text">
-        <h1>FontCraft</h1>
-        <p>Font studio</p>
-      </div>
+      <h1>FontCraft</h1>
     </div>
+    <span class="title-sep" aria-hidden="true">—</span>
     <div class="project-name" id="project-name" title="The font project in this browser">Untitled font</div>
     <div class="top-actions">
-      <button class="btn top-cmd" type="button" id="palette-btn" title="Command palette (Ctrl+K): type to find and run any command or theme">Commands <kbd>Ctrl K</kbd></button>
+      <button class="btn top-cmd" type="button" id="palette-btn" title="Command palette (Ctrl+K): type to find and run any command or theme">
+        <svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true" focusable="false"><circle cx="8.6" cy="8.6" r="5.4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m12.8 12.8 4 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        <span>Search commands</span>
+        <kbd>Ctrl K</kbd>
+      </button>
       <span class="pill" title="No internet link is needed. The project stays in this browser.">Works offline</span>
-      <span class="build-badge" title="The build number from build.json">FontCraft <b id="build-name">v1</b><span id="build-rev"> · Build 26</span></span>
+      <span class="build-badge" title="The build number from build.json">FontCraft <b id="build-name">v1</b><span id="build-rev"> · Build 27</span></span>
+      <div class="win-controls" role="group" aria-label="Window">
+        <button class="wctl" type="button" id="win-min" title="Minimize" aria-label="Minimize"><svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M0 5h10" stroke="currentColor" stroke-width="1"/></svg></button>
+        <button class="wctl" type="button" id="win-max" title="Maximize" aria-label="Maximize"><svg class="ico-max" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1"/></svg><svg class="ico-restore" viewBox="0 0 10 10" aria-hidden="true" focusable="false" hidden><path d="M2.5 0.5h7v7" fill="none" stroke="currentColor" stroke-width="1"/><rect x="0.5" y="2.5" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1"/></svg></button>
+        <button class="wctl wctl-close" type="button" id="win-close" title="Close" aria-label="Close"><svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M0.5 0.5l9 9M9.5 0.5l-9 9" stroke="currentColor" stroke-width="1"/></svg></button>
+      </div>
     </div>
   </header>
 
@@ -65,6 +81,7 @@
         <option value="ellipse">Ellipse</option>
       </select>
       <button class="btn" type="button" data-tool="erase" aria-pressed="false" title="Remove a point or a whole shape (E)">Erase</button>
+      <button class="btn" type="button" id="stroke-btn" aria-pressed="true" title="Show or hide the center stroke line: a smooth line through the middle of every stroke of this character (S)">Center stroke</button>
     </div>
     <div class="ribbon-group">
       <span class="ribbon-label">Element</span>
@@ -82,6 +99,7 @@
       <button class="btn" type="button" id="export-ufo-btn" title="Write a UFO (Unified Font Object) package (.ufo.zip) for FontForge and other font editors (FontForge Edit Many Formats: UFO)">UFO</button>
       <button class="btn" type="button" id="send-btn" title="Use the font in the Craft apps: copy it to the Craft Fonts store, or download a package for the craft-fonts repository">Send to Craft Fonts…</button>
     </div>
+    <button class="ribbon-collapse" type="button" id="ribbon-collapse" title="Collapse the ribbon (Ctrl+F1)" aria-label="Collapse the ribbon" aria-expanded="true"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="m3.5 10 4.5-4.5 4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   </nav>
 
   <div class="infoline" role="status" aria-live="polite">
@@ -217,12 +235,13 @@
     <span class="status-glyph" id="status-glyph">Character A · U+0041 · A · advance 600</span>
     <span class="status-mid" id="status-mid">Your font stays in this browser.</span>
     <div class="zoom-group" role="group" aria-label="Scale">
+      <input class="zoom-range" id="zoom-slider" type="range" min="25" max="800" step="1" value="100" aria-label="Scale" title="Scale: 25% to 800%">
       <button class="zbtn" type="button" id="zoom-out" title="Zoom out (Ctrl+−)" aria-label="Zoom out">−</button>
       <button class="zbtn zpct" type="button" id="zoom-pct" title="Scale: click to fit (100%)" aria-label="Scale: click to fit">100%</button>
       <button class="zbtn" type="button" id="zoom-in" title="Zoom in (Ctrl++)" aria-label="Zoom in">+</button>
       <button class="zbtn zfit" type="button" id="zoom-fit" title="Fit the glyph box on screen (F)" aria-label="Fit the glyph box on screen">Fit</button>
     </div>
-    <span id="status-build">Build 26</span>
+    <span id="status-build">Build 27</span>
   </footer>
 </div>
 
@@ -240,6 +259,8 @@
         <tr><td><kbd>Del</kbd> / <kbd>Backspace</kbd></td><td>Remove the picked point</td></tr>
         <tr><td>Drag a shape or its anchor</td><td>Select moves the whole shape (the diamond in the middle of a shape is its anchor); drag a smooth point and its handles follow</td></tr>
         <tr><td><kbd>G</kbd></td><td>Show or hide the grid reference</td></tr>
+        <tr><td><kbd>S</kbd></td><td>Show or hide the center stroke line: a smooth line through the middle of the character’s strokes</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>F1</kbd></td><td>Collapse or show the ribbon</td></tr>
         <tr><td>Double-click a cell</td><td>Copy its character (right-click a cell copies character, code point, HTML entity or glyph name)</td></tr>
         <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Undo</td></tr>
         <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>Redo</td></tr>
@@ -264,8 +285,8 @@
 <dialog class="dialog" id="about-dialog" aria-labelledby="about-title">
   <form method="dialog">
     <h2 id="about-title">FontCraft</h2>
-    <p class="hint">An offline font studio and creation tool. Import <code>.ttf</code>, <code>.otf</code>, <code>.ttc</code> and <code>.otc</code> collections, <code>.woff</code> and <code>.woff2</code> fonts, draw outlines with the Pen, Curve and point tools, trace a picture into outlines, set spacing and kerning by eye (with auto-spacing help), preview the font in words and at sizes, export <code>.ttf</code>, <code>.woff</code> and <code>.woff2</code> fonts with OpenType <code>GPOS</code> kerning, and send it to the Craft Fonts store. Like ZFontManager, it has a command palette (<kbd>Ctrl</kbd>+<kbd>K</kbd>), a specimen sheet PNG export, a character map, and an accent colour and interface font for the chosen theme; it also keeps <b>tags</b>, a <b>favorite</b> star and <b>notes</b> on each font family with Export and Import of that data, compares two to four fonts side by side, and copies a font name from Font properties. Like Font Manager, it sorts this font into <b>Categories</b> (Weight, Width, Slant, Spacing), lists its metadata in <b>Font properties</b>, names the <b>licence type</b>, shows the extra facts of an imported font (copyright, description, vendor, URLs, embedding, family kind), and filters and searches the character map by language, character, code point or glyph name. Like Typestash, it has <b>preview presets</b> with script samples, a <b>Scripts</b> coverage list, and glyph details in the character map. Like FontWizard, it keeps <b>Backups</b> of the project, runs preflight <b>Checks</b> before export, and copies characters from the source font into the project. The <b>Library…</b> dialog lists the fonts and emoji packs of the FontLib library (used by the FontCraft app for Android) with previews and downloads; a font opens for editing. The project stays in this browser.</p>
-    <p class="about-build" id="about-build">Build 26</p>
+    <p class="hint">An offline font studio and creation tool. Import <code>.ttf</code>, <code>.otf</code>, <code>.ttc</code> and <code>.otc</code> collections, <code>.woff</code> and <code>.woff2</code> fonts, draw outlines with the Pen, Curve and point tools, trace a picture into outlines, set spacing and kerning by eye (with auto-spacing help), preview the font in words and at sizes, export <code>.ttf</code>, <code>.woff</code> and <code>.woff2</code> fonts with OpenType <code>GPOS</code> kerning, and send it to the Craft Fonts store. Like ZFontManager, it has a command palette (<kbd>Ctrl</kbd>+<kbd>K</kbd>), a specimen sheet PNG export, a character map, and an accent colour and interface font for the chosen theme; it also keeps <b>tags</b>, a <b>favorite</b> star and <b>notes</b> on each font family with Export and Import of that data, compares two to four fonts side by side, and copies a font name from Font properties. Like Font Manager, it sorts this font into <b>Categories</b> (Weight, Width, Slant, Spacing), lists its metadata in <b>Font properties</b>, names the <b>licence type</b>, shows the extra facts of an imported font (copyright, description, vendor, URLs, embedding, family kind), and filters and searches the character map by language, character, code point or glyph name. Like Typestash, it has <b>preview presets</b> with script samples, a <b>Scripts</b> coverage list, and glyph details in the character map. It looks and works like a Windows 11 app: a title bar with window controls (minimize to the desktop and taskbar, maximize in full screen, close and reopen from the desktop icon), a collapsible ribbon and a zoom slider. Every character can show a <b>center stroke line</b>: a smooth line through the middle of its strokes (View › Center stroke line, <kbd>S</kbd>). Like FontWizard, it keeps <b>Backups</b> of the project, runs preflight <b>Checks</b> before export, and copies characters from the source font into the project. The <b>Library…</b> dialog lists the fonts and emoji packs of the FontLib library (used by the FontCraft app for Android) with previews and downloads; a font opens for editing. The project stays in this browser.</p>
+    <p class="about-build" id="about-build">Build 27</p>
     <p class="hint">Fonts for the Craft apps live in <code>xoxide101/craft-fonts</code>. The plan is in <code>docs/SPEC.md</code>.</p>
     <menu><button class="btn" value="close">Close</button></menu>
   </form>
@@ -830,6 +851,7 @@
 <script src="js/builtin.js?v=23"></script>
 <script src="js/unicode.js?v=24"></script>
 <script src="js/imgfont.js?v=24"></script>
-<script src="js/app.js?v=28"></script>
+<script src="js/stroke.js?v=27"></script>
+<script src="js/app.js?v=29"></script>
 </body>
 </html>

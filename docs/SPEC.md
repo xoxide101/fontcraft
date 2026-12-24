@@ -361,7 +361,7 @@ glyphs appended).
 
 ## 4. The studio
 
-- **Top bar:** logo, project name, **Works offline** pill (muted, Build 26), build badge (`v1 · Build N`, the same build number as the bottom bar).
+- **Top bar (title bar, Build 27):** the FontCraft mark, `FontCraft — <project>` (the browser tab title is `<project> — FontCraft`), a search-style **Search commands** button (`#palette-btn`, opens the command palette, Ctrl+K), the **Works offline** pill (muted, Build 26), the build badge (`FontCraft v1 · Build N`, the same build number as the bottom bar) and the window controls − □ × in Windows 11 style: **Minimize** (`#win-min`) shows the desktop shell (`#desktop`: wallpaper, a taskbar with the FontCraft button and a clock, a hint); **Maximize** (`#win-max`) and a double-click on the title bar switch the browser to full screen and back (Fullscreen API, the button reads `Restore down` while full screen); **Close** (`#win-close`) shows the desktop with the FontCraft icon (`#desk-icon`). One click on the taskbar button or the icon opens the window again; the project is saved when the window goes away. Narrow screens keep the title bar on one line (search label, pill and badge step aside). Light and dark themes use Windows 11 colours and the Segoe UI font first (Build 27).
 - **Menu bar:** File (Start screen…, New font, Open…, Save, Import font…,
   Craft Fonts, Font library…, Import picture…, Export TTF, Export WOFF, Export
   WOFF2, Send to Craft Fonts…), Edit (Undo, Redo,
@@ -370,8 +370,8 @@ glyphs appended).
   Subtract, Intersect, Exclude, Simplify outline, Flip horizontal, Flip
   vertical, Rotate 90° clockwise, Spacing and kerning…), Element (Transform…,
   Add extrema, Cleanup glyph, Correct direction, Validate font…), View
-  (Zoom in, Zoom
-  out, Fit glyph, Characters tab,
+  (Zoom in, Zoom out, Fit glyph, Ribbon (Build 27, Ctrl+F1), Center stroke
+  line (Build 27, S, ✓ when on), Grid reference (Build 23, G), Characters tab,
   Craft Fonts tab, Find a character, Preview…, Languages…, Appearance…), Tools
   (Select, Pen, Curve,
   Add point, Convert point, Delete point, Rectangle, Ellipse, Erase), Help
@@ -382,8 +382,12 @@ glyphs appended).
   import picture, Languages…), Font (import font, Craft Fonts, Library…, Preview…,
   Spacing…), Draw
   (select, pen, curve, add point, convert, delete point, shape with kind,
-  eraser), Element (Transform…, Add extrema, Cleanup, Direction, Validate…),
-  Export (TTF, WOFF, WOFF2, Send to Craft Fonts…). The ribbon wraps onto more rows on narrow screens, and
+  eraser, Center stroke (Build 27, toggles the center stroke line)), Element
+  (Transform…, Add extrema, Cleanup, Direction, Validate…), Export (TTF,
+  WOFF, WOFF2, Send to Craft Fonts…). A chevron at the right end
+  (`#ribbon-collapse`, Build 27) collapses the ribbon to a thin strip and
+  brings it back, as does `Ctrl+F1` or View › Ribbon; the state is saved as
+  `ribbon`. The ribbon wraps onto more rows on narrow screens, and
   a group wraps its own buttons when it alone is wider than the screen.
 - **Status line (under the ribbon):** the tool hint and short messages:
   imports, export result, errors.
@@ -405,7 +409,11 @@ glyphs appended).
   and hit-testable; Fit (F, Ctrl+0) returns to 100% with the box centred.
   A picture guide shows dimmed behind the picked character; the trace preview
   draws as dashed lines; handle lines join each control point to its on-curve
-  neighbours.
+  neighbours. **Center stroke line (Build 27, on by default):** a smooth
+  accent line, with a paper halo and the label `Center stroke` at the top
+  left, runs through the middle of every stroke of the picked character
+  (`js/stroke.js`; see item 42). It hides while a drag changes the outlines.
+  The bottom bar has a zoom slider (25%–800%) next to the scale controls.
 - **Right panel — Inspector:** the picked glyph (character, codepoint, name,
   advance, outline count, side bearings), **Reverse outline**, **Remove
   overlap**, **Subtract**, **Intersect**, **Exclude**, **Simplify**, **Flip
@@ -416,7 +424,8 @@ glyphs appended).
   live counts, Trace).
 - **Bottom bar:** the picked glyph readout (character, code point, name,
   advance, shapes, points), the font summary (family, style, units per em),
-  the scale controls (−, percent readout, +, Fit) and the build label.
+  the scale controls (zoom slider 25%–800%, −, percent readout, +, Fit) and the
+  build label.
 - **Dialogs:** Keyboard shortcuts (?), About FontCraft (version and build),
   **Preview…** (Build 5): **Tester** (sample text, 8–120 pt, left/center/right,
   Guides for cap height, x-height and baseline), **Waterfall** (the sample at
@@ -1028,6 +1037,8 @@ Built in Builds 2–10 (marked ✓); the rest come in later builds.
     panel names it.
 
 41. ✓ **Clearer chrome (Build 26):** the character list headings show the labels as written — `A–Z`, `a–z`, `0–9`, `Punctuation`, `More in this font (N)` — with no uppercase transform, so the lowercase group no longer reads `A–Z`. The top-right badge shows the build number (`FontCraft v1 · Build 26`) like the bottom bar and the About dialog, not the revision. The top-right pill reads **Works offline** (it means the app needs no internet link) and uses muted text on the panel color with a thin border, not the accent pink.
+
+42. ✓ **Windows 11 look, window controls and center stroke line (Build 27):** the top bar is a title bar (mark, `FontCraft — <project>`, **Search commands** button, pill, `FontCraft v1 · Build 27`, − □ ×) and the light and dark themes use Windows 11 colours, the Segoe UI font stack first, 4–8 px corners and soft accent toggles. Minimize shows a desktop with a taskbar (FontCraft button, clock); Close shows the desktop icon; Maximize or a title-bar double-click goes full screen and back (Fullscreen API). The ribbon collapses with `#ribbon-collapse` or `Ctrl+F1` (View › Ribbon, saved `ribbon`), and the bottom bar has a zoom slider from 25% to 800%. **Center stroke line** (`js/stroke.js`, `FontCraftStroke`): every glyph with outlines shows a smooth line through the middle of each stroke, in the accent colour with a paper halo and the `Center stroke` label; on by default (`stroke`), toggled by the ribbon **Center stroke** button, View › Center stroke line or `S`, with a flash giving the line count and total length in font units. The filled outlines are rasterized into a grid with the nonzero rule, thinned (Zhang-Suen), corner spurs shorter than 1.15 × the local half stroke width are pruned, chains are traced, open ends are extended to the fill edge, and each line is simplified, smoothed (Chaikin ×2) and rounded to whole font units, longest first; a dot is a one-point path drawn as a dot. A glyph with no outlines shows nothing. Lines are cached per glyph until the outlines change and hidden while a glyph-changing drag runs. No monoline (stroke-outline) conversion is added: the line is a view of the outlines.
 
 ## 6. Export
 

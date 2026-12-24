@@ -1,17 +1,17 @@
 /* FontCraft — one stylesheet, no build step. Tokens follow the PressCraft studio base. */
 
 :root {
-  --bg: #f4f1ea;
-  --panel: #fffdf8;
-  --panel-2: #f3efe6;
-  --line: #ddd5c6;
-  --fg: #23201b;
-  --muted: #6f675b;
-  --accent: #c2185b;
+  --bg: #f3f3f3;
+  --panel: #fbfbfb;
+  --panel-2: #f2f2f2;
+  --line: #e0e0e0;
+  --fg: #1b1b1b;
+  --muted: #5d5d5d;
+  --accent: #0067c0;
   --accent-ink: #ffffff;
-  --accent-soft: #c2185b1f;
-  --desk: #e6e0d4;
-  --font-ui: "Instrument Sans", system-ui, "Segoe UI", sans-serif;
+  --accent-soft: #0067c01f;
+  --desk: #e9edf2;
+  --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, "Noto Sans", "Instrument Sans", sans-serif;
   color-scheme: light;
 }
 
@@ -21,23 +21,23 @@
  * script off) the system light or dark setting decides, as before. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    --bg: #1d1b18;
-    --panel: #26231f;
-    --panel-2: #2f2b26;
-    --line: #403a32;
-    --fg: #f1ece3;
-    --muted: #b0a696;
-    --desk: #161412;
-    --accent: #ff5c9a;
-    --accent-ink: #1d1b18;
-    --accent-soft: #ff5c9a26;
+    --bg: #202020;
+    --panel: #2b2b2b;
+    --panel-2: #333333;
+    --line: #454545;
+    --fg: #f3f3f3;
+    --muted: #b5b5b5;
+    --desk: #1b1d21;
+    --accent: #60cdff;
+    --accent-ink: #0a0a0a;
+    --accent-soft: #60cdff26;
     color-scheme: dark;
   }
 }
 
 :root[data-theme="dark"] {
-  --bg: #1d1b18; --panel: #26231f; --panel-2: #2f2b26; --line: #403a32; --fg: #f1ece3;
-  --muted: #b0a696; --desk: #161412; --accent: #ff5c9a; --accent-ink: #1d1b18; --accent-soft: #ff5c9a26;
+  --bg: #202020; --panel: #2b2b2b; --panel-2: #333333; --line: #454545; --fg: #f3f3f3;
+  --muted: #b5b5b5; --desk: #1b1d21; --accent: #60cdff; --accent-ink: #0a0a0a; --accent-soft: #60cdff26;
   color-scheme: dark;
 }
 :root[data-theme="solarized"] {
@@ -1264,4 +1264,143 @@ select.btn { padding: 4px 6px; }
 @media (max-width: 640px) {
   .imgfont-row { grid-template-columns: 44px minmax(0, 1fr) 84px; }
   .imgfont-note { grid-column: 1 / -1; }
+}
+
+/* ------------------------------------------------- Build 27: Windows 11 look */
+
+* { scrollbar-width: thin; }
+
+/* Title bar: icon, "FontCraft — Project", search-style command box, the
+   offline pill and build badge, and the window controls at the right. */
+.topbar {
+  height: 40px;
+  padding: 0 0 0 10px;
+  gap: 8px;
+  background: linear-gradient(180deg, var(--panel) 0%, var(--panel-2) 100%);
+  border-bottom: 1px solid var(--line);
+}
+.brand { gap: 8px; }
+.brand .mark { width: 22px; height: 22px; border-radius: 5px; font-size: 13px; }
+.brand h1 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0; }
+.title-sep { color: var(--muted); flex: none; }
+.project-name {
+  padding: 0; border: 0; border-radius: 3px; background: none;
+  font-size: 13px; font-weight: 400; color: var(--muted);
+}
+.top-actions { align-self: stretch; gap: 6px; }
+.top-cmd {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 28px; padding: 0 7px 0 9px; border-radius: 5px;
+  background: var(--panel); border: 1px solid var(--line);
+  color: var(--muted); font-size: 12px; font-weight: 400;
+}
+.top-cmd:hover:not(:disabled) { border-color: var(--line); background: var(--panel-2); color: var(--fg); }
+.top-cmd svg { flex: none; }
+.top-cmd kbd {
+  margin-left: 4px; padding: 1px 4px; border: 1px solid var(--line); border-radius: 3px;
+  background: var(--panel-2); font: 10.5px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--muted);
+}
+.pill, .build-badge { border-radius: 5px; }
+.win-controls { display: flex; align-self: stretch; gap: 0; margin-left: 2px; }
+.wctl {
+  width: 44px; height: 100%; border: 0; border-radius: 0; padding: 0;
+  background: transparent; color: var(--fg); display: grid; place-items: center; cursor: pointer;
+}
+.wctl svg { width: 10px; height: 10px; display: block; }
+.wctl:hover { background: var(--accent-soft); }
+.wctl-close:hover { background: #c42b1c; color: #ffffff; }
+.wctl:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* Menus, ribbon and Fluent-style buttons. */
+.menubar { padding: 2px 8px; gap: 0; }
+.mb-trigger { border-radius: 4px; padding: 4px 10px; }
+.mb-trigger:hover, .mb-menu[open] > .mb-trigger { background: var(--panel-2); color: var(--fg); }
+.mb-dropdown { border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22); }
+.mb-item { border-radius: 4px; }
+.mb-item:hover:not(:disabled) { background: var(--panel-2); color: var(--fg); }
+.ribbon { position: relative; align-items: center; background: var(--panel); padding: 4px 8px; gap: 2px 0; }
+.ribbon-group { align-items: center; padding: 2px 8px; gap: 4px; }
+.ribbon-label { text-transform: none; letter-spacing: 0.01em; font-size: 11px; margin-right: 2px; }
+.ribbon-collapse {
+  margin-left: auto; align-self: stretch; width: 24px; flex: none; display: grid; place-items: center;
+  border: 1px solid transparent; border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer; padding: 0;
+}
+.ribbon-collapse:hover { background: var(--panel-2); color: var(--fg); }
+.ribbon-collapse:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ribbon-collapse svg { transition: transform 0.12s ease; }
+.ribbon.collapsed .ribbon-group { display: none; }
+.ribbon.collapsed { padding: 2px 8px; }
+.ribbon.collapsed .ribbon-collapse { align-self: center; height: 22px; }
+.ribbon.collapsed .ribbon-collapse svg { transform: rotate(180deg); }
+.btn { border-radius: 4px; padding: 4px 9px; background: var(--panel); }
+.btn:hover:not(:disabled) { background: var(--panel-2); border-color: var(--line); color: var(--fg); }
+.btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.btn.active:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); filter: brightness(1.08); }
+
+/* Studio surfaces. */
+.desk { background: radial-gradient(120% 100% at 12% 0%, var(--panel) 0%, var(--desk) 55%, var(--bg) 100%); }
+.insp-block { border-radius: 6px; }
+.field input, .field-select { border-radius: 4px; }
+.glyph-cell { border-radius: 4px; }
+.search { border-radius: 4px; background: var(--panel-2); }
+.dialog { border-radius: 8px; }
+.ctx-menu { border-radius: 8px; }
+.start-card { border-radius: 6px; }
+.default-row { border-radius: 6px; }
+.zoom-range { width: 104px; height: 16px; margin: 0 2px 0 4px; accent-color: var(--accent); cursor: pointer; }
+@media (max-width: 1040px) { .zoom-range { width: 64px; } }
+
+/* Desktop shell: what is left when the window is minimized or closed. */
+.desktop {
+  position: fixed; inset: 0; z-index: 500; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(120% 100% at 20% 10%, #2b5a8d 0%, #14395f 45%, #0b2340 100%);
+  color: #ffffff;
+}
+.desktop::before {
+  content: ''; position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%;
+  top: -22vmax; left: -12vmax; pointer-events: none;
+  background: radial-gradient(circle, rgba(120, 190, 255, 0.38), transparent 62%);
+}
+.desktop-hint {
+  position: relative; margin: 0; padding: 6px 14px; border-radius: 6px;
+  background: rgba(0, 0, 0, 0.28); font-size: 13px;
+}
+.desk-icon {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  margin-top: 18px; padding: 10px 14px; border: 1px solid transparent; border-radius: 6px;
+  background: transparent; color: #ffffff; cursor: pointer; font-size: 12px;
+}
+.desk-icon:hover, .desk-icon:focus-visible { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.3); outline: none; }
+.desk-icon .mark { width: 42px; height: 42px; font-size: 24px; border-radius: 9px; }
+.taskbar {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 46px;
+  display: flex; align-items: center; gap: 6px; padding: 0 12px;
+  background: rgba(32, 32, 32, 0.72); border-top: 1px solid rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+.task-app {
+  display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px 0 8px;
+  border: 0; border-radius: 5px; background: rgba(255, 255, 255, 0.12); color: #ffffff;
+  font-size: 12px; cursor: pointer; box-shadow: inset 0 -2px 0 #60cdff;
+}
+.task-app:hover { background: rgba(255, 255, 255, 0.22); }
+.task-app:focus-visible { outline: 2px solid #ffffff; outline-offset: 1px; }
+.task-mark { width: 22px; height: 22px; font-size: 13px; border-radius: 5px; }
+.task-spacer { flex: 1 1 auto; }
+.task-clock { font-size: 12px; text-align: right; line-height: 1.2; font-variant-numeric: tabular-nums; }
+
+/* Build 27: the title bar stays one line on narrow screens: the search box
+   drops its label, then the offline pill and build badge step aside. */
+@media (max-width: 900px) {
+  .top-cmd span { display: none; }
+  .pill { display: none; }
+}
+@media (max-width: 700px) {
+  .topbar { flex-wrap: nowrap; }
+  .top-actions { flex-wrap: nowrap; margin-left: auto; }
+  .project-name { max-width: 30vw; }
+  .build-badge { display: none; }
 }

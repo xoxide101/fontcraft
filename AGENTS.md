@@ -70,6 +70,7 @@ cut into cells) live in `js/unicode.js`, `js/imgfont.js`, `js/model.js` and
 `js/app.js`. The tracer stays in `js/trace.js`.
 Image to font opens from the ribbon (#imgfont-btn), the start screen (#start-imgfont) and File (Build 25), all through openImgFont.
 Build 26 (UI details): `.glyph-group h3` has no uppercase transform, so the lowercase group reads `a–z`; `loadBuild` sets `#build-rev` to ` · Build N` (the same number as `#status-build`); the top pill reads `Works offline` in muted colors.
+Build 27 (Windows 11 look, window controls and the center stroke line): `js/stroke.js` (`FontCraftStroke`: `skeleton(contours, { resolution })`, `stats(paths)`, `pathLength(points, closed)`) draws a smooth center line through the middle of every stroke of a glyph — nonzero fill raster, Zhang-Suen thinning, spur pruning, endpoint extension to the fill edge, RDP + Chaikin ×2 + RDP, whole font units. `js/app.js` (`?v=29`) draws it in the accent colour with a paper halo and the label `Center stroke` under the shape preview (`state.showStroke`, saved as `stroke` in `fontcraft.ui.v1`; ribbon `#stroke-btn`, View › Center stroke line, `S`; hidden while a glyph-changing drag runs; `strokeCache` keyed by picked glyph and `strokeVersion`, bumped by `refresh()`). The top bar is a title bar (`#titlebar`: `.brand`, `h1`, `.title-sep`, `#project-name`, `#palette-btn`, `.pill`, `#build-rev`, `#win-min`, `#win-max`, `#win-close`); `setWindowState('min' | 'closed' | 'open')` hides `#app` and shows `#desktop` (`#task-app`, `#desk-icon`, `#task-clock`); `toggleMaximize` uses the Fullscreen API; the ribbon collapses with `#ribbon-collapse` or `Ctrl+F1` (`state.ribbonOpen`, saved as `ribbon`); `#zoom-slider` (25–800) sets the zoom; `updateInspector` sets `document.title` to `<family> — FontCraft`. The light and dark tokens are Windows 11 colours with the Segoe UI font stack first.
 This file is the short guide for an agent that changes code here. Read
 [docs/HANDOFF.md](docs/HANDOFF.md) first for the state and history. The
 product spec is [docs/SPEC.md](docs/SPEC.md); the module API is
@@ -87,6 +88,7 @@ from the root. There is no build step — plain HTML, CSS and classic JavaScript
     js/builtin/             built-in default font data (base64 TrueType, one script per style; loaded on demand)
     js/unicode.js           Unicode code points, codes, ranges and block list (Build 24)
     js/imgfont.js           picture file names to characters, plans and sheet cells (Build 24)
+    js/stroke.js            center stroke line of a glyph: skeleton, stats (Build 27)
     js/vendor/              vendored code (polygon clipper, Brotli encoder) — do not edit by hand
     test/*.test.js          node --test tests, one file per module
     docs/                   SPEC, HANDOFF, API-MAP, TTF-PLAN
@@ -117,7 +119,7 @@ from the root. There is no build step — plain HTML, CSS and classic JavaScript
              js/craft-fonts.js js/fontlib.js js/clean.js js/snap.js js/langs.js \
              js/palette.js js/specimen.js js/style.js js/classify.js js/scripts.js \
              js/backup.js js/preflight.js js/sourcecopy.js js/fontinfo.js js/cmfind.js js/organize.js js/compare.js js/pairing.js js/appfont.js js/quicklook.js js/ufo.js js/category.js js/collection.js \
-             js/view.js js/woff.js \
+             js/view.js js/woff.js js/stroke.js \
              js/spacing.js js/zip.js js/starter.js js/send.js js/app.js; do node --check "$f"; done
     npm test
 
@@ -128,7 +130,7 @@ try the flow; in your report say what you checked and what you did not.
 ## Browser storage
 
 - localStorage `fontcraft.project.v1` — the open project (`serializeFont` JSON)
-- localStorage `fontcraft.ui.v1` — UI marks (`picked, tool, shape, tab, zoom, gridCols, trace`)
+- localStorage `fontcraft.ui.v1` — UI marks (`picked, tool, shape, tab, zoom, gridCols, grid, ref, stroke, ribbon, trace`)
 - localStorage `fontcraft.library.v1` — library source: `{ source: 'auto' | 'custom', url }`
 - localStorage `fontcraft.theme.v1` — colour theme id: `system` (default) or `light`, `dark`, `solarized`, `dracula`, `nord`, `gruvbox`, `one-dark`, `github`, `tokyo`, `catppuccin`, `rose-pine` (Build 19: the last four)
 - localStorage `fontcraft.appearance.v1` — accent colour and interface font: `{ accent: null | '#rrggbb', font: 'default' | 'serif' | 'mono' }` (Build 12)
@@ -136,6 +138,7 @@ try the flow; in your report say what you checked and what you did not.
 - localStorage `fontcraft.organize.v1` — organizer data: map of family → `{ favorite, tags, note, at }` (at most 12 tags of 24 characters, 1000 characters of notes) (Build 17)
 - localStorage `fontcraft.appfont.v1` — app font mapping: `{ app, category, weights, roles }` (Build 20)
 - No localStorage key (Build 21): QuickLook keeps its state and its `FontCraftLook<N>` `FontFace`s in memory
+- Build 27 adds no key: the center stroke line on/off (`stroke`) and the ribbon open/collapsed state (`ribbon`) ride in `fontcraft.ui.v1`; the window state (open, minimized, closed) stays in memory
 - No localStorage key (Build 23): the grid on/off (`grid`) and the reference font id (`ref`) ride in `fontcraft.ui.v1`; the built-in font bytes are scripts in `js/builtin/` (no setting, no download)
 - No localStorage key (Build 24): the Add characters and Image to font dialogs keep their lists in memory (`chars`, `imgfont` in `js/app.js`); new characters and converted glyphs are ordinary project glyphs. The model holds at most 4,096 glyphs.
 - No localStorage key (Build 22): a UFO import replaces the project like Open (it is saved at once as `fontcraft.project.v1`); UFO export has no setting
