@@ -110,7 +110,26 @@ site. `index.html` must stay at the repo root for Pages to find it.
   clipped, as in earlier builds; screenshot viewed at 150% (`tmp/app-b30.png`):
   ribbon Center stroke active with the Follow line select, flash text, plus
   drawn with 2 strokes, discs 1 and 2, badge and bottom bar `Build 30`.
-  LIVE30
+  Live check (signed-in browser tab on https://xoxide101.github.io/fontcraft/:
+  `?b30=1`, Riviera project, picked 😁 U+1F601, 1 shape · 32 points):
+  title `Riviera — FontCraft`, badge ` · Build 30`, bottom `Build 30`, about
+  `FontCraft v1 · Build 30`, 42 scripts, 0 modules, `js/stroke.js?v=31`,
+  `js/app.js?v=32`, `FontCraftStroke` loaded; `#stroke-line` options `True
+  shape` / `Follow line`, value `shape`, `#stroke-btn` pressed; select
+  `Follow line` → `Follow line on: 1 dot at the center of the filled
+  shape.`, canvas accent pixels 697 before, 669 in follow, 618 after `S`
+  (`Follow line off.`), 669 after `S` again, and the canvas label `Follow
+  line · writing order` visible; select `True shape` → `Center stroke line
+  on: 1 dot at the center of the filled shape.`; ui at the end `picked`
+  128513, `stroke` true, `line` `shape`, `ribbon` true, `zoom` 1 (the
+  Riviera project was not changed). Screenshot viewed: `tmp/live-b30.png`.
+  curl: `build.json` revision 31, build 30 after about 45 s; live
+  `index.html`, `js/stroke.js`, `js/app.js`, `js/curve.js`, `build.json`,
+  `docs/HANDOFF.md`, `test/stroke.test.js` sha256 match the repo.
+  Not checked in a browser this build: real Hack letters (e, 3, r) — the
+  Hack Regular bytes were not in the dev browser, so the Node contact
+  sheets and tests cover them; offline `file://`; browsers other than
+  Chromium; the follow line on user-drawn or imported fonts beyond Hack.
 - Build 29 check (lines trimmed where they meet; fresh JS, no code copied; 365
   tests pass = 348 + `stroke` 17): `npm test` 365 pass, 0 fail. `stroke` 17:
   A is 3 strokes (left diagonal from the left foot up to the apex, right
@@ -2401,6 +2420,8 @@ root git is a different repo: never stage or commit FontCraft there.
 | docs | `b7c40cf` | Build 28 row, the Build 28 checks (Node contact sheets, dev preview host, live check) and the docs for the pen strokes |
 | 29 | `278f57e` | Center stroke lines trimmed where they meet: `js/stroke.js` — candidate bridge clusters merge only when every arm at the merged node pairs straight through (`CROSS_PAIR` 2.6 rad: x, X, &, $, the waist of 8); a bridge that is part of one line (stem of a, arm of K, leg junction of k) stays a chain and is trimmed at each junction; `ARM_CELLS` 18; in a junction component a pointed corner joins only below `CROSS_TURN` 2.25 rad (flag of 1, corner of 4) and a sharper point trims both lines (apex of A: left diagonal, right diagonal, crossbar = 3 strokes); a straight stroke that ends at a corner node starts at its left end; results A 3, a 2 (bowl meets the stem at 2 points), K 3, k 3, y 2, 8 1 closed, & 2; `js/stroke.js` `?v=30` (`js/app.js` `?v=31`, CSS `?v=26`); tests 365 (`stroke` 17). |
 | docs | `fce1129` | Build 29 row, the Build 29 checks (Node diff and contact sheets, dev preview host, live check) and the docs for the trimmed lines |
+| 30 | `553f608` | Two center lines: true shape and follow for calligraphy. `js/stroke.js` (`?v=31`) takes `line: 'follow'` (default `'shape'`): corners in a junction part join from `FOLLOW_TURN` 1.65 rad and a stroke may return to the junction where it ends (e is one stroke 228,588 → 1068,139); a cusp (three-arm junction, dead-end arm ≤ 40 cells leaving opposite to two arms that leave together: the middle of 3) is written out to the filled edge and back in one stroke (3 is one stroke 194,1359 → 156,243, 3,576 units); a smooth stroke with a junction end and a free end starts at the junction end unless its free end is the top end (the shoulder of r starts at the stem); the true shape line is identical to Build 29 on all 72 Hack glyphs, follow differs on e, 3 and r only. `js/app.js` (`?v=32`): `state.strokeLine` saved as `line` in `fontcraft.ui.v1`, `strokeFor` key and `{ char, line }`, `setStrokeLine`, `strokeLabel`, `strokeOnFlash`, ribbon select `#stroke-line` (True shape / Follow line), View › `Line: true shape` / `Line: follow (calligraphy)`, label `Follow line · writing order`; tests 366 (`stroke` 18). |
+| docs | PENDINGDOCS | Build 30 row, the Build 30 checks (Node diff and contact sheets, dev preview host, live check) and the docs for the follow line |
 
 ## Docs index
 
