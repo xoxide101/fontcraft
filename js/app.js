@@ -546,8 +546,8 @@
         { label: 'Redo', keys: 'Ctrl+Shift+Z', cmd: 'redo', need: 'redo' },
         { sep: true },
         { label: 'Add characters…', cmd: 'add-char', hint: 'Add characters to the font: type them, or use codes and ranges like U+2700-U+27BF; any Unicode code point works' },
-        { label: 'Generate missing…', cmd: 'fillmiss', hint: 'Make drafts of missing accented letters, dotless i and similar letters (twelve Latin, Greek and Cyrillic sets) from the letters in this font: accept, edit or reject each one' },
-        { label: 'Make or redo a character…', cmd: 'fillone', hint: 'Build one character, missing or already in the font, from a template letter, a mark template and a direction: add or replace it' },
+        { label: 'Generate missing…', cmd: 'fillmiss', hint: 'Make drafts of missing accented letters, dotless i, similar letters, and punctuation and symbols (thirteen sets: punctuation, Latin, Greek and Cyrillic) from the letters in this font: accept, edit or reject each one' },
+        { label: 'Make or redo a character…', cmd: 'fillone', hint: 'Build one character, missing or already in the font: from a template letter, a mark template and a direction; punctuation and symbols are drawn from the stem, the dot of i and the letters of this font' },
         { label: 'Delete picked point', keys: 'Del', cmd: 'delete-point', need: 'selection' },
         { sep: true },
         { label: 'Copy outline', cmd: 'copy-outline', need: 'outline', hint: 'Copy the outlines of this glyph to paste into another glyph (Shift Copy and Paste between glyphs)' },
@@ -11667,8 +11667,12 @@
    * beside the base letter and adds the mark gap and mark size settings
    * (fmOpts, saved in fontcraft.ui.v1). The Make or redo a character dialog
    * (fillone) builds one character from a template letter, a mark template
-   * and a direction. */
+   * and a direction. Build 45 adds the punct set: punctuation and symbols
+   * drawn from the stem, the dot of i or j and the letters o, a, S, c, Y
+   * (js/fillmiss.js). */
   const fillmiss = { drafts: [], added: 0, preview: 0, sets: [] };
+  /* The letter each punctuation mark needs when the font has none to use. */
+  const PUNCT_NEEDS = { 0x24: 'S', 0x40: 'o and a', 0xa2: 'c', 0xa5: 'Y' };
   const fillone = { draft: null, cp: null, exists: false, msg: '' };
   const fmOpts = { gapPct: 3, scalePct: 100 };
 
@@ -11827,7 +11831,7 @@
     if (!plan.drafts.length) {
       if (plan.made > 0) text = 'No drafts: ' + fmFull() + '.';
       else if (plan.missing === 0) text = 'These character sets are complete in this font: nothing is missing.';
-      else text = 'No drafts from ' + plan.missing.toLocaleString('en-US') + ' missing characters: none has a base letter here, an i for dotless i, or a similar letter to copy.';
+      else text = 'No drafts from ' + plan.missing.toLocaleString('en-US') + ' missing characters: none can be built from the letters in this font.';
     } else {
       const n = plan.drafts.length;
       text = 'Made ' + n.toLocaleString('en-US') + (n === 1 ? ' draft' : ' drafts') + ' from the letters in this font. Accept the ones you want, or close to leave the font as it is.';
@@ -12053,7 +12057,7 @@
     }).join('');
     const tpl = $('fo-template');
     const mark = $('fo-mark');
-    if (tpl) tpl.innerHTML = '<option value="">Auto: the base letter of this character</option>' + html;
+    if (tpl) tpl.innerHTML = '<option value="">Auto: the base letter, or the font\'s stem for punctuation</option>' + html;
     if (mark) mark.innerHTML = '<option value="">Auto: the font\'s mark, else a drawn mark</option>' + html;
   }
 
@@ -12088,7 +12092,9 @@
     const label = charLabel(cp);
     if (!d) {
       const auto = FillMiss.defaultTemplate(view, cp);
-      if (tplVal === '') say('Nothing builds ' + label + ' by itself' + (auto === null ? ' (no base letter here)' : '') + '. Pick a Template character to copy it, or a direction to change the copy.');
+      const punct = FillMiss.isPunct(cp);
+      const need = punct && PUNCT_NEEDS[cp] ? ' (it needs the letter ' + PUNCT_NEEDS[cp] + ' in this font)' : (punct ? ' (it needs a letter it can use)' : (auto === null ? ' (no base letter here)' : ''));
+      if (tplVal === '') say('Nothing builds ' + label + ' by itself' + need + '. Pick a Template character to copy it, or a direction to change the copy.');
       else say('Could not build ' + label + ' from that template. Pick another template or direction.');
       return;
     }

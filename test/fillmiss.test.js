@@ -60,14 +60,15 @@ function baseFont() {
   ]);
 }
 
-test('FILLMISS: twelve sets, coverage counts the missing characters', function () {
-  assert.deepEqual(F.SETS.map(function (s) { return s.id; }), ['latin1', 'latinExtA', 'latinExtB', 'latinExtAdd', 'latinExtC', 'latinExtD', 'latinExtE', 'latinExtF', 'greek', 'greekExt', 'cyrillic', 'cyrSupp']);
-  assert.deepEqual(F.SETS.map(function (s) { return s.label; }), ['Latin-1 Supplement', 'Latin Extended-A', 'Latin Extended-B', 'Latin Extended Additional', 'Latin Extended-C', 'Latin Extended-D', 'Latin Extended-E', 'Latin Extended-F', 'Greek and Coptic', 'Greek Extended', 'Cyrillic', 'Cyrillic Supplement']);
+test('FILLMISS: thirteen sets, coverage counts the missing characters', function () {
+  assert.deepEqual(F.SETS.map(function (s) { return s.id; }), ['punct', 'latin1', 'latinExtA', 'latinExtB', 'latinExtAdd', 'latinExtC', 'latinExtD', 'latinExtE', 'latinExtF', 'greek', 'greekExt', 'cyrillic', 'cyrSupp']);
+  assert.deepEqual(F.SETS.map(function (s) { return s.label; }), ['Punctuation and symbols', 'Latin-1 Supplement', 'Latin Extended-A', 'Latin Extended-B', 'Latin Extended Additional', 'Latin Extended-C', 'Latin Extended-D', 'Latin Extended-E', 'Latin Extended-F', 'Greek and Coptic', 'Greek Extended', 'Cyrillic', 'Cyrillic Supplement']);
   const f = baseFont();
   const cov = F.coverage(f, ['latin1', 'latinExtA']);
   assert.deepEqual(cov[0], { id: 'latin1', label: 'Latin-1 Supplement', total: 96, missing: 96 });
   assert.deepEqual(cov[1], { id: 'latinExtA', label: 'Latin Extended-A', total: 128, missing: 128 });
   assert.deepEqual(F.coverage(f).map(function (c) { return [c.id, c.total, c.missing]; }), [
+    ['punct', 69, 69],
     ['latin1', 96, 96], ['latinExtA', 128, 128], ['latinExtB', 208, 208],
     ['latinExtAdd', 256, 256], ['latinExtC', 32, 32], ['latinExtD', 224, 224],
     ['latinExtE', 64, 64], ['latinExtF', 64, 64], ['greek', 144, 144],
@@ -77,16 +78,23 @@ test('FILLMISS: twelve sets, coverage counts the missing characters', function (
   f.glyphs.not = glyph(0xac, 'not', 500, []);
   assert.equal(F.coverage(f, ['latin1'])[0].missing, 95);
   assert.equal(F.missing(f, ['latin1']).indexOf(0xac), -1);
-  assert.equal(F.coverage(f).length, 12);
+  assert.equal(F.coverage(f).length, 13);
   assert.deepEqual(F.coverage(f, ['nope']), []);
   assert.deepEqual(F.coverage(f, []), []);
   assert.equal(F.coverage(null, ['latin1'])[0].missing, 96);
   assert.equal(F.missing(f, ['latin1']).length, 95);
   assert.equal(F.missing(f, ['latin1'])[0], 0xa0);
   assert.equal(F.missing(f, ['latin1']).pop(), 0xff);
-  // Every set's ranges: 1,776 characters in all.
-  assert.equal(F.coverage(f).reduce(function (s, c) { return s + c.total; }, 0), 1776);
-  assert.equal(F.missing(null).length, 1776);
+  // The punct set has 69 code points; with the twelve ranges: 1,845 in all.
+  // ¬ has a glyph here (no outline): 68 of the 69 are missing.
+  assert.equal(F.missing(f, ['punct']).length, 68);
+  // 16 marks are in Latin-1 and in punct (¡ ¢ ¥ ¦ ¨ « ¯ ° ± ´ · ¸ » ¿ × ÷):
+  // each counts once when both sets are chosen. ¬ has a glyph, so it is in
+  // neither missing list.
+  assert.equal(F.missing(f, ['latin1', 'punct']).length, 95 + 68 - 16);
+  assert.equal(F.coverage(f).reduce(function (s, c) { return s + c.total; }, 0), 1845);
+  // 17 marks are in both punct and latin1: 1,828 different characters in all.
+  assert.equal(F.missing(null).length, 1828);
   assert.equal(F.missing(f, ['latinExtAdd'])[0], 0x1e00);
   assert.equal(F.missing(f, ['greek']).pop(), 0x3ff);
   assert.equal(F.missing(f, ['cyrillic']).pop(), 0x4ff);
@@ -261,8 +269,14 @@ test('FILLMISS: the plan drafts only missing characters and respects the limit',
     assert.ok(cps.indexOf(cp) >= 0, 'draft for U+' + cp.toString(16));
   });
   // No rule for these: not drafted.
-  [0xa1, 0xa9, 0xb5, 0xbf, 0xd7, 0xdf, 0xf0, 0xf7, 0xfe, 0x17f].forEach(function (cp) {
+  [0xa9, 0xb5, 0xdf, 0xf0, 0xfe, 0x17f].forEach(function (cp) {
     assert.equal(cps.indexOf(cp), -1, 'no draft for U+' + cp.toString(16));
+  });
+  // Build 45: the punctuation rule drafts the signs of Latin-1 too (¡ ¿ × ÷).
+  [0xa1, 0xbf, 0xd7, 0xf7].forEach(function (cp) {
+    const d = all.drafts.find(function (x) { return x.cp === cp; });
+    assert.ok(d, 'draft for U+' + cp.toString(16));
+    assert.equal(d.method, 'punct');
   });
   const names = all.drafts.map(function (d) { return d.name; });
   assert.equal(new Set(names).size, names.length, 'draft names are unique');
@@ -272,7 +286,7 @@ test('FILLMISS: the plan drafts only missing characters and respects the limit',
     assert.ok(Number.isInteger(d.advance) && d.advance >= 0 && d.advance <= 16384);
     assert.ok(d.contours.length > 0 && d.contours.length <= 128);
     assert.ok(typeof d.note === 'string' && d.note.length > 10);
-    assert.ok(['composed', 'dotless', 'similar'].indexOf(d.method) >= 0);
+    assert.ok(['composed', 'dotless', 'similar', 'punct'].indexOf(d.method) >= 0);
   });
   // Limit: five drafts, the rest counted and left out.
   const five = F.plan(f, ['latin1', 'latinExtA'], { limit: 5 });
@@ -307,9 +321,15 @@ test('FILLMISS: a complete set gives no drafts; bad input is safe', function () 
   const counts = F.plan(f, ['latin1'], { limit: 0 });
   assert.ok(counts.made > 0);
   assert.equal(F.plan(null).drafts.length, 0);
-  assert.equal(F.plan(null).missing, 1776);
+  assert.equal(F.plan(null).missing, 1828);
   assert.equal(F.plan(null).made, 0);
-  assert.equal(F.plan({ glyphs: {} }, ['latin1']).drafts.length, 0);
+  // An empty font has no letters: only the 15 signs of Latin-1 that need no
+  // letter are drafted, from a drawn dot and the default stem width.
+  const bare = F.plan({ glyphs: {} }, ['latin1']);
+  assert.equal(bare.drafts.length, 15);
+  assert.equal(bare.made, 15);
+  assert.ok(bare.drafts.every(function (d) { return d.method === 'punct'; }));
+  assert.equal(F.plan({ glyphs: {} }, ['latinExtA']).drafts.length, 0);
   assert.equal(F.plan({ glyphs: {} }, ['latin1']).missing, 96);
   assert.equal(F.draft(null, 0xe9), null);
   assert.deepEqual(F.draft(f, 0xe9), F.draft(f, 0xe9));
@@ -490,10 +510,10 @@ test('FILLMISS: the horn sits at the right side near the top (Ơ, Ư)', function
 });
 
 test('FILLMISS: the draft cap covers every set; more sets in the plan', function () {
-  assert.ok(F.MAX_DRAFTS >= 1776, 'the cap never trims a full list');
+  assert.ok(F.MAX_DRAFTS >= 1845, 'the cap never trims a full list');
   const f = widerFont();
   const all = F.plan(f);
-  assert.equal(all.missing, 1776 - 6); // Α, Ι, ι, Е, И, У are in the sets and in the font
+  assert.equal(all.missing, 1828 - 6); // Α, Ι, ι, Е, И, У are in the sets and in the font
   assert.equal(all.drafts.length, all.made);
   assert.equal(all.leftOut, 0);
   const cps = all.drafts.map(function (d) { return d.cp; });
@@ -502,7 +522,7 @@ test('FILLMISS: the draft cap covers every set; more sets in the plan', function
   });
   const names = all.drafts.map(function (d) { return d.name; });
   assert.equal(new Set(names).size, names.length, 'draft names are unique');
-  all.drafts.forEach(function (d) { assert.ok(d.cp >= 0xa0, 'U+' + d.cp.toString(16)); });
+  all.drafts.forEach(function (d) { assert.ok(d.cp >= 0x21, 'U+' + d.cp.toString(16)); });
   // ẞ (U+1E9E) and the micro sign have no rule.
   assert.equal(cps.indexOf(0x1e9e), -1);
   assert.equal(cps.indexOf(0xb5), -1);
