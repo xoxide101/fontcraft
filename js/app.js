@@ -544,7 +544,8 @@
         { label: 'Redo', keys: 'Ctrl+Shift+Z', cmd: 'redo', need: 'redo' },
         { sep: true },
         { label: 'Add characters…', cmd: 'add-char', hint: 'Add characters to the font: type them, or use codes and ranges like U+2700-U+27BF; any Unicode code point works' },
-        { label: 'Generate missing…', cmd: 'fillmiss', hint: 'Make drafts of missing accented letters, dotless i and similar letters (Latin-1 and Latin Extended-A) from the letters in this font: accept or reject each one' },
+        { label: 'Generate missing…', cmd: 'fillmiss', hint: 'Make drafts of missing accented letters, dotless i and similar letters (twelve Latin, Greek and Cyrillic sets) from the letters in this font: accept, edit or reject each one' },
+        { label: 'Make or redo a character…', cmd: 'fillone', hint: 'Build one character, missing or already in the font, from a template letter, a mark template and a direction: add or replace it' },
         { label: 'Delete picked point', keys: 'Del', cmd: 'delete-point', need: 'selection' },
         { sep: true },
         { label: 'Copy outline', cmd: 'copy-outline', need: 'outline', hint: 'Copy the outlines of this glyph to paste into another glyph (Shift Copy and Paste between glyphs)' },
@@ -772,6 +773,7 @@
       case 'redo': redo(); break;
       case 'add-char': openChars(); break;
       case 'fillmiss': openFillmiss(); break;
+      case 'fillone': openFillone(); break;
       case 'image-font': openImgFont(); break;
       case 'copy-outline': copyOutline(); break;
       case 'paste-outline': pasteOutline(); break;
@@ -1004,7 +1006,8 @@
         stroke: state.showStroke, line: state.strokeLine, ribbon: state.ribbonOpen,
         brush: { nib: state.brush.nib, width: state.brush.width, thin: state.brush.thin, flare: state.brush.flare, curl: state.brush.curl },
         card: { pad: state.card.pad, radius: state.card.radius, border: state.card.border, pattern: state.card.pattern },
-        trace: { preset: t.preset, threshold: t.threshold, paths: t.paths, corners: t.corners, noise: t.noise, snap: t.snap, preview: t.preview }
+        trace: { preset: t.preset, threshold: t.threshold, paths: t.paths, corners: t.corners, noise: t.noise, snap: t.snap, preview: t.preview },
+        fmGap: fmOpts.gapPct, fmScale: fmOpts.scalePct
       }));
     } catch (err) {
       /* storage is off: the app still works in memory */
@@ -1049,6 +1052,8 @@
             preview: ui.trace.preview !== false
           };
         }
+        if (Number.isFinite(ui.fmGap)) fmOpts.gapPct = Math.max(0, Math.min(12, ui.fmGap));
+        if (Number.isFinite(ui.fmScale)) fmOpts.scalePct = Math.max(50, Math.min(200, ui.fmScale));
       }
       const text = localStorage.getItem(PROJECT_KEY);
       if (text) {
@@ -3872,6 +3877,18 @@
     head.style.padding = '4px 9px 5px';
     head.textContent = Model.glyphName(cp) + ' · ' + codeLabel(cp);
     menu.appendChild(head);
+    const make = document.createElement('button');
+    make.type = 'button';
+    make.className = 'ctx-item';
+    make.setAttribute('role', 'menuitem');
+    make.dataset.makechar = '1';
+    make.textContent = 'Make or redo this character…';
+    make.title = 'Build this character from a template letter, a mark template and a direction';
+    make.addEventListener('click', function () {
+      closeCellMenu();
+      openFillone(cp);
+    });
+    menu.appendChild(make);
     [
       ['character', 'Copy Character', charText(cp)],
       ['code', 'Copy Code Point', codeLabel(cp)],
@@ -11345,31 +11362,40 @@
    * base letter and a mark, dotless i from i, a few letters copied from a
    * similar one) and adds a glyph to the project only when the user accepts
    * its draft. Every accept is one Undo step. */
-  const fillmiss = { drafts: [], added: 0 };
+  /* Build 43 keeps the drafts when the dialog closes, shows a larger preview
+   * beside the base letter and adds the mark gap and mark size settings
+   * (fmOpts, saved in fontcraft.ui.v1). The Make or redo a character dialog
+   * (fillone) builds one character from a template letter, a mark template
+   * and a direction. */
+  const fillmiss = { drafts: [], added: 0, preview: 0, sets: [] };
+  const fillone = { draft: null, cp: null, exists: false, msg: '' };
+  const fmOpts = { gapPct: 3, scalePct: 100 };
 
   function fmEsc(text) {
     return String(text == null ? '' : text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  /* One draft as a small inline SVG (viewBox around the outline). */
-  function fmThumb(d) {
-    const b = GlyphSVG.bounds(d.contours);
+  /* One outline as an inline SVG (viewBox around the outline). */
+  function fmSvg(contours, cls) {
+    const b = GlyphSVG.bounds(contours);
     if (!b) return '';
     const pad = Math.max(20, Math.round(Math.max(b.xMax - b.xMin, b.yMax - b.yMin) * 0.12));
     const x = b.xMin - pad;
     const y = -b.yMax - pad;
     const w = Math.max(1, b.xMax - b.xMin + 2 * pad);
     const h = Math.max(1, b.yMax - b.yMin + 2 * pad);
-    const path = GlyphSVG.pathData(d.contours, -pad, -pad);
+    const path = GlyphSVG.pathData(contours, -pad, -pad);
     if (!path) return '';
-    return '<svg class="fm-thumb" viewBox="' + x + ' ' + y + ' ' + w + ' ' + h + '" aria-hidden="true" focusable="false"><path d="' + path + '" fill="currentColor"/></svg>';
+    return '<svg class="' + cls + '" viewBox="' + x + ' ' + y + ' ' + w + ' ' + h + '" aria-hidden="true" focusable="false"><path d="' + path + '" fill="currentColor"/></svg>';
   }
+  function fmThumb(d) { return fmSvg(d.contours, 'fm-thumb'); }
 
   function fmCode(cp) {
     return 'U+' + cp.toString(16).toUpperCase().padStart(4, '0');
   }
 
-  /* One row per draft; the buttons carry the row number. */
+  /* One row per draft; the buttons carry the row number. Clicking the
+   * thumbnail shows the draft larger, beside its base letter. */
   function fmRender(emptyText) {
     const list = $('fm-list');
     if (!list) return;
@@ -11377,13 +11403,17 @@
     if ($('fm-accept-all')) $('fm-accept-all').disabled = n === 0;
     if ($('fm-reject-all')) $('fm-reject-all').disabled = n === 0;
     if (!n) {
+      fillmiss.preview = 0;
+      fmBig();
       list.innerHTML = '<p class="hint fm-empty">' + fmEsc(emptyText || 'No drafts yet. Pick the sets to fill and choose Make drafts.') + '</p>';
       return;
     }
+    if (fillmiss.preview < 0 || fillmiss.preview >= n) fillmiss.preview = 0;
     list.innerHTML = fillmiss.drafts.map(function (d, i) {
       const label = fmEsc(charLabel(d.cp));
-      return '<div class="fm-row">' +
-        '<div class="fm-thumb-box">' + fmThumb(d) + '</div>' +
+      const sel = i === fillmiss.preview ? ' sel' : '';
+      return '<div class="fm-row' + sel + '">' +
+        '<button type="button" class="fm-thumb-box" data-fm-prev="' + i + '" title="Show ' + label + ' larger, beside its base letter" aria-label="Larger preview of ' + label + '">' + fmThumb(d) + '</button>' +
         '<div class="fm-info"><div class="fm-head"><b>' + fmEsc(d.ch) + '</b> <span class="muted fm-code">' + fmCode(d.cp) + ' · ' + fmEsc(d.name) + '</span></div>' +
         '<div class="hint fm-note">' + fmEsc(d.note) + '</div></div>' +
         '<div class="fm-btns">' +
@@ -11392,6 +11422,29 @@
         '<button class="btn" type="button" data-fm-rej="' + i + '" title="Leave ' + label + ' out">Reject</button>' +
         '</div></div>';
     }).join('');
+    fmBig();
+  }
+
+  /* The larger preview of the chosen draft, with its base letter beside it. */
+  function fmBig() {
+    const host = $('fm-big');
+    if (!host) return;
+    const d = fillmiss.drafts[fillmiss.preview];
+    if (!d) { host.hidden = true; return; }
+    host.hidden = false;
+    if ($('fm-big-draft')) $('fm-big-draft').innerHTML = fmSvg(d.contours, 'fm-big-svg');
+    if ($('fm-big-base')) $('fm-big-base').innerHTML = d.base ? fmSvg(d.base.contours, 'fm-big-svg') : '<span class="hint fm-big-none">No base letter</span>';
+    if ($('fm-big-cap1')) $('fm-big-cap1').textContent = 'Draft: ' + charLabel(d.cp);
+    if ($('fm-big-cap2')) $('fm-big-cap2').textContent = d.base ? 'Base: ' + charLabel(d.base.cp) : 'Base letter: none';
+    if ($('fm-big-note')) $('fm-big-note').textContent = d.note;
+  }
+
+  function fmPreview(i) {
+    if (!fillmiss.drafts[i]) return;
+    fillmiss.preview = i;
+    const list = $('fm-list');
+    if (list) list.querySelectorAll('.fm-row').forEach(function (row, k) { row.classList.toggle('sel', k === i); });
+    fmBig();
   }
 
   function fmStatus(text) {
@@ -11403,17 +11456,21 @@
     return 'the font is full at ' + Model.LIMITS.glyphs.toLocaleString('en-US') + ' glyphs';
   }
 
-  /* A font-shaped view for FillMiss: the glyphs this font has for the code
-   * points that matter (the two sets and the letters and marks a draft is
-   * built from). Untouched glyphs of an imported source font stay in the
-   * source font; they are read here, not copied into the project. */
+  /* A font-shaped view for FillMiss: every glyph of this project that has a
+   * code point (so a template can be any letter of this font), plus the
+   * untouched glyphs of an imported source font for the code points that
+   * matter (the sets and the letters and marks a draft is built from). The
+   * source glyphs stay in the source font; they are read here, not copied
+   * into the project. */
   function fmSourceFont() {
     const glyphs = {};
     const src = state.source;
     const own = new Map();
     Object.keys(state.font.glyphs).forEach(function (name) {
       const g = state.font.glyphs[name];
-      if (g && Number.isInteger(g.cp)) own.set(g.cp, g);
+      if (!g || !Number.isInteger(g.cp)) return;
+      own.set(g.cp, g);
+      glyphs[name] = g;
     });
     FillMiss.SOURCE_CPS.forEach(function (cp) {
       const mine = own.get(cp);
@@ -11436,8 +11493,9 @@
     if (!host) return;
     const keep = {};
     host.querySelectorAll('input[data-fm-set]').forEach(function (box) { keep[box.dataset.fmSet] = box.checked; });
+    const pick = fillmiss.sets.length ? fillmiss.sets : null;
     host.innerHTML = FillMiss.coverage(fmSourceFont()).map(function (c) {
-      const checked = Object.prototype.hasOwnProperty.call(keep, c.id) ? keep[c.id] : c.missing > 0;
+      const checked = pick ? pick.indexOf(c.id) >= 0 : (Object.prototype.hasOwnProperty.call(keep, c.id) ? keep[c.id] : c.missing > 0);
       const meta = c.total.toLocaleString('en-US') + ' characters · ' + c.missing.toLocaleString('en-US') + ' missing';
       return '<label class="check fm-set"><input type="checkbox" data-fm-set="' + fmEsc(c.id) + '"' +
         (checked && c.missing > 0 ? ' checked' : '') + (c.missing === 0 ? ' disabled' : '') + '>' +
@@ -11452,14 +11510,17 @@
     });
     if (!picked.length) {
       fillmiss.drafts = [];
+      fillmiss.sets = [];
       fmRender();
       const cov = FillMiss.coverage(fmSourceFont());
       const allFull = cov.every(function (c) { return c.missing === 0; });
       fmStatus(allFull ? 'These character sets are complete in this font: nothing is missing.' : 'Pick at least one character set that has missing characters.');
       return;
     }
-    const plan = FillMiss.plan(fmSourceFont(), picked, { limit: Math.min(FillMiss.MAX_DRAFTS, freeSlots()) });
+    const plan = FillMiss.plan(fmSourceFont(), picked, { limit: Math.min(FillMiss.MAX_DRAFTS, freeSlots()), gapPct: fmOpts.gapPct, scalePct: fmOpts.scalePct });
     fillmiss.drafts = plan.drafts;
+    fillmiss.sets = picked;
+    fillmiss.preview = 0;
     fmRender();
     let text;
     if (!plan.drafts.length) {
@@ -11503,7 +11564,19 @@
     fmStatus('Added ' + charLabel(d.cp) + ' to the font. Undo removes it. ' + (left ? left + (left === 1 ? ' draft' : ' drafts') + ' left.' : 'No drafts left.'));
   }
 
-  /* Add one draft, close the dialog and open the new glyph for editing. */
+  /* Pick a glyph, clear the selection and show it in the editor. */
+  function foOpenGlyph(cp) {
+    leavePen();
+    state.picked = cp;
+    state.selected = null;
+    state.selectedShape = null;
+    state.tracePreview = null;
+    pan = { x: 0, y: 0 };
+    afterChange();
+  }
+
+  /* Add one draft, close the dialog and open the new glyph for editing. The
+   * other drafts stay in the list for the next opening of the dialog. */
   function fmEdit(i) {
     const d = fillmiss.drafts[i];
     if (!d) return;
@@ -11513,18 +11586,14 @@
       fmStatus('Could not add ' + charLabel(d.cp) + ': ' + fmFull() + ', or its glyph name is taken.');
       return;
     }
-    fillmiss.drafts = [];
+    fillmiss.drafts.splice(i, 1);
     fillmiss.added = 0; // the flash below replaces the close message
     const dlg = $('fillmiss-dialog');
     if (dlg && dlg.open) dlg.close();
-    leavePen();
-    state.picked = d.cp;
-    state.selected = null;
-    state.selectedShape = null;
-    state.tracePreview = null;
-    pan = { x: 0, y: 0 };
-    afterChange();
-    flash('Added ' + charLabel(d.cp) + ' to the font and opened it. Undo removes it.', 8000);
+    foOpenGlyph(d.cp);
+    const left = fillmiss.drafts.length;
+    flash('Added ' + charLabel(d.cp) + ' to the font and opened it. Undo removes it.' +
+      (left ? ' ' + left.toLocaleString('en-US') + (left === 1 ? ' draft stays' : ' drafts stay') + ' in the list.' : ''), 8000);
   }
 
   function fmReject(i) {
@@ -11567,13 +11636,35 @@
     fmStatus('Rejected all drafts. The font is unchanged.');
   }
 
+  /* Put the saved mark gap and mark size into the sliders. */
+  function fmSyncOpts() {
+    if ($('fm-gap')) $('fm-gap').value = String(fmOpts.gapPct);
+    if ($('fm-scale')) $('fm-scale').value = String(fmOpts.scalePct);
+    if ($('fm-gap-val')) $('fm-gap-val').textContent = fmOpts.gapPct + ' %';
+    if ($('fm-scale-val')) $('fm-scale-val').textContent = fmOpts.scalePct + ' %';
+  }
+
+  /* A mark setting changed: keep it in fontcraft.ui.v1, and make the drafts
+   * again for the sets of the last Make drafts when there are any. */
+  function fmOptsChanged(which) {
+    if (which === 'gap' && $('fm-gap')) fmOpts.gapPct = Math.max(0, Math.min(12, Number($('fm-gap').value) || 0));
+    if (which === 'scale' && $('fm-scale')) fmOpts.scalePct = Math.max(50, Math.min(200, Number($('fm-scale').value) || 100));
+    fmSyncOpts();
+    scheduleSave();
+    if (!fillmiss.sets.length) return;
+    fmMake();
+  }
+
   function openFillmiss() {
     if (!$('fillmiss-dialog')) return;
-    fillmiss.drafts = [];
     fillmiss.added = 0;
+    fillmiss.preview = 0;
+    fmSyncOpts();
     fmFillSets();
     fmRender();
-    fmStatus('Pick the sets to fill and choose Make drafts. Nothing changes in the font until you accept a draft.');
+    const n = fillmiss.drafts.length;
+    if (n) fmStatus('Kept ' + n.toLocaleString('en-US') + (n === 1 ? ' draft' : ' drafts') + ' from the last run. Accept the ones you want, or choose Make drafts for a new list.');
+    else fmStatus('Pick the sets to fill and choose Make drafts. Nothing changes in the font until you accept a draft.');
     openDialog('fillmiss-dialog');
   }
 
@@ -11581,15 +11672,26 @@
     $('fm-sets').addEventListener('change', function (e) {
       if (!e.target || !e.target.dataset || !e.target.dataset.fmSet) return;
       fillmiss.drafts = [];
+      fillmiss.sets = [];
       fmRender('Sets changed. Choose Make drafts to see drafts for the new choice.');
       fmStatus('Sets changed. Choose Make drafts to see drafts for the new choice.');
     });
+    if ($('fm-gap')) {
+      $('fm-gap').addEventListener('input', function () { fmOpts.gapPct = Math.max(0, Math.min(12, Number($('fm-gap').value) || 0)); fmSyncOpts(); });
+      $('fm-gap').addEventListener('change', function () { fmOptsChanged('gap'); });
+    }
+    if ($('fm-scale')) {
+      $('fm-scale').addEventListener('input', function () { fmOpts.scalePct = Math.max(50, Math.min(200, Number($('fm-scale').value) || 100)); fmSyncOpts(); });
+      $('fm-scale').addEventListener('change', function () { fmOptsChanged('scale'); });
+    }
     $('fm-make').addEventListener('click', fmMake);
     $('fm-accept-all').addEventListener('click', fmAcceptAll);
     $('fm-reject-all').addEventListener('click', fmRejectAll);
     $('fm-close').addEventListener('click', function () { $('fillmiss-dialog').close(); });
     $('fm-list').addEventListener('click', function (e) {
       if (!e.target || !e.target.closest) return;
+      const prev = e.target.closest('[data-fm-prev]');
+      if (prev) { fmPreview(Number(prev.dataset.fmPrev)); return; }
       const acc = e.target.closest('[data-fm-acc]');
       if (acc) { fmAccept(Number(acc.dataset.fmAcc)); return; }
       const ed = e.target.closest('[data-fm-edit]');
@@ -11601,9 +11703,188 @@
       if (!fillmiss.added) return;
       const n = fillmiss.added;
       fillmiss.added = 0;
-      fillmiss.drafts = [];
       flash('Added ' + n.toLocaleString('en-US') + (n === 1 ? ' generated character' : ' generated characters') + ' to the font. Undo removes ' + (n === 1 ? 'it.' : 'them.'), 6000);
     });
+  }
+
+  /* ---- Build 43: Make or redo one character (from template letters) ---- */
+
+  /* Parse the character field: one character, or a code like U+1EA4, 0x1EA4,
+   * 1EA4, uni1EA4 or u1F600. Returns a code point or null. */
+  function foParse(text) {
+    const s = String(text == null ? '' : text).trim();
+    if (!s) return null;
+    if (Array.from(s).length === 1) return s.codePointAt(0);
+    let m = /^(?:u\+|0x|uni|u)([0-9a-f]{2,6})$/i.exec(s);
+    if (!m) m = /^([0-9a-f]{4,6})$/i.exec(s);
+    if (!m) return null;
+    const cp = parseInt(m[1], 16);
+    return Number.isInteger(cp) && cp >= 0 && cp <= 0x10ffff && !(cp >= 0xd800 && cp <= 0xdfff) ? cp : null;
+  }
+
+  function foGlyphFor(cp) {
+    const names = Object.keys(state.font.glyphs);
+    for (let i = 0; i < names.length; i++) {
+      const g = state.font.glyphs[names[i]];
+      if (g && g.cp === cp) return g;
+    }
+    return null;
+  }
+
+  /* True when the font can draw this character: an outline in the project,
+   * or, when the project has no glyph for it, an outline in the imported
+   * source font. */
+  function fmHasAnyOutline(cp) {
+    const g = foGlyphFor(cp);
+    if (g) return !!(g.contours && g.contours.length);
+    const src = state.source;
+    if (!src || !sourceHas(cp)) return false;
+    const gid = src.gidForCp(cp);
+    return !!(gid && src.hasOutline(gid));
+  }
+
+  /* The template choices: the letters and marks of this font that have an
+   * outline. */
+  function foFillSelects() {
+    const list = FillMiss.templates(fmSourceFont());
+    const html = list.map(function (t) {
+      return '<option value="' + t.cp + '">' + fmEsc(t.ch) + ' — ' + fmCode(t.cp) + ' · ' + fmEsc(t.name) + '</option>';
+    }).join('');
+    const tpl = $('fo-template');
+    const mark = $('fo-mark');
+    if (tpl) tpl.innerHTML = '<option value="">Auto: the base letter of this character</option>' + html;
+    if (mark) mark.innerHTML = '<option value="">Auto: the font\'s mark, else a drawn mark</option>' + html;
+  }
+
+  /* Build the draft for the fields and show it large beside its template. */
+  function foUpdate() {
+    const cp = foParse($('fo-char') ? $('fo-char').value : '');
+    fillone.cp = cp;
+    fillone.draft = null;
+    const status = $('fo-status');
+    const prev = $('fo-preview');
+    const add = $('fo-add');
+    const edit = $('fo-edit');
+    const say = function (t) { if (status) status.textContent = t; };
+    if (prev) prev.innerHTML = '';
+    if (add) { add.disabled = true; add.textContent = 'Add'; }
+    if (edit) edit.disabled = true;
+    if (cp === null) { say('Type a character or a code such as U+1EA4.'); return; }
+    const view = fmSourceFont();
+    const tplVal = $('fo-template') ? $('fo-template').value : '';
+    const markVal = $('fo-mark') ? $('fo-mark').value : '';
+    const dir = $('fo-dir') ? $('fo-dir').value : 'none';
+    const d = FillMiss.custom(view, {
+      cp: cp,
+      template: tplVal ? Number(tplVal) : null,
+      markTemplate: markVal ? Number(markVal) : null,
+      direction: dir,
+      gapPct: fmOpts.gapPct,
+      scalePct: fmOpts.scalePct
+    });
+    const have = foGlyphFor(cp);
+    fillone.exists = fmHasAnyOutline(cp);
+    const label = charLabel(cp);
+    if (!d) {
+      const auto = FillMiss.defaultTemplate(view, cp);
+      if (tplVal === '') say('Nothing builds ' + label + ' by itself' + (auto === null ? ' (no base letter here)' : '') + '. Pick a Template character to copy it, or a direction to change the copy.');
+      else say('Could not build ' + label + ' from that template. Pick another template or direction.');
+      return;
+    }
+    fillone.draft = d;
+    if (prev) {
+      const cell = function (contours, cap) {
+        return '<div class="fo-cell"><div class="fo-box">' + fmSvg(contours, 'fo-svg') + '</div><span class="fm-big-cap">' + fmEsc(cap) + '</span></div>';
+      };
+      prev.innerHTML = cell(d.contours, 'Draft: ' + label) +
+        (d.base ? cell(d.base.contours, 'Template letter: ' + charLabel(d.base.cp)) : '') +
+        '<p class="hint fm-big-note">' + fmEsc(d.note) + '</p>';
+    }
+    if (add) { add.disabled = false; add.textContent = fillone.exists ? 'Replace' : 'Add'; }
+    if (edit) edit.disabled = false;
+    if (fillone.exists) say('Replaces the outline of ' + label + ' in the font. Undo brings the old outline back.');
+    else if (have) say('Adds an outline to the empty glyph ' + label + '. Nothing changes in the font until you choose Add.');
+    else say('Builds ' + label + '. Nothing changes in the font until you choose Add.');
+  }
+
+  /* Add the draft, or replace the outline of a glyph the font already has,
+   * in one Undo step. The message goes to fillone.msg. */
+  function foPut() {
+    const d = fillone.draft;
+    if (!d) return false;
+    const have = foGlyphFor(d.cp);
+    const replaced = fmHasAnyOutline(d.cp);
+    let ok = false;
+    if (have) {
+      mutate(function () {
+        have.advance = d.advance;
+        have.contours = d.contours.map(function (c) {
+          return c.map(function (n) { return { x: n.x, y: n.y, on: n.on !== false }; });
+        });
+      });
+      ok = true;
+    } else {
+      mutate(function () { ok = fmAddDraft(d); });
+    }
+    if (!ok) {
+      fillone.msg = 'Could not add ' + charLabel(d.cp) + ': ' + fmFull() + '.';
+      return false;
+    }
+    fillone.msg = (replaced ? 'Replaced ' : 'Added ') + charLabel(d.cp) + (replaced ? ' in the font. Undo brings the old outline back.' : ' to the font. Undo removes it.');
+    afterChange();
+    return true;
+  }
+
+  function foAdd(andEdit) {
+    if (!fillone.draft) return;
+    const cp = fillone.draft.cp;
+    if (!foPut()) {
+      if ($('fo-status')) $('fo-status').textContent = fillone.msg;
+      return;
+    }
+    const msg = fillone.msg;
+    fillone.msg = '';
+    if (andEdit) {
+      const dlg = $('fillone-dialog');
+      if (dlg && dlg.open) dlg.close();
+      foOpenGlyph(cp);
+      flash(msg + ' Opened ' + charLabel(cp) + ' in the editor.', 8000);
+      return;
+    }
+    foUpdate();
+    if ($('fo-status')) $('fo-status').textContent = msg;
+  }
+
+  /* Open the Make or redo a character dialog, on a code point or on the
+   * picked glyph. The template, mark template and direction start at Auto /
+   * As it is. */
+  function openFillone(cp) {
+    if (!$('fillone-dialog')) return;
+    fillone.draft = null;
+    const use = Number.isInteger(cp) && cp >= 0 && cp <= 0x10ffff ? cp : state.picked;
+    foFillSelects();
+    if ($('fo-template')) $('fo-template').value = '';
+    if ($('fo-mark')) $('fo-mark').value = '';
+    if ($('fo-dir')) $('fo-dir').value = 'none';
+    if ($('fo-char')) $('fo-char').value = Unicode.printable(use) || fmCode(use);
+    openDialog('fillone-dialog');
+    foUpdate();
+    if ($('fo-char')) { try { $('fo-char').focus(); $('fo-char').select(); } catch (e) { /* focus is optional */ } }
+  }
+
+  if ($('fillone-dialog')) {
+    if ($('fo-char')) {
+      $('fo-char').addEventListener('input', foUpdate);
+      $('fo-char').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); foAdd(false); }
+      });
+    }
+    ['fo-template', 'fo-mark', 'fo-dir'].forEach(function (id) {
+      if ($(id)) $(id).addEventListener('change', foUpdate);
+    });
+    $('fo-add').addEventListener('click', function () { foAdd(false); });
+    $('fo-edit').addEventListener('click', function () { foAdd(true); });
+    $('fo-close').addEventListener('click', function () { $('fillone-dialog').close(); });
   }
 
   // ---- start ----

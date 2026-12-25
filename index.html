@@ -7,7 +7,7 @@
 <meta name="description" content="FontCraft is an offline font studio in the browser: import TTF and OTF fonts, edit vector outlines, and export real TrueType fonts.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c2185b'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='20' font-weight='700' text-anchor='middle' fill='%23fff'%3EA%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/fontcraft.css?v=37">
+<link rel="stylesheet" href="css/fontcraft.css?v=38">
 </head>
 <body>
 <div class="drop-overlay" id="drop-overlay" hidden aria-hidden="true"><div class="drop-box">Drop a font or a FontCraft project to open it</div></div>
@@ -35,7 +35,7 @@
         <kbd>Ctrl K</kbd>
       </button>
       <span class="pill" title="No internet link is needed. The project stays in this browser.">Works offline</span>
-      <span class="build-badge" title="The build number from build.json">FontCraft <b id="build-name">v1</b><span id="build-rev"> · Build 42</span></span>
+      <span class="build-badge" title="The build number from build.json">FontCraft <b id="build-name">v1</b><span id="build-rev"> · Build 43</span></span>
       <div class="win-controls" role="group" aria-label="Window">
         <button class="wctl" type="button" id="win-min" title="Minimize" aria-label="Minimize"><svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M0 5h10" stroke="currentColor" stroke-width="1"/></svg></button>
         <button class="wctl" type="button" id="win-max" title="Maximize" aria-label="Maximize"><svg class="ico-max" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1"/></svg><svg class="ico-restore" viewBox="0 0 10 10" aria-hidden="true" focusable="false" hidden><path d="M2.5 0.5h7v7" fill="none" stroke="currentColor" stroke-width="1"/><rect x="0.5" y="2.5" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1"/></svg></button>
@@ -295,7 +295,7 @@
       <button class="zbtn" type="button" id="zoom-in" title="Zoom in (Ctrl++)" aria-label="Zoom in">+</button>
       <button class="zbtn zfit" type="button" id="zoom-fit" title="Fit the glyph box on screen (F)" aria-label="Fit the glyph box on screen">Fit</button>
     </div>
-    <span id="status-build">Build 42</span>
+    <span id="status-build">Build 43</span>
   </footer>
 </div>
 
@@ -341,7 +341,7 @@
   <form method="dialog">
     <h2 id="about-title">FontCraft</h2>
     <p class="hint">An offline font studio and creation tool. Import <code>.ttf</code>, <code>.otf</code>, <code>.ttc</code> and <code>.otc</code> collections, <code>.woff</code> and <code>.woff2</code> fonts, draw outlines with the Pen, Curve and point tools, trace a picture into outlines, set spacing and kerning by eye (with auto-spacing help), preview the font in words and at sizes, export <code>.ttf</code>, <code>.woff</code> and <code>.woff2</code> fonts with OpenType <code>GPOS</code> kerning, and send it to the Craft Fonts store. Like ZFontManager, it has a command palette (<kbd>Ctrl</kbd>+<kbd>K</kbd>), a specimen sheet PNG export, a character map, and an accent colour and interface font for the chosen theme; it also keeps <b>tags</b>, a <b>favorite</b> star and <b>notes</b> on each font family with Export and Import of that data, compares two to four fonts side by side, and copies a font name from Font properties. Like Font Manager, it sorts this font into <b>Categories</b> (Weight, Width, Slant, Spacing), lists its metadata in <b>Font properties</b>, names the <b>licence type</b>, shows the extra facts of an imported font (copyright, description, vendor, URLs, embedding, family kind), and filters and searches the character map by language, character, code point or glyph name. Like Typestash, it has <b>preview presets</b> with script samples, a <b>Scripts</b> coverage list, and glyph details in the character map. It looks and works like a Windows 11 app: a title bar with window controls (minimize to the desktop and taskbar, maximize in full screen, close and reopen from the desktop icon), a collapsible ribbon and a zoom slider. Every character can show a <b>center stroke line</b>: a smooth line through the middle of its strokes (View › Center stroke line, <kbd>S</kbd>), as a <b>true shape</b> line that stops where lines meet, or as a <b>follow line</b> that is the pen path to follow for calligraphy and other styles. Every letter can also hold an <b>art layer</b> apart from the outlines: a copy of the line, a brush ribbon, or a card behind the letter with a frame and a pattern. The art layer is saved with the project and font export never reads it. Like FontWizard, it keeps <b>Backups</b> of the project, runs preflight <b>Checks</b> before export, and copies characters from the source font into the project. The <b>Library…</b> dialog lists the fonts and emoji packs of the FontLib library (used by the FontCraft app for Android) with previews and downloads; a font opens for editing. Every button has an icon; the ribbon is one compact row of icons, and a hover shows the name and what the button does. A right-click on the canvas opens a menu for the point, handle, anchor, outline or empty space under the pointer, with a ring that shows what it will act on. Like GeoCraft (VectorCraft), it can <b>distort outlines</b> with Pucker &amp; Bloat, Roughen, Tweak, Twist, Zig Zag and 15 Warp styles (Arc, Bulge, Wave, Flag, Fisheye and more), one Undo step each. The project stays in this browser.</p>
-    <p class="about-build" id="about-build">Build 42</p>
+    <p class="about-build" id="about-build">Build 43</p>
     <p class="hint">Fonts for the Craft apps live in <code>xoxide101/craft-fonts</code>. The plan is in <code>docs/SPEC.md</code>.</p>
     <menu><button class="btn" value="close">Close</button></menu>
   </form>
@@ -534,17 +534,49 @@
 
 <dialog class="dialog dialog-wide" id="fillmiss-dialog" aria-labelledby="fm-title">
   <h2 id="fm-title">Generate missing characters</h2>
-  <p class="hint">Make drafts of missing Latin-1 Supplement, Latin Extended-A, Latin Extended-B, Latin Extended Additional, Greek and Coptic and Cyrillic characters from the letters and marks already in this font. An accented letter is built from its base letter and the matching marks (e plus acute gives é; a second mark goes over the first, a mark below goes under the letter, a horn sits at the right side); dotless i is made from i without its dot; a few letters are copied from a similar letter (Ø from O, Æ from A). Nothing changes in the font until you accept a draft. Accept adds the glyph in one Undo step; Edit adds it and opens it in the editor.</p>
+  <p class="hint">Make drafts of missing characters of twelve sets — Latin-1 Supplement, Latin Extended-A, Latin Extended-B, Latin Extended Additional, Latin Extended-C, Latin Extended-D, Latin Extended-E, Latin Extended-F, Greek and Coptic, Greek Extended, Cyrillic and Cyrillic Supplement — from the letters and marks already in this font. An accented letter is built from its base letter and its marks (up to three: marks above stack, marks below go under the letter, a horn sits at the right side); dotless i is made from i without its dot; a few letters are copied from a similar letter (Ø from O, Æ from A). Nothing changes in the font until you accept a draft. Accept adds the glyph in one Undo step; Edit adds it and opens it in the editor; the drafts you do not use stay in the list when the dialog closes. Click a preview for a larger view with the base letter beside it. Mark gap and Mark size set the gap between a letter and its marks and the size of drawn marks.</p>
+  <div class="fm-opts">
+    <label class="fm-opt" title="Gap between a letter and its marks, in % of the em"><span>Mark gap</span><input type="range" id="fm-gap" min="0" max="12" step="0.5" value="3" aria-label="Mark gap in % of the em"><output id="fm-gap-val">3 %</output></label>
+    <label class="fm-opt" title="Size of the drawn marks, in % of the normal size"><span>Mark size</span><input type="range" id="fm-scale" min="50" max="200" step="5" value="100" aria-label="Mark size in % of the normal size"><output id="fm-scale-val">100 %</output></label>
+  </div>
   <div class="fm-sets" id="fm-sets" role="group" aria-label="Character sets"></div>
   <div class="fm-actions">
     <button class="btn primary" type="button" id="fm-make" data-ico="plus">Make drafts</button>
     <p class="hint" id="fm-status" role="status" aria-live="polite">Pick the sets to fill and choose Make drafts.</p>
+  </div>
+  <div class="fm-big" id="fm-big" hidden>
+    <div class="fm-big-col"><div class="fm-big-box" id="fm-big-draft"></div><span class="fm-big-cap" id="fm-big-cap1"></span></div>
+    <div class="fm-big-col"><div class="fm-big-box" id="fm-big-base"></div><span class="fm-big-cap" id="fm-big-cap2"></span></div>
+    <p class="hint fm-big-note" id="fm-big-note"></p>
   </div>
   <div class="fm-list" id="fm-list" aria-live="polite"></div>
   <menu>
     <button class="btn" type="button" id="fm-reject-all" disabled>Reject all</button>
     <button class="btn primary" type="button" id="fm-accept-all" data-ico="check" disabled>Accept all</button>
     <button class="btn" type="button" id="fm-close">Close</button>
+  </menu>
+</dialog>
+
+<dialog class="dialog dialog-wide" id="fillone-dialog" aria-labelledby="fo-title">
+  <h2 id="fo-title">Make or redo a character</h2>
+  <p class="hint">Build one character — missing, or one already in the font — from a template letter in this font. Type a character or a code such as U+1EA4. The template supplies the base outline and the advance width; a mark template draws the marks in the style of that letter; the direction mirrors or turns the template when there are too few letters to copy. Nothing changes in the font until you choose Add or Replace. Mark gap and mark size are the settings of the Generate missing dialog. You can also right-click a character in the grid to open this dialog on it.</p>
+  <div class="fo-grid">
+    <label class="field"><span>Character (char or U+XXXX)</span><input id="fo-char" type="text" maxlength="24" spellcheck="false" autocomplete="off" placeholder="U+1EA4"></label>
+    <label class="field"><span>Template (base outline)</span><select id="fo-template" class="field-select" aria-label="Template letter for the base outline"><option value="">Auto: the base letter of this character</option></select></label>
+    <label class="field"><span>Mark template (style of drawn marks)</span><select id="fo-mark" class="field-select" aria-label="Letter whose outline draws the marks"><option value="">Auto: the font's mark, else a drawn mark</option></select></label>
+    <label class="field"><span>Direction</span><select id="fo-dir" class="field-select" aria-label="Direction of the template outline">
+      <option value="none">As it is</option>
+      <option value="flipH">Mirror left-right</option>
+      <option value="flipV">Mirror top-bottom</option>
+      <option value="rot180">Turn 180°</option>
+    </select></label>
+  </div>
+  <div class="fo-preview" id="fo-preview" aria-live="polite"></div>
+  <p class="hint" id="fo-status" role="status" aria-live="polite">Type a character to make or redo.</p>
+  <menu>
+    <button class="btn" type="button" id="fo-close">Close</button>
+    <button class="btn" type="button" id="fo-edit" disabled>Add and edit</button>
+    <button class="btn primary" type="button" id="fo-add" disabled>Add</button>
   </menu>
 </dialog>
 
@@ -1031,8 +1063,8 @@
 <script src="js/pdf.js?v=1"></script>
 <script src="js/sheets.js?v=1"></script>
 <script src="js/glyphsvg.js?v=1"></script>
-<script src="js/fillmiss.js?v=2"></script>
+<script src="js/fillmiss.js?v=3"></script>
 <script src="js/phrase.js?v=3"></script>
-<script src="js/app.js?v=46"></script>
+<script src="js/app.js?v=47"></script>
 </body>
 </html>

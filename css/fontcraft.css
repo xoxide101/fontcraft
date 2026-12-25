@@ -1563,3 +1563,34 @@ select.btn { padding: 4px 6px; }
 .fm-code { font-size: 11px; font-variant-numeric: tabular-nums; }
 .fm-note { margin: 2px 0 0; }
 .fm-btns { flex: 0 0 auto; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+
+/* ---------------------------------------------------------------- Build 43: larger preview, mark settings, make or redo one character */
+
+.fm-opts { display: flex; align-items: center; gap: 6px 18px; flex-wrap: wrap; margin: 2px 0 8px; }
+.fm-opt { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.fm-opt input[type="range"] { width: 130px; }
+.fm-opt output { min-width: 44px; color: var(--fg); font-variant-numeric: tabular-nums; }
+.fm-thumb-box { padding: 0; cursor: pointer; color: var(--fg); background: var(--panel); }
+.fm-thumb-box:hover, .fm-thumb-box:focus-visible { border-color: var(--accent); outline: none; }
+.fm-row.sel { border-color: var(--accent); }
+.fm-big { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; padding: 8px 10px; margin: 0 0 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.fm-big[hidden] { display: none; }
+.fm-big-col { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.fm-big-box { width: 148px; height: 148px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); overflow: hidden; }
+.fm-big-svg { width: 132px; height: 132px; display: block; color: var(--fg); }
+.fm-big-none { margin: 0; }
+.fm-big-cap { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; text-align: center; max-width: 160px; }
+.fm-big-note { margin: 0; flex: 1 1 220px; align-self: center; }
+.fo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px 12px; margin: 4px 0 10px; }
+.fo-grid .field { margin: 0; display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.fo-grid .field span { color: var(--muted); }
+.fo-grid .field input, .fo-grid .field select { width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); padding: 5px 6px; color: var(--fg); }
+.fo-preview { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin: 0 0 8px; }
+.fo-cell { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.fo-box { width: 148px; height: 148px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); overflow: hidden; }
+.fo-svg { width: 132px; height: 132px; display: block; color: var(--fg); }
+.fo-preview .fm-big-note { flex: 1 1 200px; align-self: center; }
+/* Keep the dialog buttons in view while the long list scrolls. */
+#fillmiss-dialog > menu, #fillone-dialog > menu { position: sticky; bottom: 0; background: var(--panel); padding: 8px 0 4px; margin: 8px 0 0; border-top: 1px solid var(--line); }
+.fm-big-box { width: 124px; height: 124px; }
+.fm-big-svg { width: 108px; height: 108px; }

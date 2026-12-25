@@ -60,35 +60,44 @@ function baseFont() {
   ]);
 }
 
-test('FILLMISS: six sets, coverage counts the missing characters', function () {
-  assert.deepEqual(F.SETS.map(function (s) { return s.id; }), ['latin1', 'latinExtA', 'latinExtB', 'latinExtAdd', 'greek', 'cyrillic']);
-  assert.deepEqual(F.SETS.map(function (s) { return s.label; }), ['Latin-1 Supplement', 'Latin Extended-A', 'Latin Extended-B', 'Latin Extended Additional', 'Greek and Coptic', 'Cyrillic']);
+test('FILLMISS: twelve sets, coverage counts the missing characters', function () {
+  assert.deepEqual(F.SETS.map(function (s) { return s.id; }), ['latin1', 'latinExtA', 'latinExtB', 'latinExtAdd', 'latinExtC', 'latinExtD', 'latinExtE', 'latinExtF', 'greek', 'greekExt', 'cyrillic', 'cyrSupp']);
+  assert.deepEqual(F.SETS.map(function (s) { return s.label; }), ['Latin-1 Supplement', 'Latin Extended-A', 'Latin Extended-B', 'Latin Extended Additional', 'Latin Extended-C', 'Latin Extended-D', 'Latin Extended-E', 'Latin Extended-F', 'Greek and Coptic', 'Greek Extended', 'Cyrillic', 'Cyrillic Supplement']);
   const f = baseFont();
   const cov = F.coverage(f, ['latin1', 'latinExtA']);
   assert.deepEqual(cov[0], { id: 'latin1', label: 'Latin-1 Supplement', total: 96, missing: 96 });
   assert.deepEqual(cov[1], { id: 'latinExtA', label: 'Latin Extended-A', total: 128, missing: 128 });
   assert.deepEqual(F.coverage(f).map(function (c) { return [c.id, c.total, c.missing]; }), [
     ['latin1', 96, 96], ['latinExtA', 128, 128], ['latinExtB', 208, 208],
-    ['latinExtAdd', 256, 256], ['greek', 144, 144], ['cyrillic', 256, 256]
+    ['latinExtAdd', 256, 256], ['latinExtC', 32, 32], ['latinExtD', 224, 224],
+    ['latinExtE', 64, 64], ['latinExtF', 64, 64], ['greek', 144, 144],
+    ['greekExt', 256, 256], ['cyrillic', 256, 256], ['cyrSupp', 48, 48]
   ]);
   // ¬ (U+00AC) has a glyph without an outline: it is not missing, and no rule drafts it.
   f.glyphs.not = glyph(0xac, 'not', 500, []);
   assert.equal(F.coverage(f, ['latin1'])[0].missing, 95);
   assert.equal(F.missing(f, ['latin1']).indexOf(0xac), -1);
-  assert.equal(F.coverage(f).length, 6);
+  assert.equal(F.coverage(f).length, 12);
   assert.deepEqual(F.coverage(f, ['nope']), []);
   assert.deepEqual(F.coverage(f, []), []);
   assert.equal(F.coverage(null, ['latin1'])[0].missing, 96);
   assert.equal(F.missing(f, ['latin1']).length, 95);
   assert.equal(F.missing(f, ['latin1'])[0], 0xa0);
   assert.equal(F.missing(f, ['latin1']).pop(), 0xff);
-  // Every set's ranges: 1,088 characters in all.
-  assert.equal(F.coverage(f).reduce(function (s, c) { return s + c.total; }, 0), 1088);
-  assert.equal(F.missing(null).length, 1088);
+  // Every set's ranges: 1,776 characters in all.
+  assert.equal(F.coverage(f).reduce(function (s, c) { return s + c.total; }, 0), 1776);
+  assert.equal(F.missing(null).length, 1776);
   assert.equal(F.missing(f, ['latinExtAdd'])[0], 0x1e00);
   assert.equal(F.missing(f, ['greek']).pop(), 0x3ff);
   assert.equal(F.missing(f, ['cyrillic']).pop(), 0x4ff);
   assert.equal(F.missing(f, ['latinExtB'])[0], 0x180);
+  // The six sets of Build 43.
+  assert.deepEqual([F.missing(f, ['latinExtC'])[0], F.missing(f, ['latinExtC']).pop()], [0x2c60, 0x2c7f]);
+  assert.deepEqual([F.missing(f, ['latinExtD'])[0], F.missing(f, ['latinExtD']).pop()], [0xa720, 0xa7ff]);
+  assert.deepEqual([F.missing(f, ['latinExtE'])[0], F.missing(f, ['latinExtE']).pop()], [0xab30, 0xab6f]);
+  assert.deepEqual([F.missing(f, ['latinExtF'])[0], F.missing(f, ['latinExtF']).pop()], [0x10780, 0x107bf]);
+  assert.deepEqual([F.missing(f, ['greekExt'])[0], F.missing(f, ['greekExt']).pop()], [0x1f00, 0x1fff]);
+  assert.deepEqual([F.missing(f, ['cyrSupp'])[0], F.missing(f, ['cyrSupp']).pop()], [0x500, 0x52f]);
 });
 
 test('FILLMISS: an accented letter uses the mark outline in the font', function () {
@@ -298,7 +307,7 @@ test('FILLMISS: a complete set gives no drafts; bad input is safe', function () 
   const counts = F.plan(f, ['latin1'], { limit: 0 });
   assert.ok(counts.made > 0);
   assert.equal(F.plan(null).drafts.length, 0);
-  assert.equal(F.plan(null).missing, 1088);
+  assert.equal(F.plan(null).missing, 1776);
   assert.equal(F.plan(null).made, 0);
   assert.equal(F.plan({ glyphs: {} }, ['latin1']).drafts.length, 0);
   assert.equal(F.plan({ glyphs: {} }, ['latin1']).missing, 96);
@@ -332,7 +341,8 @@ test('FILLMISS: SOURCE_CPS lists the sets and the letters and marks a draft need
   assert.equal(new Set(cps).size, cps.length);
   for (let i = 1; i < cps.length; i++) assert.ok(cps[i] > cps[i - 1], 'sorted, no repeats');
   [0x41, 0x61, 0x69, 0x49, 0x6c, 0x60, 0xb4, 0xb8, 0x2da, 0xa0, 0xff, 0x100, 0x131, 0x17f, 0xd8, 0x152,
-    0x1a0, 0x1cd, 0x1e00, 0x1ea4, 0x1eff, 0x31b, 0x323, 0x391, 0x386, 0x3ff, 0x400, 0x415, 0x4ff].forEach(function (cp) {
+    0x1a0, 0x1cd, 0x1e00, 0x1ea4, 0x1eff, 0x31b, 0x323, 0x313, 0x342, 0x345, 0x391, 0x386, 0x3ff, 0x400, 0x415, 0x4ff,
+    0x500, 0x52f, 0x2c60, 0x2c7f, 0xa720, 0xa7ff, 0xab30, 0xab6f, 0x1f00, 0x1fff, 0x10780, 0x107bf].forEach(function (cp) {
     assert.ok(cps.indexOf(cp) >= 0, 'U+' + cp.toString(16));
   });
   assert.equal(cps.indexOf(0x2701), -1);
@@ -480,10 +490,10 @@ test('FILLMISS: the horn sits at the right side near the top (Ơ, Ư)', function
 });
 
 test('FILLMISS: the draft cap covers every set; more sets in the plan', function () {
-  assert.ok(F.MAX_DRAFTS >= 1088, 'the cap never trims a full list');
+  assert.ok(F.MAX_DRAFTS >= 1776, 'the cap never trims a full list');
   const f = widerFont();
   const all = F.plan(f);
-  assert.equal(all.missing, 1088 - 6); // Α, Ι, ι, Е, И, У are in the sets and in the font
+  assert.equal(all.missing, 1776 - 6); // Α, Ι, ι, Е, И, У are in the sets and in the font
   assert.equal(all.drafts.length, all.made);
   assert.equal(all.leftOut, 0);
   const cps = all.drafts.map(function (d) { return d.cp; });
@@ -501,6 +511,165 @@ test('FILLMISS: the draft cap covers every set; more sets in the plan', function
   assert.equal(three.drafts.length, 3);
   assert.equal(three.leftOut, three.made - 3);
   assert.ok(three.drafts.every(function (d) { return d.cp >= 0x1e00 && d.cp <= 0x1eff; }));
+});
+
+function tri(a, b, c) {
+  return [{ x: a[0], y: a[1], on: true }, { x: b[0], y: b[1], on: true }, { x: c[0], y: c[1], on: true }];
+}
+
+test('FILLMISS: Greek Extended letters with two and three marks', function () {
+  const f = font([
+    glyph(0x3b1, 'alpha', 560, [box(40, 0, 520, 500)]),
+    glyph(0x3c9, 'omega', 620, [box(40, 0, 580, 500)]),
+    glyph(0x3c5, 'upsilon', 560, [box(40, 0, 520, 500)]),
+    glyph(0x6c, 'l', 300, [box(110, 0, 190, 720)])
+  ]);
+  // ἅ (U+1F05) = α + dasia + acute: two marks above, in NFD order.
+  const das = F.draft(f, 0x1f05);
+  assert.equal(das.method, 'composed');
+  assert.equal(das.note, 'Built from α and a drawn dasia mark and a drawn acute mark. Check the mark positions.');
+  assert.equal(das.contours.length, 4); // α + 2 bars of the dasia + 1 bar of the acute
+  const dBase = boxOf([das.contours[0]]);
+  const dasia = boxOf(das.contours.slice(1, 3));
+  const acute = boxOf([das.contours[3]]);
+  assert.equal(dasia.yMin, dBase.yMax + 30);
+  assert.ok(acute.yMin > dasia.yMax);
+  allInside(das);
+  // ἁ (U+1F01) = α + dasia only; ἀ (U+1F00) = α + psili: different drawn marks.
+  const rough = F.draft(f, 0x1f01);
+  assert.equal(rough.note, 'Built from α and a drawn dasia mark. Check the mark position.');
+  assert.equal(rough.contours.length, 3);
+  const smooth = F.draft(f, 0x1f00);
+  assert.equal(smooth.note, 'Built from α and a drawn psili mark. Check the mark position.');
+  assert.equal(boxOf(smooth.contours.slice(1)).yMin, 530);
+  assert.equal(boxOf(rough.contours.slice(1)).yMin, 530);
+  assert.notDeepEqual(smooth.contours.slice(1, 3), rough.contours.slice(1, 3), 'psili and dasia curl the other way');
+  // ᾧ (U+1FA7) = ω + dasia + perispomeni + iota subscript: three marks, the
+  // iota subscript under the letter.
+  const three = F.draft(f, 0x1fa7);
+  assert.equal(three.note, 'Built from ω and a drawn dasia mark, a drawn perispomeni mark and a drawn iota subscript mark. Check the mark positions.');
+  assert.equal(three.contours.length, 6); // ω + 2 + 2 + 1
+  const wBase = boxOf([three.contours[0]]);
+  const ps = boxOf(three.contours.slice(1, 3));
+  const peri = boxOf(three.contours.slice(3, 5));
+  const under = boxOf([three.contours[5]]);
+  assert.equal(ps.yMin, wBase.yMax + 30);
+  assert.ok(peri.yMin > ps.yMax, 'the perispomeni goes over the dasia');
+  assert.ok(under.yMax < 0, 'the iota subscript sits under the base');
+  allInside(three);
+  // ᾇ (U+1F87) = α + psili + perispomeni + iota subscript; ῇ (U+1FC7) needs η.
+  assert.equal(F.draft(f, 0x1f87).contours.length, 6);
+  assert.equal(F.draft(f, 0x1fc7), null);
+  // Greek Extended υ + diaeresis + grave (U+1F52: no grave here, drawn acute stays covered above).
+  assert.equal(F.draft(f, 0x1fd2), null); // ΐ with grave needs ι
+  const ups = F.draft(f, 0x1f52); // ὒ = υ + psili + grave
+  assert.equal(ups.note, 'Built from υ and a drawn psili mark and a drawn grave mark. Check the mark positions.');
+  allInside(ups);
+});
+
+test('FILLMISS: make or redo one character from a template and a direction', function () {
+  const f = widerFont();
+  f.glyphs.L = glyph(0x4c, 'L', 580, [tri([100, 0], [100, 700], [500, 0])]);
+  f.glyphs.hyphen = glyph(0x2d, 'hyphen', 300, [box(40, 320, 260, 380)]);
+  // The automatic base letter (defaultTemplate): NFD base, i, or the similar letter.
+  assert.equal(F.defaultTemplate(f, 0x1ea4), 0x41);
+  assert.equal(F.defaultTemplate(f, 0x141), 0x4c);
+  assert.equal(F.defaultTemplate(f, 0x131), 0x69);
+  assert.equal(F.defaultTemplate(f, 0x41), null);
+  assert.equal(F.defaultTemplate(null, 0x41), null);
+  // A template letter in place of the base: Ấ built on E.
+  const onE = F.custom(f, { cp: 0x1ea4, template: 0x45 });
+  assert.equal(onE.method, 'composed');
+  assert.equal(onE.note, 'Built from E (template) and a drawn circumflex mark and a drawn acute mark. Check the mark positions.');
+  assert.equal(onE.advance, 600);
+  assert.equal(onE.base.cp, 0x45);
+  assert.deepEqual(boxOf([onE.contours[0]]), { xMin: 60, yMin: 0, xMax: 540, yMax: 700 });
+  assert.equal(boxOf(onE.contours.slice(1, 3)).yMin, 730);
+  allInside(onE);
+  // Auto with no template gives the same draft as the automatic rule.
+  const auto = F.custom(f, { cp: 0x1ea4 });
+  assert.equal(auto.note, 'Built from A and a drawn circumflex mark and a drawn acute mark. Check the mark positions.');
+  assert.deepEqual(auto.contours, F.draft(f, 0x1ea4).contours);
+  assert.deepEqual(auto.base, F.draft(f, 0x1ea4).base);
+  // A character with no marks is a copy of the template; the direction
+  // mirrors or turns the copy and keeps the outer direction clockwise.
+  const plain = F.custom(f, { cp: 0x41, template: 0x4c });
+  assert.equal(plain.note, 'Copied from L (template). Check the shape.');
+  assert.equal(plain.advance, 580);
+  assert.equal(plain.contours.length, 1);
+  const pts = function (d) { return d.contours[0].map(function (n) { return [n.x, n.y]; }); };
+  assert.deepEqual(pts(plain), [[100, 0], [100, 700], [500, 0]]);
+  assert.ok(ringArea(plain.contours[0]) < 0);
+  const flipped = F.custom(f, { cp: 0x41, template: 0x4c, direction: 'flipH' });
+  assert.equal(flipped.note, 'Copied from L (template) mirrored left-right. Check the shape.');
+  assert.deepEqual(pts(flipped), [[100, 0], [500, 700], [500, 0]]);
+  assert.ok(ringArea(flipped.contours[0]) < 0, 'still clockwise');
+  const upside = F.custom(f, { cp: 0x41, template: 0x4c, direction: 'flipV' });
+  assert.deepEqual(pts(upside), [[500, 700], [100, 0], [100, 700]]);
+  assert.ok(ringArea(upside.contours[0]) < 0);
+  const turned = F.custom(f, { cp: 0x41, template: 0x4c, direction: 'rot180' });
+  assert.equal(turned.note, 'Copied from L (template) turned 180°. Check the shape.');
+  assert.deepEqual(pts(turned), [[500, 700], [500, 0], [100, 700]]);
+  assert.ok(ringArea(turned.contours[0]) < 0);
+  // A direction on an accented letter: the base is mirrored, the marks stay over it.
+  const dirAcc = F.custom(f, { cp: 0x100, template: 0x4c, direction: 'flipH' });
+  assert.equal(dirAcc.note, 'Built from L (template) mirrored left-right and a drawn macron mark. Check the mark position.');
+  assert.deepEqual(pts(dirAcc), [[100, 0], [500, 700], [500, 0]]);
+  assert.equal(boxOf([dirAcc.contours[1]]).yMin, 730);
+  // A mark template: the drawn macron copies the hyphen outline, stretched
+  // into the same box as the drawn macron.
+  const bar = F.custom(f, { cp: 0x100, markTemplate: 0x2d });
+  assert.equal(bar.note, 'Built from A and a macron mark copied from - (template). Check the mark position.');
+  assert.equal(bar.contours.length, 2);
+  assert.equal(bar.contours[1].length, 4);
+  assert.deepEqual(boxOf([bar.contours[1]]), boxOf([F.draft(f, 0x100).contours[1]]));
+  // Redo a character that is already in the font: custom() still drafts it.
+  f.glyphs.E2 = glyph(0xe9, 'uni00E9', 520, [box(50, 0, 470, 520)]);
+  assert.ok(F.custom(f, { cp: 0xc9 })); // É: already in the font, E is the base
+  // No base and no template: null. Empty glyphs are not templates.
+  assert.equal(F.custom(f, { cp: 0x2701 }), null);
+  assert.equal(F.custom(f, { cp: null }), null);
+  assert.equal(F.custom(null, { cp: 0x41 }), null);
+  f.glyphs.empty = glyph(0x2018, 'quoteleft', 300, []);
+  assert.equal(F.custom(f, { cp: 0x41, template: 0x2018 }), null);
+  // templates(font): the letters with an outline, sorted by code point.
+  const list = F.templates(f);
+  const tcps = list.map(function (t) { return t.cp; });
+  for (let i = 1; i < tcps.length; i++) assert.ok(tcps[i] > tcps[i - 1]);
+  [0x2d, 0x41, 0x45, 0x4c, 0x61, 0x391].forEach(function (cp) { assert.ok(tcps.indexOf(cp) >= 0, 'template U+' + cp.toString(16)); });
+  assert.equal(tcps.indexOf(0x2018), -1);
+  assert.ok(list.every(function (t) { return t.ch === String.fromCodePoint(t.cp) && t.name === Model.glyphName(t.cp); }));
+});
+
+test('FILLMISS: mark gap and mark size settings', function () {
+  const f = widerFont();
+  const def = F.draft(f, 0x100); // Ā: drawn macron over A (yMax 700, width 560)
+  assert.equal(boxOf([def.contours[1]]).yMin, 730);
+  const wide = F.draft(f, 0x100, { gapPct: 6 });
+  assert.equal(boxOf([wide.contours[1]]).yMin, 760);
+  assert.equal(boxOf([wide.contours[1]]).xMin, boxOf([def.contours[1]]).xMin, 'gap does not move the mark sideways');
+  const tight = F.draft(f, 0x100, { gapPct: 0 });
+  assert.equal(boxOf([tight.contours[1]]).yMin, 701, 'at least one unit');
+  const big = F.draft(f, 0x100, { scalePct: 150 });
+  const bd = boxOf([def.contours[1]]);
+  const bb = boxOf([big.contours[1]]);
+  assert.ok(bb.xMax - bb.xMin > bd.xMax - bd.xMin, 'bigger mark');
+  assert.equal(bb.yMin, 730, 'the mark still starts at the gap');
+  assert.ok(Math.abs((bb.xMin + bb.xMax) / 2 - 320) <= 1, 'still centred');
+  const small = boxOf([F.draft(f, 0x100, { scalePct: 60 }).contours[1]]);
+  assert.ok(small.xMax - small.xMin < bd.xMax - bd.xMin);
+  // The gap moves stacked marks and marks below too (Ặ = A + dot below + breve).
+  const a2 = F.draft(f, 0x1eb6, { gapPct: 6 });
+  assert.equal(boxOf([a2.contours[1]]).yMax, -60, 'dot below 60 under the base');
+  assert.equal(boxOf(a2.contours.slice(2)).yMin, 760);
+  // Bad settings fall back to the defaults; out-of-range settings are clamped;
+  // plan() passes them on.
+  assert.deepEqual(F.draft(f, 0x100, { gapPct: 'x', scalePct: null }).contours, def.contours);
+  assert.deepEqual(F.draft(f, 0x100, { gapPct: 50, scalePct: 900 }).contours, F.draft(f, 0x100, { gapPct: 15, scalePct: 200 }).contours);
+  const planA = F.plan(f, ['latinExtAdd'], { limit: 2, gapPct: 6 });
+  const planB = F.plan(f, ['latinExtAdd'], { limit: 2 });
+  assert.deepEqual(planA.drafts[0].contours, F.draft(f, planA.drafts[0].cp, { gapPct: 6 }).contours);
+  assert.notDeepEqual(planA.drafts[0].contours, planB.drafts[0].contours);
 });
 
 test('FILLMISS: glyphs far outside the limits are clamped to whole units', function () {
