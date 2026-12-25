@@ -1594,3 +1594,36 @@ select.btn { padding: 4px 6px; }
 #fillmiss-dialog > menu, #fillone-dialog > menu { position: sticky; bottom: 0; background: var(--panel); padding: 8px 0 4px; margin: 8px 0 0; border-top: 1px solid var(--line); }
 .fm-big-box { width: 124px; height: 124px; }
 .fm-big-svg { width: 108px; height: 108px; }
+
+/* ---------------------------------------------------------------- Build 44: Font previewer — browse all fonts in tiles or columns */
+
+#fontbrowse-dialog { width: min(1180px, calc(100vw - 32px)); }
+.fb-bar { margin-bottom: 10px; }
+#fb-grid { --fb-cols: 2; display: grid; grid-template-columns: repeat(var(--fb-cols), minmax(0, 1fr)); gap: 12px; align-items: start; }
+.fb-card { display: flex; flex-direction: column; gap: 7px; min-width: 0; padding: 11px 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+.fb-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; }
+.fb-name { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.fb-kind { font-size: 11px; color: var(--muted); }
+.fb-main { min-height: 1.3em; line-height: 1.25; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fb-sizes { display: flex; flex-direction: column; gap: 1px; padding-top: 6px; border-top: 1px solid var(--line); }
+.fb-row { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.fb-sz { flex: 0 0 46px; font-size: 10.5px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fb-row .fb-text { min-width: 0; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--fg); }
+.fb-info { padding-top: 6px; border-top: 1px solid var(--line); }
+.fb-sum { margin: 0 0 5px; font-size: 11.5px; color: var(--fg); overflow-wrap: anywhere; }
+.fb-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 1px 10px; margin: 0; font-size: 11.5px; }
+.fb-facts dt { color: var(--muted); }
+.fb-facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.fb-note { margin: 5px 0 0; font-size: 11px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+.fb-note:empty { display: none; }
+.fb-foot { display: flex; justify-content: flex-end; margin-top: auto; }
+.fb-foot .btn { padding: 3px 10px; font-size: 12px; }
+/* Columns: the same cards, packed tighter, with two pairs of facts on a line. */
+#fb-grid[data-view="columns"] { gap: 8px; }
+#fb-grid[data-view="columns"] .fb-card { gap: 4px; padding: 9px 11px; }
+#fb-grid[data-view="columns"] .fb-facts { grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr); column-gap: 10px; }
+@media (max-width: 640px) {
+  #fb-grid { grid-template-columns: minmax(0, 1fr); }
+  #fb-grid[data-view="columns"] .fb-facts { grid-template-columns: max-content minmax(0, 1fr); }
+}
+#fontbrowse-dialog > menu { position: sticky; bottom: 0; background: var(--panel); padding: 8px 0 4px; margin: 8px 0 0; border-top: 1px solid var(--line); gap: 6px; }

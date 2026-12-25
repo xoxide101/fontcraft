@@ -70,6 +70,8 @@
   const AppFont = window.FontCraftAppFont;
   // Build 21: QuickLook, a large preview of one font at a time (yunatype).
   const QuickLook = window.FontCraftQuickLook;
+  // Build 44: Font previewer, all fonts in tiles or columns.
+  const FontBrowse = window.FontCraftFontBrowse;
   // Build 22: UFO (Unified Font Object) packages, written and read (FontForge Edit Many Formats: UFO).
   const UFO = window.FontCraftUFO;
   // Build 23: built-in default fonts (real font files inside the app).
@@ -593,6 +595,7 @@
         { label: 'Pair fonts…', cmd: 'pair', hint: 'A heading font with a body font, in the same place, with your own text: this project, its source font and backups, Suggest for contrast, and Swap roles (Typestash pairing)' },
         { label: 'App font…', cmd: 'appfont', hint: 'One font for the whole app, the nine weights mapped to fonts, a weight for each text style, and Dynamic Type content sizes (mtpFontManager AppFont and Dynamic Types)' },
         { label: 'QuickLook…', cmd: 'quicklook', hint: 'A large preview of one font at a time: sample text and presets, the weights of the family, the character set and details. Arrow up and down move through the fonts, arrow left and right through the weights (yunatype QuickLook)' },
+        { label: 'Preview all fonts…', cmd: 'fontbrowse', hint: 'Browse every font — this project, its source font, backups, default fonts and My fonts — as tiles or columns: a font test at 28 px, a few size samples and the facts of each font, like the font folder of Windows' },
         { label: 'Organize…', cmd: 'organize', hint: 'Tags, favorite star and notes for each font family in this browser, with Export and Import data (ZFontManager tags, favorites and notes)' },
         { sep: true },
         { label: 'Ribbon', keys: 'Ctrl+F1', cmd: 'ribbon', hint: 'Collapse or show the ribbon', check: function () { return state.ribbonOpen; } },
@@ -796,6 +799,7 @@
       case 'pair': openPair(); break;
       case 'appfont': openAppFont(); break;
       case 'quicklook': openQuickLook(); break;
+      case 'fontbrowse': openFontBrowse(); break;
       case 'organize': openOrganize(); break;
       case 'languages': openLanguages(); break;
       case 'appearance': openAppearance(); break;
@@ -1007,7 +1011,8 @@
         brush: { nib: state.brush.nib, width: state.brush.width, thin: state.brush.thin, flare: state.brush.flare, curl: state.brush.curl },
         card: { pad: state.card.pad, radius: state.card.radius, border: state.card.border, pattern: state.card.pattern },
         trace: { preset: t.preset, threshold: t.threshold, paths: t.paths, corners: t.corners, noise: t.noise, snap: t.snap, preview: t.preview },
-        fmGap: fmOpts.gapPct, fmScale: fmOpts.scalePct
+        fmGap: fmOpts.gapPct, fmScale: fmOpts.scalePct,
+        fbView: fb.view, fbCols: fb.cols, fbSize: fb.size
       }));
     } catch (err) {
       /* storage is off: the app still works in memory */
@@ -1054,6 +1059,9 @@
         }
         if (Number.isFinite(ui.fmGap)) fmOpts.gapPct = Math.max(0, Math.min(12, ui.fmGap));
         if (Number.isFinite(ui.fmScale)) fmOpts.scalePct = Math.max(50, Math.min(200, ui.fmScale));
+        if (ui.fbView !== undefined) fb.view = FontBrowse.cleanView(ui.fbView);
+        if (ui.fbCols !== undefined && ui.fbCols !== null) fb.cols = FontBrowse.cleanCols(ui.fbCols);
+        if (ui.fbSize !== undefined && ui.fbSize !== null) fb.size = FontBrowse.clampSize(ui.fbSize);
       }
       const text = localStorage.getItem(PROJECT_KEY);
       if (text) {
@@ -8484,6 +8492,250 @@
     $('ql-status').textContent = QuickLook.status(lane, size, glyphs, { index: ql.lanes.indexOf(lane) + 1, count: ql.lanes.length });
   }
 
+  // ---- Font previewer: browse all fonts in tiles or columns (Build 44, like the font folder of Windows) ----
+
+  const fb = { lanes: [], text: null, size: FontBrowse.SIZE, view: FontBrowse.DEFAULT_VIEW, cols: FontBrowse.DEFAULT_COLS, faces: {}, counter: 0, token: 0 };
+
+  function releaseFontBrowseFaces() {
+    Object.keys(fb.faces).forEach(function (id) {
+      try { document.fonts.delete(fb.faces[id].face); } catch (err) { /* old face */ }
+    });
+    fb.faces = {};
+  }
+
+  function fillFontBrowsePresets() {
+    const sel = $('fb-preset');
+    sel.textContent = '';
+    const own = document.createElement('option');
+    own.value = '';
+    own.textContent = 'Your own text';
+    sel.appendChild(own);
+    QuickLook.PRESETS.forEach(function (p) {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = p.name;
+      sel.appendChild(opt);
+    });
+    sel.value = QuickLook.matchPreset($('fb-sample').value);
+  }
+
+  /* The controls, the layout and the status line follow the settings. */
+  function fontBrowseSync() {
+    $('fb-sample').value = fb.text;
+    $('fb-preset').value = QuickLook.matchPreset(fb.text);
+    $('fb-size').value = String(fb.size);
+    $('fb-size-out').textContent = fb.size + ' px';
+    $('fb-view').value = fb.view;
+    $('fb-cols').value = String(fb.cols);
+    const grid = $('fb-grid');
+    grid.style.setProperty('--fb-cols', String(fb.cols));
+    grid.dataset.view = fb.view;
+    $('fb-status').textContent = FontBrowse.status(fb.lanes, { view: fb.view, cols: fb.cols, size: fb.size });
+    scheduleSave();
+  }
+
+  /* The font test and the size samples of every card: text, size and label. */
+  function applyFontBrowseText() {
+    const grid = $('fb-grid');
+    if (!grid) return;
+    const text = FontBrowse.cleanSample(fb.text);
+    const sizes = FontBrowse.samples(fb.size);
+    const cards = grid.querySelectorAll('.fb-card');
+    Array.prototype.forEach.call(cards, function (card) {
+      const main = card.querySelector('.fb-main');
+      if (main) {
+        main.textContent = text;
+        main.style.fontSize = fb.size + 'px';
+      }
+      const rows = card.querySelectorAll('.fb-row');
+      Array.prototype.forEach.call(rows, function (row, i) {
+        const size = sizes[i] || sizes[sizes.length - 1] || 14;
+        const sz = row.querySelector('.fb-sz');
+        const sample = row.querySelector('.fb-text');
+        if (sz) sz.textContent = size + ' px';
+        if (sample) {
+          sample.textContent = text;
+          sample.style.fontSize = size + 'px';
+        }
+      });
+    });
+  }
+
+  /* The format and the file size of a lane, when the app knows them. */
+  function fontBrowseFile(lane, part) {
+    if (lane.kind === 'builtin' && typeof Builtin !== 'undefined') {
+      const entry = Builtin.find(lane.builtinId);
+      if (entry) return { format: 'truetype', bytes: entry.bytes };
+    }
+    if (lane.kind === 'myfont' && MyFonts && myShelf.list.length) {
+      const rec = myShelf.list.filter(function (r) { return r.key === lane.myKey; })[0];
+      if (rec) return { format: rec.format, bytes: rec.size };
+    }
+    if (lane.kind === 'project' || lane.kind === 'backup') return { format: 'truetype', bytes: part && part.bytes ? part.bytes.byteLength : 0 };
+    return { format: '', bytes: part && part.bytes ? part.bytes.byteLength : 0 };
+  }
+
+  function fontBrowseCard(lane) {
+    const card = document.createElement('article');
+    card.className = 'fb-card';
+    card.dataset.id = lane.id;
+    const head = document.createElement('div');
+    head.className = 'fb-head';
+    const name = document.createElement('b');
+    name.className = 'fb-name';
+    name.textContent = FontBrowse.titleOf(lane);
+    const kind = document.createElement('span');
+    kind.className = 'fb-kind';
+    kind.textContent = FontBrowse.kindOf(lane);
+    head.appendChild(name);
+    head.appendChild(kind);
+    const main = document.createElement('div');
+    main.className = 'fb-main';
+    const sizes = FontBrowse.samples(fb.size);
+    const sizeHost = document.createElement('div');
+    sizeHost.className = 'fb-sizes';
+    for (let i = 0; i < FontBrowse.SAMPLE_COUNT; i++) {
+      const size = sizes[i] || sizes[sizes.length - 1] || 14;
+      const row = document.createElement('div');
+      row.className = 'fb-row';
+      const sz = document.createElement('span');
+      sz.className = 'fb-sz';
+      sz.textContent = size + ' px';
+      const sample = document.createElement('span');
+      sample.className = 'fb-text';
+      sample.style.fontSize = size + 'px';
+      row.appendChild(sz);
+      row.appendChild(sample);
+      sizeHost.appendChild(row);
+    }
+    const info = document.createElement('div');
+    info.className = 'fb-info';
+    const sum = document.createElement('p');
+    sum.className = 'fb-sum';
+    sum.textContent = 'Loading\u2026';
+    const facts = document.createElement('dl');
+    facts.className = 'fb-facts';
+    const note = document.createElement('p');
+    note.className = 'fb-note';
+    info.appendChild(sum);
+    info.appendChild(facts);
+    info.appendChild(note);
+    const foot = document.createElement('div');
+    foot.className = 'fb-foot';
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'btn fb-open';
+    open.dataset.fbOpen = lane.id;
+    open.textContent = 'QuickLook';
+    open.title = 'Open ' + FontBrowse.titleOf(lane) + ' in QuickLook';
+    foot.appendChild(open);
+    card.appendChild(head);
+    card.appendChild(main);
+    card.appendChild(sizeHost);
+    card.appendChild(info);
+    card.appendChild(foot);
+    return card;
+  }
+
+  async function fillFontBrowseCard(lane, card, token) {
+    const key = quickLookKey(lane);
+    let item = fb.faces[lane.id] && fb.faces[lane.id].key === key ? fb.faces[lane.id] : null;
+    if (!item) {
+      let face = null;
+      try {
+        const part = await laneBytes(lane);
+        fb.counter += 1;
+        const family = 'FontCraftBrowse' + fb.counter;
+        const raw = part.bytes;
+        const copy = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
+        face = new FontFace(family, copy);
+        await face.load();
+        document.fonts.add(face);
+        item = { key: key, face: face, family: family, cps: part.cps, metrics: part.metrics, upm: part.upm, part: part };
+      } catch (err) {
+        if (face) { try { document.fonts.delete(face); } catch (e) { /* old face */ } }
+        if (token === fb.token) {
+          card.querySelector('.fb-sum').textContent = 'This font could not be shown: ' + (err && err.message ? err.message : 'unknown error') + '.';
+        }
+        return;
+      }
+      if (token !== fb.token) {
+        try { document.fonts.delete(face); } catch (e) { /* stale */ }
+        return;
+      }
+      if (fb.faces[lane.id]) { try { document.fonts.delete(fb.faces[lane.id].face); } catch (e) { /* old face */ } }
+      fb.faces[lane.id] = item;
+    }
+    if (token !== fb.token) return;
+    const familyCss = '"' + item.family + '", serif';
+    Array.prototype.forEach.call(card.querySelectorAll('.fb-main, .fb-text'), function (el) {
+      el.style.fontFamily = familyCss;
+    });
+    const glyphs = item.cps && typeof item.cps.size === 'number' ? item.cps.size : 0;
+    const file = fontBrowseFile(lane, item.part);
+    const info = { upm: item.upm, glyphs: glyphs, metrics: item.metrics, format: file.format, bytes: file.bytes };
+    card.querySelector('.fb-sum').textContent = FontBrowse.summary(lane, info);
+    const facts = card.querySelector('.fb-facts');
+    facts.textContent = '';
+    FontBrowse.rows(lane, info).forEach(function (row) {
+      const dt = document.createElement('dt');
+      dt.textContent = row.label;
+      const dd = document.createElement('dd');
+      dd.textContent = row.value;
+      facts.appendChild(dt);
+      facts.appendChild(dd);
+    });
+    const note = card.querySelector('.fb-note');
+    if (lane.kind === 'builtin' && typeof Builtin !== 'undefined') {
+      const entry = Builtin.find(lane.builtinId);
+      note.textContent = entry ? Builtin.sourceText(entry) : '';
+    } else if (lane.kind === 'myfont' && MyFonts && myShelf.list.length) {
+      const rec = myShelf.list.filter(function (r) { return r.key === lane.myKey; })[0];
+      note.textContent = rec ? MyFonts.meta(rec) : '';
+    } else {
+      note.textContent = '';
+    }
+  }
+
+  async function renderFontBrowse() {
+    const grid = $('fb-grid');
+    if (!grid) return;
+    const token = ++fb.token;
+    grid.textContent = '';
+    if (!fb.lanes.length) {
+      $('fb-status').textContent = 'Font previewer: 0 fonts. Draw a glyph or import a font first.';
+      return;
+    }
+    if (typeof FontFace === 'undefined' || !document.fonts) {
+      $('fb-status').textContent = 'The font previewer could not show the fonts: this browser has no FontFace.';
+      return;
+    }
+    const cards = fb.lanes.map(function (lane) {
+      const card = fontBrowseCard(lane);
+      grid.appendChild(card);
+      return card;
+    });
+    applyFontBrowseText();
+    for (let i = 0; i < fb.lanes.length; i++) {
+      if (token !== fb.token) return;
+      await fillFontBrowseCard(fb.lanes[i], cards[i], token);
+    }
+  }
+
+  function openFontBrowse() {
+    fb.lanes = fontLanes(true);
+    if (fb.text === null) fb.text = preview.text || defaultSample();
+    fb.text = FontBrowse.cleanSample(fb.text);
+    fb.size = FontBrowse.clampSize(fb.size);
+    fb.view = FontBrowse.cleanView(fb.view);
+    fb.cols = FontBrowse.cleanCols(fb.cols);
+    fillFontBrowsePresets();
+    $('fb-status').textContent = '';
+    openDialog('fontbrowse-dialog');
+    fontBrowseSync();
+    renderFontBrowse();
+  }
+
   // ---- appearance: colour themes (Shift's Settings › Appearance) ----
 
   function systemDark() {
@@ -9701,6 +9953,55 @@
     ql.token += 1;
     ql.key = '';
     releaseQuickLookFaces();
+  });
+
+  // Build 44: Font previewer controls.
+  $('fb-sample').addEventListener('input', function () {
+    fb.text = $('fb-sample').value;
+    $('fb-preset').value = QuickLook.matchPreset(fb.text);
+    applyFontBrowseText();
+  });
+  $('fb-preset').addEventListener('change', function () {
+    const id = $('fb-preset').value;
+    if (!id) return;
+    const hit = QuickLook.PRESETS.filter(function (p) { return p.id === id; })[0];
+    if (!hit) return;
+    fb.text = hit.text;
+    $('fb-sample').value = hit.text;
+    applyFontBrowseText();
+  });
+  $('fb-size').addEventListener('input', function () {
+    fb.size = FontBrowse.clampSize($('fb-size').value);
+    $('fb-size-out').textContent = fb.size + ' px';
+    applyFontBrowseText();
+    $('fb-status').textContent = FontBrowse.status(fb.lanes, { view: fb.view, cols: fb.cols, size: fb.size });
+    scheduleSave();
+  });
+  $('fb-view').addEventListener('change', function () {
+    fb.view = FontBrowse.cleanView($('fb-view').value);
+    $('fb-grid').dataset.view = fb.view;
+    $('fb-status').textContent = FontBrowse.status(fb.lanes, { view: fb.view, cols: fb.cols, size: fb.size });
+    scheduleSave();
+  });
+  $('fb-cols').addEventListener('change', function () {
+    fb.cols = FontBrowse.cleanCols($('fb-cols').value);
+    $('fb-cols').value = String(fb.cols);
+    $('fb-grid').style.setProperty('--fb-cols', String(fb.cols));
+    $('fb-status').textContent = FontBrowse.status(fb.lanes, { view: fb.view, cols: fb.cols, size: fb.size });
+    scheduleSave();
+  });
+  $('fb-grid').addEventListener('click', function (e) {
+    const btn = e.target && e.target.closest ? e.target.closest('[data-fb-open]') : null;
+    if (!btn) return;
+    const id = btn.getAttribute('data-fb-open');
+    ql.text = fb.text;
+    $('fontbrowse-dialog').close();
+    tryInQuickLook(id);
+  });
+  $('fb-close').addEventListener('click', function () { $('fontbrowse-dialog').close(); });
+  $('fontbrowse-dialog').addEventListener('close', function () {
+    fb.token += 1;
+    releaseFontBrowseFaces();
   });
 
   // Build 18: font collection dialog (tuna-fonts reads every face of a .ttc).
