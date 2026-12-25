@@ -99,6 +99,8 @@
   const Sheets = window.FontCraftSheets;
   const PDF = window.FontCraftPDF;
   const GlyphSVG = window.FontCraftGlyphSVG;
+  // Build 39: phrase preview rules (js/phrase.js): sizes, kerning, letter, word and line spacing.
+  const Phrase = window.FontCraftPhrase;
   const Starter = window.FontCraftStarter;
   const Send = window.FontCraftSend;
   const Library = window.FontCraftLibrary;
@@ -524,6 +526,7 @@
         { sep: true },
         { label: 'Export specimen…', cmd: 'specimen', hint: 'Save a specimen sheet PNG: the alphabet, sizes and sample text in this font (ZFontManager Export specimen)' },
         { label: 'Previews & archive…', cmd: 'previews', hint: 'Preview pages (PNG, PDF) and a clean ZIP archive of any font FontCraft lists: this project, source font, backups, default fonts or My fonts' },
+        { label: 'Phrase preview…', cmd: 'phrase', hint: 'Type a phrase and see it in one font at many sizes, with kerning on or off, letter spacing, word spacing, line spacing and alignment' },
         { label: 'Export letter as SVG…', cmd: 'export-svg', hint: 'Save the picked letter as an SVG file: vector outlines and the art layer colour, for other apps' },
         { label: 'Export TTF', cmd: 'export-ttf', hint: 'Write a TrueType (.ttf) font and check that the browser loads it' },
         { label: 'Export WOFF', cmd: 'export-woff', hint: 'Write a WOFF web font (.woff) and check that the browser loads it' },
@@ -734,6 +737,7 @@
       case 'start': openStartScreen(); break;
       case 'send': openSend(); break;
       case 'previews': openPreviews(); break;
+      case 'phrase': openPhrase(); break;
       case 'export-svg': exportGlyphSVG(); break;
       case 'new': newFont(); break;
       case 'open': $('open-file').click(); break;
@@ -10977,6 +10981,172 @@
   if ($('layer-color')) {
     $('layer-color').addEventListener('change', artTintChanged);
     $('layer-color-theme').addEventListener('click', artTintTheme);
+  }
+
+  // ---- Build 39: Phrase preview (type a phrase; sizes, kerning, spacing) ----
+
+  const ph = { lanes: [], info: null, face: null, faceName: '', seq: 0, loadSeq: 0 };
+
+  function phStatus(text) {
+    const el = $('ph-status');
+    if (el) el.textContent = text || '';
+  }
+
+  function phFillFonts() {
+    const sel = $('ph-font');
+    if (!sel) return;
+    const old = sel.value || 'project';
+    ph.lanes = fontLanes(true);
+    sel.textContent = '';
+    ph.lanes.forEach(function (lane) {
+      const o = document.createElement('option');
+      o.value = lane.id;
+      o.textContent = lane.label;
+      sel.appendChild(o);
+    });
+    sel.value = ph.lanes.some(function (l) { return l.id === old; }) ? old : (ph.lanes[0] ? ph.lanes[0].id : '');
+  }
+
+  /* Load the chosen lane as a FontFace for the phrase rows. The font bytes
+   * carry the kerning pairs of the lane (the project's own pairs for the
+   * project lane), so Kerning on uses them and Kerning off stops the browser
+   * from using them (CSS font-kerning). The project is never changed. */
+  async function phLoadLane() {
+    const seq = ++ph.loadSeq;
+    ph.info = null;
+    if (ph.face) { try { document.fonts.delete(ph.face); } catch (err) { /* old face */ } ph.face = null; }
+    ph.faceName = '';
+    const sel = $('ph-font');
+    const lane = ph.lanes.find(function (l) { return l.id === (sel ? sel.value : ''); });
+    if (!lane) { phStatus('Pick a font to preview the phrase.'); phRender(); return; }
+    phStatus('Reading ' + lane.short + '…');
+    phRender();
+    try {
+      const data = await laneBytes(lane);
+      if (seq !== ph.loadSeq) return;
+      if (typeof FontFace === 'undefined' || !document.fonts) throw new Error('this browser has no FontFace');
+      const name = 'FontCraftPhrase' + (++ph.seq);
+      const copy = data.bytes.buffer.slice(data.bytes.byteOffset, data.bytes.byteOffset + data.bytes.byteLength);
+      const face = new FontFace(name, copy);
+      await face.load();
+      if (seq !== ph.loadSeq) { try { document.fonts.delete(face); } catch (err) { /* late face */ } return; }
+      document.fonts.add(face);
+      ph.face = face;
+      ph.faceName = name;
+      ph.info = { lane: lane, cps: data.cps || new Set(), upm: data.upm || 1000 };
+      phRender();
+    } catch (err) {
+      if (seq !== ph.loadSeq) return;
+      ph.info = null;
+      phStatus('This font could not be read: ' + (err && err.message ? err.message : 'unknown error') + '.');
+      phRender();
+    }
+  }
+
+  function phOptions() {
+    return {
+      phrase: $('ph-text') ? $('ph-text').value : '',
+      sizes: $('ph-sizes') ? $('ph-sizes').value : '',
+      kern: $('ph-kern') ? $('ph-kern').checked : true,
+      tracking: $('ph-track') ? $('ph-track').value : 0,
+      wordSpacing: $('ph-word') ? $('ph-word').value : 0,
+      leading: $('ph-leading') ? $('ph-leading').value : Phrase.DEFAULT_LEADING,
+      align: $('ph-align') ? $('ph-align').value : 'left',
+      wrap: $('ph-wrap') ? $('ph-wrap').checked : true
+    };
+  }
+
+  /* Draw the phrase at each size in the preview paper: one row per size, in
+   * the loaded font, with kerning, letter spacing, word spacing and line
+   * spacing from Phrase.plan. */
+  function phRender() {
+    const paper = $('ph-paper');
+    if (!paper) return;
+    const c = Phrase.clean(phOptions());
+    paper.textContent = '';
+    if (!ph.info || !ph.faceName) {
+      const note = document.createElement('p');
+      note.className = 'ph-empty';
+      note.textContent = 'Pick a font that FontCraft can read to see the phrase.';
+      paper.appendChild(note);
+      return;
+    }
+    const plan = Phrase.plan(c);
+    plan.rows.forEach(function (row) {
+      const block = document.createElement('div');
+      block.className = 'ph-row';
+      block.dataset.size = String(row.size);
+      const cap = document.createElement('span');
+      cap.className = 'ph-size';
+      cap.textContent = row.label;
+      block.appendChild(cap);
+      const line = document.createElement('div');
+      line.className = 'ph-line';
+      line.style.fontFamily = '"' + ph.faceName + '", serif';
+      line.style.fontSize = row.fontPx + 'px';
+      line.style.lineHeight = row.lineHeightPx + 'px';
+      line.style.letterSpacing = row.letterSpacingPx + 'px';
+      line.style.wordSpacing = row.wordSpacingPx + 'px';
+      line.style.fontKerning = row.fontKerning;
+      line.style.textAlign = c.align;
+      line.style.whiteSpace = c.wrap ? 'pre-wrap' : 'pre';
+      line.style.overflowWrap = c.wrap ? 'break-word' : 'normal';
+      line.textContent = c.phrase;
+      block.appendChild(line);
+      paper.appendChild(block);
+    });
+    const lane = ph.info.lane;
+    phStatus(lane.family + ' ' + lane.style + ' \u00b7 ' + ph.info.cps.size + ' glyph' + (ph.info.cps.size === 1 ? '' : 's') + ' \u00b7 ' + Phrase.summary(c) + '.');
+  }
+
+  function phCommit() {
+    const sizes = $('ph-sizes');
+    if (sizes) sizes.value = Phrase.cleanSizes(sizes.value).join(', ');
+    const track = $('ph-track');
+    if (track) track.value = String(Phrase.cleanTracking(track.value));
+    const word = $('ph-word');
+    if (word) word.value = String(Phrase.cleanWordSpace(word.value));
+    const leading = $('ph-leading');
+    if (leading) leading.value = String(Phrase.cleanLeading(leading.value));
+    const text = $('ph-text');
+    if (text) text.value = Phrase.cleanPhrase(text.value);
+    phRender();
+  }
+
+  function phReset() {
+    const d = Phrase.defaults();
+    $('ph-kern').checked = d.kern;
+    $('ph-track').value = String(d.tracking);
+    $('ph-word').value = String(d.wordSpacing);
+    $('ph-leading').value = String(d.leading);
+    $('ph-align').value = d.align;
+    $('ph-wrap').checked = d.wrap;
+    phRender();
+    flash('Phrase spacing reset: kerning on, no extra spacing, line spacing 1.25.');
+  }
+
+  function openPhrase() {
+    if (!$('phrase-dialog')) return;
+    phFillFonts();
+    openDialog('phrase-dialog');
+    phLoadLane();
+  }
+
+  if ($('phrase-dialog')) {
+    $('ph-font').addEventListener('change', phLoadLane);
+    $('ph-text').addEventListener('input', phRender);
+    $('ph-text').addEventListener('change', phCommit);
+    $('ph-sizes').addEventListener('input', phRender);
+    $('ph-sizes').addEventListener('change', phCommit);
+    ['ph-track', 'ph-word', 'ph-leading'].forEach(function (id) {
+      $(id).addEventListener('input', phRender);
+      $(id).addEventListener('change', phCommit);
+    });
+    $('ph-kern').addEventListener('change', phRender);
+    $('ph-align').addEventListener('change', phRender);
+    $('ph-wrap').addEventListener('change', phRender);
+    $('ph-reset').addEventListener('click', phReset);
+    $('ph-close').addEventListener('click', function () { $('phrase-dialog').close(); });
   }
 
   // ---- start ----

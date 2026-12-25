@@ -1,0 +1,178 @@
+/* FontCraft — phrase preview rules (js/phrase.js).
+ *
+ * Build 39. The Phrase preview dialog lets someone type a phrase or a few
+ * lines and see how one font sets it at many sizes. This module holds the
+ * pure rules: the phrase text, the size list, kerning on or off, extra letter
+ * spacing, extra word spacing, line spacing and alignment. The app draws the
+ * rows with the font loaded from the chosen lane and these values in CSS
+ * pixels.
+ *
+ * Units: letter spacing and word spacing are in 1/1000 em (the units of a
+ * font: 50 = 0.05 em). One point shows as one CSS pixel in the preview (as
+ * in the Tester and the Waterfall). No DOM, no storage.
+ *
+ * Browser: window.FontCraftPhrase. Node: require('./js/phrase.js').
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.FontCraftPhrase = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const DEFAULT_PHRASE = 'The quick brown fox jumps over the lazy dog.';
+  const SIZES = [12, 18, 24, 36, 48, 72, 96, 120];
+  const MIN_SIZE = 4;
+  const MAX_SIZE = 255;
+  const MAX_ROWS = 12;
+  const MAX_CHARS = 200;
+  const MIN_TRACKING = -100;
+  const MAX_TRACKING = 300;
+  const MIN_WORD = -50;
+  const MAX_WORD = 200;
+  const MIN_LEADING = 0.8;
+  const MAX_LEADING = 2.5;
+  const DEFAULT_LEADING = 1.25;
+  const ALIGNS = ['left', 'center', 'right'];
+
+  function clampNumber(v, lo, hi, fallback) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(lo, Math.min(hi, n));
+  }
+
+  function clampInt(v, lo, hi, fallback) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(lo, Math.min(hi, Math.round(n)));
+  }
+
+  function round2(n) { return Math.round(n * 100) / 100; }
+
+  /* Clean a typed phrase: one space between words, no leading or trailing
+   * spaces on a line, no empty lines at the ends, no two empty lines in a
+   * row, at most 200 characters. An empty phrase gives DEFAULT_PHRASE. */
+  function cleanPhrase(text) {
+    const raw = String(text == null ? '' : text).replace(/\r\n?/g, '\n');
+    const out = [];
+    raw.split('\n').forEach(function (line) {
+      const one = line.replace(/[ \t\f\v\u00a0]+/g, ' ').trim();
+      if (one === '' && (!out.length || out[out.length - 1] === '')) return;
+      out.push(one);
+    });
+    while (out.length && out[out.length - 1] === '') out.pop();
+    let s = out.join('\n').slice(0, MAX_CHARS).replace(/[ \n]+$/, '');
+    return s || DEFAULT_PHRASE;
+  }
+
+  /* Parse a size list ("12, 18 pt, 24" or an array) into whole points from 4
+   * to 255, in order, without repeats, at most 12 rows. An empty or bad list
+   * gives SIZES. */
+  function cleanSizes(input) {
+    const parts = Array.isArray(input) ? input.slice() : String(input == null ? '' : input).split(/[\s,;]+/);
+    const seen = {};
+    const out = [];
+    parts.forEach(function (part) {
+      const m = String(part == null ? '' : part).trim().match(/^(\d+(?:\.\d+)?)$/);
+      if (!m) return;
+      const n = clampInt(m[1], MIN_SIZE, MAX_SIZE, 0);
+      if (!n || seen[n]) return;
+      seen[n] = true;
+      out.push(n);
+    });
+    out.sort(function (a, b) { return a - b; });
+    return out.length ? out.slice(0, MAX_ROWS) : SIZES.slice();
+  }
+
+  function cleanTracking(v) { return clampInt(v, MIN_TRACKING, MAX_TRACKING, 0); }
+  function cleanWordSpace(v) { return clampInt(v, MIN_WORD, MAX_WORD, 0); }
+  function cleanLeading(v) {
+    const n = clampNumber(v, MIN_LEADING, MAX_LEADING, DEFAULT_LEADING);
+    // Snap to steps of 0.05 so 1.249999 does not show.
+    return Math.round(n * 20) / 20;
+  }
+  function cleanAlign(v) { return ALIGNS.indexOf(v) >= 0 ? v : 'left'; }
+
+  /* All phrase preview options with their limits applied. */
+  function clean(options) {
+    const o = options && typeof options === 'object' ? options : {};
+    return {
+      phrase: cleanPhrase(o.phrase),
+      sizes: cleanSizes(o.sizes),
+      kern: o.kern !== false,
+      tracking: cleanTracking(o.tracking),
+      wordSpacing: cleanWordSpace(o.wordSpacing),
+      leading: cleanLeading(o.leading),
+      align: cleanAlign(o.align),
+      wrap: o.wrap !== false
+    };
+  }
+
+  /* CSS values for one size row. fontPx = the size in points shown as CSS
+   * pixels (1 pt = 1 px, as in the Tester and the Waterfall). */
+  function spacing(size, options) {
+    const c = clean(options);
+    const px = clampInt(size, MIN_SIZE, MAX_SIZE, 36);
+    return {
+      size: px,
+      label: px + ' pt',
+      fontPx: px,
+      letterSpacingPx: round2(c.tracking * px / 1000),
+      wordSpacingPx: round2(c.wordSpacing * px / 1000),
+      lineHeightPx: round2(px * c.leading),
+      fontKerning: c.kern ? 'normal' : 'none'
+    };
+  }
+
+  /* Plan the rows of the phrase preview: one row for each size. */
+  function plan(options) {
+    const c = clean(options);
+    const rows = c.sizes.map(function (size) { return spacing(size, c); });
+    return { options: c, rows: rows };
+  }
+
+  function signed(n) { return n > 0 ? '+' + n : String(n); }
+
+  /* The one-line summary of the spacing settings for the status line. */
+  function summary(options) {
+    const c = clean(options);
+    return 'Kerning ' + (c.kern ? 'on' : 'off') +
+      ' \u00b7 letter spacing ' + signed(c.tracking) +
+      ' \u00b7 word spacing ' + signed(c.wordSpacing) +
+      ' \u00b7 line spacing ' + c.leading.toFixed(2) +
+      ' \u00b7 ' + c.sizes.length + ' size' + (c.sizes.length === 1 ? '' : 's');
+  }
+
+  /* The default spacing settings (Reset spacing). */
+  function defaults() {
+    return { kern: true, tracking: 0, wordSpacing: 0, leading: DEFAULT_LEADING, align: 'left', wrap: true };
+  }
+
+  return {
+    DEFAULT_PHRASE: DEFAULT_PHRASE,
+    SIZES: SIZES,
+    MIN_SIZE: MIN_SIZE,
+    MAX_SIZE: MAX_SIZE,
+    MAX_ROWS: MAX_ROWS,
+    MAX_CHARS: MAX_CHARS,
+    MIN_TRACKING: MIN_TRACKING,
+    MAX_TRACKING: MAX_TRACKING,
+    MIN_WORD: MIN_WORD,
+    MAX_WORD: MAX_WORD,
+    MIN_LEADING: MIN_LEADING,
+    MAX_LEADING: MAX_LEADING,
+    DEFAULT_LEADING: DEFAULT_LEADING,
+    ALIGNS: ALIGNS,
+    clampInt: clampInt,
+    cleanPhrase: cleanPhrase,
+    cleanSizes: cleanSizes,
+    cleanTracking: cleanTracking,
+    cleanWordSpace: cleanWordSpace,
+    cleanLeading: cleanLeading,
+    cleanAlign: cleanAlign,
+    clean: clean,
+    spacing: spacing,
+    plan: plan,
+    summary: summary,
+    defaults: defaults
+  };
+});

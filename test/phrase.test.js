@@ -1,0 +1,103 @@
+'use strict';
+/* Build 39: phrase preview rules (js/phrase.js). */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Phrase = require('../js/phrase.js');
+
+test('cleanPhrase keeps lines, one space between words, and falls back to the default phrase', () => {
+  assert.equal(Phrase.cleanPhrase('  The   quick\tbrown  '), 'The quick brown');
+  assert.equal(Phrase.cleanPhrase('Line one\r\nLine two\rLine three'), 'Line one\nLine two\nLine three');
+  assert.equal(Phrase.cleanPhrase('\n\n  Top  \n\n\n\n  Bottom  \n\n'), 'Top\n\nBottom');
+  assert.equal(Phrase.cleanPhrase(''), Phrase.DEFAULT_PHRASE);
+  assert.equal(Phrase.cleanPhrase('   \n  '), Phrase.DEFAULT_PHRASE);
+  assert.equal(Phrase.cleanPhrase(null), Phrase.DEFAULT_PHRASE);
+  const long = Phrase.cleanPhrase('x'.repeat(260));
+  assert.equal(long.length, Phrase.MAX_CHARS);
+  assert.equal(Phrase.cleanPhrase('a\u00a0b'), 'a b');
+});
+
+test('cleanSizes parses a list, clamps to 4..255, sorts, removes repeats and caps at 12 rows', () => {
+  assert.deepEqual(Phrase.SIZES, [12, 18, 24, 36, 48, 72, 96, 120]);
+  assert.deepEqual(Phrase.cleanSizes('72, 12, 24 12 300 2'), [4, 12, 24, 72, 255]);
+  assert.deepEqual(Phrase.cleanSizes([36, 36, 18]), [18, 36]);
+  assert.deepEqual(Phrase.cleanSizes('bad, , -3'), Phrase.SIZES);
+  assert.deepEqual(Phrase.cleanSizes(''), Phrase.SIZES);
+  const many = Array.from({ length: 20 }, (_, i) => i + 4);
+  assert.equal(Phrase.cleanSizes(many).length, Phrase.MAX_ROWS);
+  assert.equal(Phrase.cleanSizes(many)[0], 4);
+});
+
+test('tracking, word spacing, leading and alignment clamp to their ranges', () => {
+  assert.equal(Phrase.cleanTracking(50), 50);
+  assert.equal(Phrase.cleanTracking(-500), -100);
+  assert.equal(Phrase.cleanTracking(999), 300);
+  assert.equal(Phrase.cleanTracking('bad'), 0);
+  assert.equal(Phrase.cleanWordSpace(-20), -20);
+  assert.equal(Phrase.cleanWordSpace(-999), -50);
+  assert.equal(Phrase.cleanWordSpace(999), 200);
+  assert.equal(Phrase.cleanWordSpace('bad'), 0);
+  assert.equal(Phrase.cleanLeading(1.4), 1.4);
+  assert.equal(Phrase.cleanLeading(0.1), 0.8);
+  assert.equal(Phrase.cleanLeading(9), 2.5);
+  assert.equal(Phrase.cleanLeading('bad'), 1.25);
+  assert.equal(Phrase.cleanLeading(1.24), 1.25);
+  assert.equal(Phrase.cleanAlign('center'), 'center');
+  assert.equal(Phrase.cleanAlign('right'), 'right');
+  assert.equal(Phrase.cleanAlign('justify'), 'left');
+  const c = Phrase.clean({});
+  assert.equal(c.kern, true);
+  assert.equal(c.wrap, true);
+  assert.equal(c.tracking, 0);
+  assert.equal(c.wordSpacing, 0);
+  assert.equal(c.leading, 1.25);
+  assert.equal(c.align, 'left');
+  assert.deepEqual(c.sizes, Phrase.SIZES);
+  assert.equal(Phrase.clean({ kern: false, wrap: false }).kern, false);
+  assert.equal(Phrase.clean({ kern: false, wrap: false }).wrap, false);
+});
+
+test('spacing turns the em units into CSS pixels for one size', () => {
+  const row = Phrase.spacing(48, { tracking: 50, wordSpacing: -20, leading: 1.5, kern: true });
+  assert.equal(row.size, 48);
+  assert.equal(row.label, '48 pt');
+  assert.equal(row.fontPx, 48);
+  assert.equal(row.letterSpacingPx, 2.4);
+  assert.equal(row.wordSpacingPx, -0.96);
+  assert.equal(row.lineHeightPx, 72);
+  assert.equal(row.fontKerning, 'normal');
+  const off = Phrase.spacing(12, { kern: false, tracking: 300, wordSpacing: 200, leading: 2 });
+  assert.equal(off.fontKerning, 'none');
+  assert.equal(off.letterSpacingPx, 3.6);
+  assert.equal(off.wordSpacingPx, 2.4);
+  assert.equal(off.lineHeightPx, 24);
+  const big = Phrase.spacing(999, {});
+  assert.equal(big.size, 255);
+  assert.equal(big.fontPx, 255);
+  const small = Phrase.spacing(1, {});
+  assert.equal(small.size, 4);
+  assert.equal(small.letterSpacingPx, 0);
+  assert.equal(small.lineHeightPx, 5);
+});
+
+test('plan makes one row for each size and keeps the cleaned options', () => {
+  const p = Phrase.plan({ phrase: 'Hello  world', sizes: '72, 12, 24', kern: false, tracking: 30, leading: '1.4', align: 'center' });
+  assert.equal(p.options.phrase, 'Hello world');
+  assert.equal(p.options.align, 'center');
+  assert.equal(p.options.kern, false);
+  assert.deepEqual(p.rows.map((r) => r.size), [12, 24, 72]);
+  assert.deepEqual(p.rows.map((r) => r.label), ['12 pt', '24 pt', '72 pt']);
+  p.rows.forEach((row) => {
+    assert.equal(row.fontKerning, 'none');
+    assert.equal(row.letterSpacingPx, Math.round(30 * row.size / 1000 * 100) / 100);
+    assert.equal(row.lineHeightPx, Math.round(row.size * 1.4 * 100) / 100);
+  });
+  assert.equal(Phrase.plan({ sizes: '10, 20' }).rows.length, 2);
+});
+
+test('summary and defaults describe the spacing settings', () => {
+  const s = Phrase.summary({ kern: true, tracking: 50, wordSpacing: -10, leading: 1.25, sizes: '12, 36, 72, 120' });
+  assert.equal(s, 'Kerning on \u00b7 letter spacing +50 \u00b7 word spacing -10 \u00b7 line spacing 1.25 \u00b7 4 sizes');
+  const off = Phrase.summary({ kern: false, sizes: '12' });
+  assert.ok(off.startsWith('Kerning off \u00b7 letter spacing 0 \u00b7 word spacing 0 \u00b7 line spacing 1.25 \u00b7 1 size'));
+  assert.deepEqual(Phrase.defaults(), { kern: true, tracking: 0, wordSpacing: 0, leading: 1.25, align: 'left', wrap: true });
+});
