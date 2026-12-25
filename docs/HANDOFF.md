@@ -38,7 +38,7 @@ site. `index.html` must stay at the repo root for Pages to find it.
   bar reads `Build <build>` (43); the badge reads `v1 · Build 43`. `#build-rev`
   has a static fallback (` · Build 43`), so the build number also shows on
   `file://`; both numbers are the build number.
-- Tests: 463, all pass (`npm test` in this folder): `model` 28, `sfnt` 7,
+- Tests: 466, all pass (`npm test` in this folder): `model` 28, `sfnt` 7,
   `ttf` 14, `vector` 8, `curve` 15, `trace` 7, `woff` 9, `spacing` 12,
   `zip` 7, `starter` 5, `send` 6, `fontlib` 20, `clean` 23, `snap` 7,
   `langs` 5, `palette` 5, `specimen` 6, `style` 5, `classify` 8, `scripts` 8,
