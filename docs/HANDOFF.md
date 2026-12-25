@@ -1,6 +1,6 @@
 # FontCraft — handoff and project map
 
-Last update: December 24, 2026 (Build 36).
+Last update: December 25, 2026 (Build 37).
 
 This page is the short way into the project. It says where the work lives, what
 the app does now, how to check a change, how to ship it, and what comes next.
@@ -32,19 +32,19 @@ GitHub Pages serves the same folder that holds the code. There is no build
 output and no second copy to keep in step. A push to `main` changes the live
 site. `index.html` must stay at the repo root for Pages to find it.
 
-## State of the work (Build 36)
+## State of the work (Build 37)
 
-- `build.json`: app `fontcraft`, version 1, revision 37, build 36. The bottom
-  bar reads `Build <build>` (36); the badge reads `v1 · Build 36`. `#build-rev`
-  has a static fallback (` · Build 36`), so the build number also shows on
+- `build.json`: app `fontcraft`, version 1, revision 38, build 37. The bottom
+  bar reads `Build <build>` (37); the badge reads `v1 · Build 37`. `#build-rev`
+  has a static fallback (` · Build 37`), so the build number also shows on
   `file://`; both numbers are the build number.
-- Tests: 406, all pass (`npm test` in this folder): `model` 27, `sfnt` 7,
+- Tests: 415, all pass (`npm test` in this folder): `model` 27, `sfnt` 7,
   `ttf` 14, `vector` 8, `curve` 15, `trace` 7, `woff` 9, `spacing` 12,
   `zip` 7, `starter` 5, `send` 6, `fontlib` 20, `clean` 23, `snap` 7,
   `langs` 5, `palette` 5, `specimen` 6, `style` 5, `classify` 8, `scripts` 8,
   `backup` 6, `preflight` 6, `sourcecopy` 6, `fontinfo` 8, `cmfind` 8,
   `organize` 9, `compare` 12, `category` 9, `collection` 7, `features` 4,
-  `pairing` 9, `appfont` 10, `quicklook` 11, `ufo` 11, `builtin` 4, `view` 8,
+  `pairing` 9, `appfont` 10, `quicklook` 11, `ufo` 11, `builtin` 6, `myfonts` 7, `view` 8,
   `unicode` 14, `imgfont` 7, `stroke` 18, `brush` 9, `card` 6, `effects` 9,
   `icons` 4, `pointmenu` 7.
 - No build step, no backend, no API keys. Static HTML, CSS and classic JS.
@@ -53,9 +53,9 @@ site. `index.html` must stay at the repo root for Pages to find it.
 - The page still opens offline by double-click on `index.html` (classic
   scripts, no ES modules; no network calls on load). The first download of a
   Craft Fonts entry and the **Library…** dialog need a network link.
-- Module `?v=` marks: `js/app.js` at `?v=39`; `js/effects.js`, `js/icons.js` at `?v=2`; `js/pointmenu.js` at `?v=1`; `js/stroke.js` at `?v=31`; `js/brush.js` at `?v=2`; `js/card.js` at `?v=1`;
-  `css/fontcraft.css` at `?v=31`; `js/unicode.js`, `js/imgfont.js` at `?v=24`; `js/builtin.js` at `?v=23`;
-  `js/quicklook.js`, `js/ufo.js`, `js/zip.js` at
+- Module `?v=` marks: `js/app.js` at `?v=40`; `js/myfonts.js` at `?v=1`; `js/effects.js`, `js/icons.js` at `?v=2`; `js/pointmenu.js` at `?v=1`; `js/stroke.js` at `?v=31`; `js/brush.js` at `?v=2`; `js/card.js` at `?v=1`;
+  `css/fontcraft.css` at `?v=32`; `js/unicode.js`, `js/imgfont.js` at `?v=24`; `js/builtin.js` at `?v=24`;
+  `js/quicklook.js` at `?v=23`; `js/ufo.js`, `js/zip.js` at
   `?v=22`; `js/appfont.js` at `?v=20`; `js/compare.js`, `js/pairing.js` at
   `?v=19`; `js/category.js`, `js/collection.js` at `?v=18`; `js/fontinfo.js`,
   `js/organize.js` at `?v=17`; `js/cmfind.js` at `?v=16`; `js/backup.js`,
@@ -66,7 +66,72 @@ site. `index.html` must stay at the repo root for Pages to find it.
   `js/woff.js`, `js/spacing.js`, `js/vendor/brotli-encode.js` at `?v=8`;
   `js/starter.js`, `js/send.js` at `?v=7`; `js/vector.js`, `js/trace.js`,
   `js/sfnt.js`, `js/view.js` at `?v=5`; `js/model.js` at `?v=8`; the rest at
-  `?v=3`. 47 classic scripts.
+  `?v=3`. 48 classic scripts.
+- Build 37 check (Vegan Style built-in font, My fonts shelf, glyph-fit view
+  box; 415 tests pass = 406 + `myfonts` 7 + `builtin` 2 more): `npm test` 415
+  pass, 0 fail. `test/builtin.test.js` 6: five fonts (four Hack styles and
+  `vegan-style`) with bytes and sha256, per-font source and licence
+  (`sourceOf`, `licenceOf`, `sourceText`; Vegan `Personal use only`), Vegan
+  Style parsing (284 glyphs, 1000 upm, A gid 27 with 2 shapes, 120 points,
+  advance 1301, swash past x 1100, digits gid 274..283 with 127 shapes and
+  2975 points, identical glyph 0 and 9, the terms file). `test/myfonts.test.js`
+  7: names, extensions, `makeRecord` (copy, sha, refusals), labels, meta,
+  clean, sort, and the database calls rejecting in Node with `no local
+  database`. `test/quicklook.test.js` expects `KINDS.myfont`. Dev preview
+  host (`?b37=…`, 49 scripts after the data script loads): Fonts dialog 5
+  rows, Vegan row `192 KB · Personal use only · TrueType` with its source
+  and licence note, samples in the real fonts; Load Vegan → `Imported Vegan
+  Style Personal Use Regular · 284 glyphs · 1000 units per em. TrueType
+  vector nodes stay exact.`, zoom 100%, Fit active, A whole in the grid box
+  (screenshot viewed), glyph 0 → `127 shapes · 2975 points` with star and
+  ornament drawn whole (screenshot viewed); H, g, W, a all fit at 100%. My
+  fonts: Add the TTF → `Added Vegan Style Personal Use Regular to My fonts.
+  It stays in this browser.`, row with real sample, IDB `fontcraft.myfonts`
+  store `fonts` record 196,432 bytes sha256 `2085c78f…` (the intact TTF);
+  Reference → pressed, `ui.ref` `myfont:0afa9e8c15cad81f-2ff50`, ghost label
+  on canvas; Try → QuickLook `font 8 of 8`, details `From My font (this
+  browser)`; duplicate + `not-a-font.txt` + `fake-font.ttf` → skipped notes;
+  Load from My fonts → 100%, dialog closed; reload → row, sample and pressed
+  reference kept; Remove → `Removed … from My fonts.`, list empty, IDB 0,
+  reference cleared; add the WOFF (built with `WOFF.buildWOFF`, 47,688
+  bytes) → `unpacked from WOFF to TrueType`, stored 196,432-byte sfnt
+  (different table order; sha `ae22d249…`). Vegan features: Preview ready
+  (`183,524 bytes`), QuickLook, Warp Arc on A (413 points; Undo → 120
+  points), Transform scale 110% (advance 1431; Undo → 1301), Validate flags
+  the font's own A `Missing points at curve extremes`, exports TTF (Font
+  check pass), WOFF (40,660 bytes), WOFF2 (32,140 bytes), UFO (2,948,281
+  bytes, read-back pass). Spacing: the strip shows `This sample has no glyphs
+  in this font` for an imported font with no edited glyphs (existing
+  behavior; the font itself is ready, 183,524 bytes). Screenshots viewed:
+  Fonts dialog, Vegan A fitted, glyph 0, W, My fonts added, reference,
+  QuickLook, start screen.
+  Live (`https://xoxide101.github.io/fontcraft/index.html?b37=1`, signed-in
+  VM browser with the Riviera project): `Riviera — FontCraft`, badge ` · Build
+  37`, bottom `Build 37`, about `FontCraft v1 · Build 37`, 48 classic scripts,
+  0 modules, 0 page errors. Fonts dialog 5 rows (Vegan meta and note, samples
+  loaded); Load Vegan → flash, 100%, Fit active, A 2 shapes 120 points; glyph
+  0 → 127 shapes 2975 points; Add TTF to My fonts → row + IDB 196,432 bytes
+  sha256 `2085c78f…`; Reference → pressed, `myfont:…`; Try → QuickLook `font
+  8 of 8`, `From My font (this browser)`; Load from My fonts → 100%; Export
+  TTF → `Exported vegan-style-personal-use.ttf · 183,524 bytes · 10 tables ·
+  0 glyphs, 284 source glyphs · Font check: pass.` Screenshots viewed
+  (`live-b37-vegan`, `-myfonts`, `-ql`, `-restored`). Riviera restored
+  exactly: all 11 localStorage keys equal the backup (project 26,831 chars,
+  sha256 `6b31fd70…`, ui 382 chars, sha256 `1d598311…`, picked 😁 U+1F601,
+  32 points), IDB `fontcraft/sources` 0 keys, `fontcraft.myfonts` 0 records.
+  Live hashes: `index.html` `8191cc73…`, `js/app.js` `6ebbb6d8…`,
+  `js/myfonts.js` `9885898a…`, `js/builtin.js` `241c8d28…`,
+  `js/builtin/vegan-style.js` `d4f4c474…`, `js/quicklook.js` `92722cce…`,
+  `css/fontcraft.css` `ba1b965b…`, `build.json` `6d8ca49b…`,
+  `js/builtin/licenses/vegan-style-terms.txt` `e37cb5fb…`; all match the
+  workspace. Live `build.json` revision 38, build 37.
+  Not checked: WOFF2 add to My fonts (no Brotli encoder in Node to make a
+  test file; the unpack path is the shared `WOFF.toSfnt`, covered by the WOFF
+  add); double-click `file://` was not re-run in this VM (classic scripts
+  only, 0 modules, no network on load, checked by grep and by script count);
+  Spacing strip for unedited imported glyphs (existing behavior, not changed);
+  the live check ran in the VM browser that holds the Riviera project, not on
+  another device.
 - Build 36 check (condensed icon ribbon, hover tips and GeoCraft distort
   effects; 406 tests pass = 397 + `effects` 9): `npm test` 406 pass, 0 fail.
   `test/effects.test.js` 9 new tests: every effect fills its defaults and
@@ -2625,7 +2690,8 @@ saved in the project file.
     js/icons.js             button icons (Build 35; undo, redo and effect icons Build 36): 16 x 16 line icons in FontCraftIcons.ICONS (50 names); svg(name) and apply(root) put the icon of data-ico before the button label
     js/pointmenu.js         the right-click menu of the canvas (Build 35): title and rows for a point, handle, anchor, outline line, shape or empty canvas (plain data, no DOM)
     js/stroke.js            center stroke line of a glyph (Build 27; pen strokes Build 28; lines trimmed where they meet Build 29; follow line Build 30): raster fill, Zhang-Suen thinning, spur prune, chain graph, crossing test for bridges, junction pairing, corners, cusp merge, follow-line direction, writing order, RDP + Chaikin, stats
-    js/builtin.js           built-in default fonts catalogue and loader; data in js/builtin/hack-*.js (base64 TrueType, loaded on demand)
+    js/builtin.js           built-in default fonts catalogue and loader; data in js/builtin/hack-*.js and js/builtin/vegan-style.js (base64 TrueType, loaded on demand); build 37 adds sourceOf, licenceOf, sourceText; Vegan terms in js/builtin/licenses/vegan-style-terms.txt
+    js/myfonts.js           My fonts (Build 37): rules for the user's own font files and the IndexedDB layer of fontcraft.myfonts (records keep the whole sfnt bytes; vector, never a picture)
     js/unicode.js           Unicode code points, codes, ranges and the block list for Add characters (Build 24)
     js/imgfont.js           picture file names to characters, plans and sheet cells for Image to font (Build 24)
     js/trace.js             Image Trace: mask, denoise, edge loops, presets, trace
@@ -2797,7 +2863,7 @@ stroke cache (`strokeCache`, `strokeVersion`) stay in memory.
     cd apps/fontcraft
     open index.html                  # double-click works offline
     python3 -m http.server 8000      # or open http://localhost:8000/
-    for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/builtin.js js/unicode.js js/imgfont.js js/fontlib.js js/clean.js js/snap.js js/langs.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/category.js js/collection.js js/compare.js js/pairing.js js/appfont.js js/quicklook.js js/ufo.js js/stroke.js js/brush.js js/card.js js/effects.js js/icons.js js/pointmenu.js js/app.js; do node --check "$f"; done
+    for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/builtin.js js/unicode.js js/imgfont.js js/fontlib.js js/clean.js js/snap.js js/langs.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/category.js js/collection.js js/compare.js js/pairing.js js/appfont.js js/quicklook.js js/ufo.js js/stroke.js js/brush.js js/card.js js/effects.js js/icons.js js/pointmenu.js js/myfonts.js js/app.js; do node --check "$f"; done
     npm test                         # node --test: 406 tests
 
 Optional external check of an exported file (fontTools):
@@ -2910,6 +2976,8 @@ root git is a different repo: never stage or commit FontCraft there.
 | 36 | `6f06bab` | Condensed icon ribbon with hover tips and GeoCraft (VectorCraft) distort effects: `js/effects.js` (`?v=2`, `FontCraftEffects`, 47th script — `EFFECTS`, 15 `WARP_STYLES`, `PARAMETERS`, `defaults`, `cleanOptions`, `bounds`, `puckerBloat`, `roughen`, `tweak`, `twist`, `zigZag`, `warp` (WarpNet Bézier patch from VectorCraft), `warpPoint`, `apply`; curved effects flatten, densify, map, simplify and refit, whole font units); `js/icons.js` (`?v=2`) adds `undo`, `redo` and `effect` (50 names, 90 `data-ico` buttons); `index.html` ribbon is one 35 px row of 34 28 px icon-only buttons (`#effects-btn`; labels hidden by CSS), `#ribbon-tip`, `#effects-dialog` (`#fx-kind`, `#fx-target`, `#fx-fields`, `#fx-status`, `#fx-apply`, `#fx-close`), static Build 36 ×3, `js/effects.js?v=2`, `js/icons.js?v=2`, `js/app.js?v=39`; `js/app.js` (`?v=39`) adds `Effects`, `fxUi`, `fxByName`, `fxFillKinds`, `renderEffectFields`, `fxStatusText`, `openEffects`, `fxReadOptions`, `fxSummary`, `fxOverflows`, `applyEffects`, Element menu `effects`, `fx-pucker`, `fx-roughen`, `fx-tweak`, `fx-twist`, `fx-zigzag`, `fx-warp` and `runCommand` branches, `initRibbonTips()`, ribbon wheel scroll, and `paletteDisabled` reads `currentGlyph()`; CSS `?v=31` (compact ribbon, `#ribbon-tip`, `.tf-field select`, `#fx-status`); tests `effects` 9 (406 total), `icons` expects `icons.js?v=2`; `build.json` revision 37, build 36. No storage key; no project format change. |
 
 | docs | `b959991` | Build 36 row, the Build 36 checks (Node tests, dev host, live check with the Riviera restore) and the docs for the condensed ribbon, hover tips and GeoCraft distort effects |
+
+| 37 | `8e5e7d2` | Vegan Style built-in font, My fonts shelf and glyph-fit view box: new `js/myfonts.js` (`?v=1`, `FontCraftMyFonts`, 48th script — rules for file names, records, labels, meta, clean, sort, `makeRecord`; IndexedDB `fontcraft.myfonts` / `fonts` list, get, put, remove; Node rejects with `no local database`); new `js/builtin/vegan-style.js` (base64 of the intact 196,432-byte TTF, sha256 `2085c78f…`) and `js/builtin/licenses/vegan-style-terms.txt` (verbatim terms); `js/builtin.js` (`?v=24`) adds `vegan-style` (Vegan Style Personal Use Regular, Billy Argel Fonts, Personal use only) and `sourceOf`, `licenceOf`, `sourceText`; `js/quicklook.js` (`?v=23`) `KINDS.myfont`; `index.html` (`#defaults-dialog` now titled Fonts with Default fonts and My fonts, `#myfonts-add`, `#myfonts-file`, `#myfonts-status`, `#myfonts-list`, `#start-myfonts`, `js/myfonts.js?v=1`, `js/app.js?v=40`, CSS `?v=32`, static Build 37 ×3); `js/app.js` (`?v=40`) `glyphBox` / `fitBox` (the view box grows for glyphs past the font box, used by `drawGlyphCanvas`), `fontRow`, `showSampleFont`, `tryInQuickLook`, `refreshMyShelf`, `renderMyFonts`, `addMyFontFiles`, `loadMyFont`, `removeMyFont`, `setReference` with `myfont:<key>`, `openDefaults(section)`, File › My fonts…, lane kind `myfont`, `loadSaved` myfont refs; tests `builtin` 6, `myfonts` 7, `quicklook` KINDS (415 total); `build.json` revision 38, build 37. `ui.ref` may hold `myfont:<key>`; no project format change. |
 
 ## Docs index
 

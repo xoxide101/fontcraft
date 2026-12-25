@@ -17,6 +17,7 @@ global; in Node `require('./js/…')` returns the same API.
 | `js/brush.js` | `window.FontCraftBrush` | `require('./js/brush.js')` |
 | `js/card.js` | `window.FontCraftCard` | `require('./js/card.js')` |
 | `js/effects.js` | `window.FontCraftEffects` | `require('./js/effects.js')` |
+| `js/myfonts.js` | `window.FontCraftMyFonts` | `require('./js/myfonts.js')` |
 | `js/trace.js` | `window.FontCraftTrace` | `require('./js/trace.js')` |
 | `js/vendor/craft-polyclip.js` | `window.polygonClipping` | `require('./js/vendor/craft-polyclip.js')` |
 | `js/craft-fonts.js` | `window.FontCraftCatalog` | `require('./js/craft-fonts.js')` |
@@ -49,7 +50,7 @@ global; in Node `require('./js/…')` returns the same API.
 Script order in `index.html`: model, sfnt, ttf, vendor/craft-polyclip, vector,
 curve, trace, craft-fonts, view, vendor/brotli-encode, woff, spacing, zip,
 starter, send, fontlib, clean, snap, langs, palette, specimen, style,
-classify, scripts, backup, preflight, sourcecopy, fontinfo, cmfind, organize, compare, stroke (Build 27; pen strokes Build 28; lines trimmed where they meet Build 29; follow line Build 30; art layer Build 31; brush ribbon Build 32; swash ends Build 33; card Build 34), then icons and pointmenu (Build 35) and effects (Build 36), app.
+classify, scripts, backup, preflight, sourcecopy, fontinfo, cmfind, organize, compare, stroke (Build 27; pen strokes Build 28; lines trimmed where they meet Build 29; follow line Build 30; art layer Build 31; brush ribbon Build 32; swash ends Build 33; card Build 34), then icons and pointmenu (Build 35), effects (Build 36) and myfonts (Build 37), app.
 
 ## `js/model.js`
 
@@ -683,18 +684,53 @@ demand; they fill `globalThis.FontCraftBuiltinData[id]`). Browser global
 
 - `SOURCE` — `{ repo: 'source-foundry/Hack', commit, url, licence: 'MIT',
   copyright: 'Copyright 2018 Source Foundry Authors' }`.
-- `FONTS` — 4 entries `{ id, family, style, file, fileBase, bytes, sha256 }`:
-  `hack-regular`, `hack-bold`, `hack-italic`, `hack-bolditalic` (Hack; TrueType,
-  2048 upm, 1,573 to 1,655 glyphs). `file` is the data script, `fileBase` the
-  source name after Load.
+- `FONTS` — 5 entries `{ id, family, style, file, fileBase, bytes, sha256,
+  source? }`: `hack-regular`, `hack-bold`, `hack-italic`, `hack-bolditalic`
+  (Hack; TrueType, 2048 upm, 1,573 to 1,655 glyphs) and, from Build 37,
+  `vegan-style` (Vegan Style Personal Use Regular, Billy Argel Fonts; TrueType,
+  1000 upm, 284 glyphs, 196,432 bytes, sha256 `2085c78f…`) with its own
+  `source` record (`name`, `site`, `page`, `url`, `licence: 'Personal use
+  only'`, `copyright`, `note`). The data is in `js/builtin/hack-*.js` and
+  `js/builtin/vegan-style.js`; the Vegan terms are verbatim in
+  `js/builtin/licenses/vegan-style-terms.txt`. `file` is the data script,
+  `fileBase` the source name after Load.
 - `find(id)` → the entry, or null; `label(entry)` → `'Hack Regular'` ('' for
   null).
+- `sourceOf(entry)` → `entry.source`, else `SOURCE`; `licenceOf(entry)` →
+  `'MIT'` or `'Personal use only'`; `sourceText(entry)` → the one-line source
+  and licence note of the Fonts dialog.
 - `decode(base64)` → `Uint8Array` (works in the browser and in Node).
 - `load(id)` → `Promise<Uint8Array>`: resolves from the loaded data, else a
   script tag loads `entry.file` (Node requires the data script); rejects for an
   unknown id or a script error.
 - `loadSync(id)` → `Uint8Array` now (Node requires the data script; throws for
   an unknown id or missing data).
+
+## `js/myfonts.js`
+
+My fonts (Build 37): the font files the user adds to FontCraft, kept in this
+browser only. Browser global `window.FontCraftMyFonts`; Node
+`require('./js/myfonts.js')` loads the rules only (there is no database in
+Node, so the database calls reject with `no local database`).
+
+- `DB_NAME` = `'fontcraft.myfonts'`, `DB_STORE` = `'fonts'`, `PREFIX` =
+  `'myfont:'`, `EXTENSIONS` = `['ttf', 'otf', 'woff', 'woff2']`, `MAX_BYTES` =
+  32 MB, `SAMPLE` = `'Handgloves 0123 {} <> //'`.
+- `extension(name)`, `accepts(name)`; `idOf(key)` → `'myfont:<key>'`,
+  `isId(id)`, `keyOf(id)`.
+- `kindName(format)` → `'TrueType'` or `'OpenType (CFF)'`; `label(rec)` →
+  family and style, else the file name, else `'Font'`; `kb(size)`; `meta(rec)`
+  → `'192 KB · TrueType · 284 glyphs'`.
+- `clean(rec)` → good record or null (`key` and `name` non-empty, bytes at
+  least 12; `format` `'truetype'` or `'cff'`; `upm` 1000 fallback);
+  `cleanList(list)`; `sort(list)` newest first, then by label.
+- `makeRecord(name, bytes, sfnt, added)` → a record `{ key: sfnt.key, name,
+  family, style, format, glyphs, upm, size, added, bytes }` with the sfnt
+  bytes copied into an ArrayBuffer (vector font bytes, never a picture);
+  throws for no data, more than 32 MB or a font without a key.
+- `list()` → `Promise<record[]>`; `get(key)` → `Promise<record|null>`;
+  `put(rec)` → `Promise<record>`; `remove(key)` → `Promise<void>`. IndexedDB
+  store `fonts` with keyPath `key`.
 
 ## `js/unicode.js`
 
@@ -1399,7 +1435,8 @@ closed source, the README and i18n texts are read). Browser global
 - `PRESETS` — `{ id, name, text }`: `handgloves`, `pangram`, `numbers`,
   `capitals`, `kana`.
 - `KINDS` — the source names of a lane kind: `{ project: 'This project',
-  source: 'Source font', backup: 'Backup', builtin: 'Default font (built in)' }`
+  source: 'Source font', backup: 'Backup', builtin: 'Default font (built in)',
+  myfont: 'My font (this browser)' }` (Build 37 adds `myfont`)
   (`builtin` is the Build 23 kind of the built-in default font lanes).
 - `clampSize(value)` → whole px from 16 to 96, 44 for a bad value.
 - `cleanSample(text)` → one trimmed line of at most 120 characters;

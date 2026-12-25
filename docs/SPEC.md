@@ -1175,6 +1175,39 @@ Built in Builds 2–10 (marked ✓); the rest come in later builds.
     layer is never touched. No new storage key and no change to the project
     format.
 
+52. ✓ **Vegan Style built-in font, My fonts shelf and glyph-fit view (Build 37):**
+    - Default fonts: `js/builtin.js` lists a fifth font, `vegan-style`
+      (Vegan Style Personal Use Regular, Billy Argel Fonts, 196,432 bytes,
+      284 glyphs, 1000 upm, TrueType; sha256 `2085c78f…`). The intact file
+      is base64 in `js/builtin/vegan-style.js`; its terms are verbatim in
+      `js/builtin/licenses/vegan-style-terms.txt`. Licence: free for
+      personal use only; commercial use needs a licence from Billy Argel
+      (billyargel.com). `sourceOf(entry)`, `licenceOf(entry)` and
+      `sourceText(entry)` give each font its own source and licence line;
+      the Fonts dialog shows it under every row.
+    - Vegan Style in the editor: letters, digits and punctuation map to
+      TrueType vector nodes (A: 2 shapes, 120 points, advance 1301, swash
+      to x 1745); Load and Import flash `TrueType vector nodes stay exact.`
+      The font's own digits U+0030..U+0039 all map to the same ornament
+      glyph (gid 274..283, 127 shapes, 2,975 points each); FontCraft draws
+      and exports them as the font has them. Validate flags the font's
+      curves as `Missing points at curve extremes`; Fix can repair a
+      project copy.
+    - My fonts: the Fonts dialog (File › My fonts…) has a My fonts section
+      and `Add font file…` takes `.ttf`, `.otf`, `.woff` and `.woff2` (up to
+      32 MB; WOFF and WOFF2 unpack to plain sfnt). Each record keeps the
+      whole sfnt bytes in the IndexedDB database `fontcraft.myfonts` (store
+      `fonts`) of this browser only, so the outlines stay vector nodes, not
+      a picture. A row shows family and style, size, format, glyph count,
+      the file name and a live sample; Load, Reference, Try and Remove work
+      on it. QuickLook lane kind `myfont` (`My font (this browser)`),
+      reference id `myfont:<key>`.
+    - Fit: the canvas view box (`fitBox`) grows to hold the picked glyph's
+      outlines and advance when they reach past the font box, so at 100% a
+      swash glyph is shown whole (Vegan Style A, W, 0); glyphs inside the
+      font box leave the view unchanged. No new localStorage key and no
+      change to the project format.
+
 ## 6. Export
 
 - **UFO package (Build 22, built):** `js/ufo.js` writes the plists and
