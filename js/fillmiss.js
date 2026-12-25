@@ -1,14 +1,19 @@
 /* FontCraft — generate missing characters (js/fillmiss.js).
  *
  * Build 41: makes drafts of missing Latin-1 Supplement and Latin Extended-A
- * characters from the letters and marks in the project. Nothing is added to
- * the font here: the studio adds a draft only when the user accepts it.
+ * characters from the letters and marks in the project. Build 42 adds Latin
+ * Extended-B, Latin Extended Additional, Greek and Coptic and Cyrillic, and
+ * letters with two marks (a mark above a mark, or a mark above and a mark
+ * below). Nothing is added to the font here: the studio adds a draft only
+ * when the user accepts it.
  *
  * Three rules, in this order:
  *   - dotless i (U+0131) is made from i by removing its dot outline;
- *   - an accented letter is built from its base letter (NFD) and the
- *     matching mark: the mark outline of this font when it has one (for
- *     example U+00B4 for acute), else a simple drawn mark;
+ *   - an accented letter is built from its base letter (NFD) and its
+ *     combining marks (one or two): the mark outline of this font when it
+ *     has one (for example U+00B4 for acute), else a simple drawn mark; a
+ *     second mark above goes over the first, a mark below goes under the
+ *     base letter, and a horn sits at the right side near the top;
  *   - a few letters are copied from a similar letter (Ø and ø from O and o,
  *     with a slash; Æ from A; Ð from D; and so on).
  *
@@ -30,9 +35,10 @@
 
   const COORD = 16384;
   const ADVANCE = 16384;
-  /* The two sets hold 224 characters together, so the cap never trims a full
-   * list; a host can pass a smaller limit (the studio passes the free slots). */
-  const MAX_DRAFTS = 256;
+  /* The six sets hold 1,088 characters together, so the cap never trims a
+   * full list; a host can pass a smaller limit (the studio passes the free
+   * glyph slots). */
+  const MAX_DRAFTS = 1200;
   const DEFAULT_UPM = 1000;
   const MAX_NODES = 2048;
   const MAX_CONTOURS = 128;
@@ -40,21 +46,30 @@
   /* The character sets that can be drafted. Ranges are inclusive. */
   const SETS = [
     { id: 'latin1', label: 'Latin-1 Supplement', ranges: [[0xa0, 0xff]] },
-    { id: 'latinExtA', label: 'Latin Extended-A', ranges: [[0x100, 0x17f]] }
+    { id: 'latinExtA', label: 'Latin Extended-A', ranges: [[0x100, 0x17f]] },
+    { id: 'latinExtB', label: 'Latin Extended-B', ranges: [[0x180, 0x24f]] },
+    { id: 'latinExtAdd', label: 'Latin Extended Additional', ranges: [[0x1e00, 0x1eff]] },
+    { id: 'greek', label: 'Greek and Coptic', ranges: [[0x370, 0x3ff]] },
+    { id: 'cyrillic', label: 'Cyrillic', ranges: [[0x400, 0x4ff]] }
   ];
 
   /* Combining mark -> spacing characters in a font that can stand for it. */
   const MARKS = {
-    0x300: [0x60, 0x2cb], 0x301: [0xb4, 0x2ca], 0x302: [0x2c6, 0x5e], 0x303: [0x2dc, 0x7e],
+    0x300: [0x60, 0x2cb], 0x301: [0xb4, 0x2ca, 0x384], 0x302: [0x2c6, 0x5e], 0x303: [0x2dc, 0x7e],
     0x304: [0xaf], 0x306: [0x2d8], 0x307: [0x2d9], 0x308: [0xa8], 0x30a: [0x2da],
     0x30b: [0x2dd], 0x30c: [0x2c7], 0x327: [0xb8], 0x328: [0x2db]
   };
   const MARK_NAMES = {
     0x300: 'grave', 0x301: 'acute', 0x302: 'circumflex', 0x303: 'tilde', 0x304: 'macron',
-    0x306: 'breve', 0x307: 'dot above', 0x308: 'diaeresis', 0x30a: 'ring above',
-    0x30b: 'double acute', 0x30c: 'caron', 0x327: 'cedilla', 0x328: 'ogonek'
+    0x306: 'breve', 0x307: 'dot above', 0x308: 'diaeresis', 0x309: 'hook above',
+    0x30a: 'ring above', 0x30b: 'double acute', 0x30c: 'caron', 0x30f: 'double grave',
+    0x311: 'inverted breve', 0x31b: 'horn', 0x323: 'dot below', 0x325: 'ring below',
+    0x326: 'comma below', 0x327: 'cedilla', 0x328: 'ogonek', 0x331: 'macron below',
+    0x332: 'low line'
   };
-  const BELOW = [0x327, 0x328];
+  /* Marks that sit under the letter, and the horn that sits at its right. */
+  const BELOW = [0x323, 0x325, 0x326, 0x327, 0x328, 0x331, 0x332];
+  const HORN = 0x31b;
 
   /* A similar letter to copy when the character is missing. */
   const SIMILAR = {
@@ -260,8 +275,20 @@
         return [solid(circle(w / 2, 0, r, 24)), hole(circle(w / 2, 0, Math.max(1, r - t), 24))];
       }
       case 0x30b: return bars([[{ x: 0, y: 0 }, { x: w * 0.4, y: h }], [{ x: w * 0.6, y: 0 }, { x: w, y: h }]]);
+      case 0x309: return bars([[{ x: 0, y: 0 }, { x: w * 0.4, y: h * 0.6 }], [{ x: w * 0.4, y: h * 0.6 }, { x: w * 0.8, y: h * 0.25 }]]);
+      case 0x30f: return bars([[{ x: 0, y: h }, { x: w * 0.35, y: 0 }], [{ x: w * 0.55, y: h }, { x: w * 0.9, y: 0 }]]);
+      case 0x311: return bars([[{ x: 0, y: 0 }, { x: w * 0.2, y: h * 0.6 }], [{ x: w * 0.2, y: h * 0.6 }, { x: w * 0.8, y: h * 0.6 }], [{ x: w * 0.8, y: h * 0.6 }, { x: w, y: 0 }]]);
+      case 0x31b: return bars([[{ x: 0, y: 0 }, { x: w * 0.45, y: s * 0.55 }]]);
+      case 0x323: return [solid(circle(w / 2, 0, t * 0.7, 12))];
+      case 0x325: {
+        const r = Math.max(2, s * 0.9);
+        return [solid(circle(w / 2, 0, r, 24)), hole(circle(w / 2, 0, Math.max(1, r - t), 24))];
+      }
+      case 0x326: return bars([[{ x: w * 0.55, y: 0 }, { x: w * 0.35, y: -h * 0.5 }]]);
       case 0x327: return bars([[{ x: w / 2, y: 0 }, { x: w / 2, y: -h * 0.6 }], [{ x: w / 2, y: -h * 0.6 }, { x: w * 0.2, y: -h * 0.9 }]]);
       case 0x328: return bars([[{ x: w * 0.7, y: 0 }, { x: w * 0.7, y: -h * 0.6 }], [{ x: w * 0.7, y: -h * 0.6 }, { x: w * 0.3, y: -h * 0.6 }]]);
+      case 0x331: return bars([[{ x: 0, y: 0 }, { x: w, y: 0 }]]);
+      case 0x332: return bars([[{ x: 0, y: -h * 0.15 }, { x: w, y: -h * 0.15 }]]);
       default: return [];
     }
   }
@@ -274,48 +301,75 @@
 
   /* ---- the three rules ---- */
 
-  /* An accented letter from its base letter and the mark. */
+  /* An accented letter from its base letter and one or two marks. Marks
+   * above stack in NFD order (the second goes over the first); marks below
+   * stack under the base; the horn attaches at the right side near the top. */
   function compose(font, map, cp) {
     let parts;
     try { parts = Array.from(String.fromCodePoint(cp).normalize('NFD')); } catch (err) { return null; }
-    if (parts.length !== 2) return null;
-    const baseCh = parts[0];
-    const markCp = parts[1].codePointAt(0);
-    if (!isInt(cp) || !MARK_NAMES[markCp]) return null;
-    const base = map.get(baseCh.codePointAt(0));
+    if (!isInt(cp) || parts.length < 2 || parts.length > 3) return null;
+    const base = map.get(parts[0].codePointAt(0));
     if (!base) return null;
     const bb = bounds(base.contours);
     if (!bb || bb.xMax <= bb.xMin) return null;
-
-    let markContours = null;
-    let src = '';
-    for (const c of MARKS[markCp] || []) {
-      const mg = map.get(c);
-      if (mg) {
-        markContours = cloneContours(mg.contours);
-        src = 'the mark ' + String.fromCodePoint(c) + ' (U+' + hex(c) + ') in this font';
-        break;
-      }
+    const markCps = [];
+    for (let i = 1; i < parts.length; i++) {
+      const m = parts[i].codePointAt(0);
+      if (!MARK_NAMES[m]) return null;
+      markCps.push(m);
     }
-    if (!markContours) {
-      markContours = synthMark(markCp, (bb.xMax - bb.xMin) * 0.45, stemWidth(font, map));
-      src = 'a drawn ' + MARK_NAMES[markCp] + ' mark';
-    }
-    if (!markContours.length) return null;
-    const mb = bounds(markContours);
-    if (!mb) return null;
-
     const gap = Math.max(1, Math.round(upmOf(font) * 0.03));
-    const below = BELOW.indexOf(markCp) >= 0;
-    const dx = (bb.xMin + bb.xMax) / 2 - (mb.xMin + mb.xMax) / 2;
-    const dy = below ? (Math.min(0, bb.yMin) - gap) - mb.yMax : (bb.yMax + gap) - mb.yMin;
-    const moved = moveContours(markContours, dx, dy);
-    return {
-      contours: cloneContours(base.contours).concat(moved),
-      advance: base.advance,
-      method: 'composed',
-      note: 'Built from ' + baseCh + ' and ' + src + '. Check the mark position.'
-    };
+    const bw = bb.xMax - bb.xMin;
+    const s = stemWidth(font, map);
+    const cx = (bb.xMin + bb.xMax) / 2;
+    const out = cloneContours(base.contours);
+    const desc = [];
+    let topY = bb.yMax + gap;
+    let botY = Math.min(0, bb.yMin) - gap;
+    let above = 0;
+    for (let k = 0; k < markCps.length; k++) {
+      const markCp = markCps[k];
+      const below = BELOW.indexOf(markCp) >= 0;
+      let markContours = null;
+      let text = '';
+      for (const c of MARKS[markCp] || []) {
+        const mg = map.get(c);
+        if (mg) {
+          markContours = cloneContours(mg.contours);
+          text = 'the mark ' + String.fromCodePoint(c) + ' (U+' + hex(c) + ') in this font';
+          break;
+        }
+      }
+      if (!markContours) {
+        const w = bw * (markCp === HORN || below ? 0.4 : (above ? 0.36 : 0.45));
+        markContours = synthMark(markCp, w, s);
+        text = 'a drawn ' + MARK_NAMES[markCp] + ' mark';
+      }
+      if (!markContours.length) return null;
+      const mb = bounds(markContours);
+      if (!mb) return null;
+      let dx;
+      let dy;
+      if (markCp === HORN) {
+        dx = bb.xMax - mb.xMin - gap;
+        dy = (bb.yMin + (bb.yMax - bb.yMin) * 0.82) - (mb.yMin + mb.yMax) / 2;
+      } else if (below) {
+        dx = cx - (mb.xMin + mb.xMax) / 2;
+        dy = botY - mb.yMax;
+        botY = mb.yMin + dy - gap;
+      } else {
+        dx = cx - (mb.xMin + mb.xMax) / 2;
+        dy = topY - mb.yMin;
+        topY = mb.yMax + dy + gap;
+        above++;
+      }
+      moveContours(markContours, dx, dy).forEach(function (c) { out.push(c); });
+      desc.push(text);
+    }
+    const note = desc.length === 1
+      ? 'Built from ' + parts[0] + ' and ' + desc[0] + '. Check the mark position.'
+      : 'Built from ' + parts[0] + ' and ' + desc.slice(0, -1).join(', ') + ' and ' + desc[desc.length - 1] + '. Check the mark positions.';
+    return { contours: out, advance: base.advance, method: 'composed', note: note };
   }
 
   /* Dotless i: the outline of i without the outline that holds its dot. */

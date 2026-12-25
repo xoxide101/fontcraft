@@ -60,24 +60,35 @@ function baseFont() {
   ]);
 }
 
-test('FILLMISS: two sets, coverage counts the missing characters', function () {
-  assert.deepEqual(F.SETS.map(function (s) { return s.id; }), ['latin1', 'latinExtA']);
-  assert.deepEqual(F.SETS.map(function (s) { return s.label; }), ['Latin-1 Supplement', 'Latin Extended-A']);
+test('FILLMISS: six sets, coverage counts the missing characters', function () {
+  assert.deepEqual(F.SETS.map(function (s) { return s.id; }), ['latin1', 'latinExtA', 'latinExtB', 'latinExtAdd', 'greek', 'cyrillic']);
+  assert.deepEqual(F.SETS.map(function (s) { return s.label; }), ['Latin-1 Supplement', 'Latin Extended-A', 'Latin Extended-B', 'Latin Extended Additional', 'Greek and Coptic', 'Cyrillic']);
   const f = baseFont();
   const cov = F.coverage(f, ['latin1', 'latinExtA']);
   assert.deepEqual(cov[0], { id: 'latin1', label: 'Latin-1 Supplement', total: 96, missing: 96 });
   assert.deepEqual(cov[1], { id: 'latinExtA', label: 'Latin Extended-A', total: 128, missing: 128 });
+  assert.deepEqual(F.coverage(f).map(function (c) { return [c.id, c.total, c.missing]; }), [
+    ['latin1', 96, 96], ['latinExtA', 128, 128], ['latinExtB', 208, 208],
+    ['latinExtAdd', 256, 256], ['greek', 144, 144], ['cyrillic', 256, 256]
+  ]);
   // ¬ (U+00AC) has a glyph without an outline: it is not missing, and no rule drafts it.
   f.glyphs.not = glyph(0xac, 'not', 500, []);
   assert.equal(F.coverage(f, ['latin1'])[0].missing, 95);
   assert.equal(F.missing(f, ['latin1']).indexOf(0xac), -1);
-  assert.deepEqual(F.coverage(f), F.coverage(f, ['latin1', 'latinExtA']));
+  assert.equal(F.coverage(f).length, 6);
   assert.deepEqual(F.coverage(f, ['nope']), []);
   assert.deepEqual(F.coverage(f, []), []);
   assert.equal(F.coverage(null, ['latin1'])[0].missing, 96);
   assert.equal(F.missing(f, ['latin1']).length, 95);
   assert.equal(F.missing(f, ['latin1'])[0], 0xa0);
   assert.equal(F.missing(f, ['latin1']).pop(), 0xff);
+  // Every set's ranges: 1,088 characters in all.
+  assert.equal(F.coverage(f).reduce(function (s, c) { return s + c.total; }, 0), 1088);
+  assert.equal(F.missing(null).length, 1088);
+  assert.equal(F.missing(f, ['latinExtAdd'])[0], 0x1e00);
+  assert.equal(F.missing(f, ['greek']).pop(), 0x3ff);
+  assert.equal(F.missing(f, ['cyrillic']).pop(), 0x4ff);
+  assert.equal(F.missing(f, ['latinExtB'])[0], 0x180);
 });
 
 test('FILLMISS: an accented letter uses the mark outline in the font', function () {
@@ -287,7 +298,7 @@ test('FILLMISS: a complete set gives no drafts; bad input is safe', function () 
   const counts = F.plan(f, ['latin1'], { limit: 0 });
   assert.ok(counts.made > 0);
   assert.equal(F.plan(null).drafts.length, 0);
-  assert.equal(F.plan(null).missing, 224);
+  assert.equal(F.plan(null).missing, 1088);
   assert.equal(F.plan(null).made, 0);
   assert.equal(F.plan({ glyphs: {} }, ['latin1']).drafts.length, 0);
   assert.equal(F.plan({ glyphs: {} }, ['latin1']).missing, 96);
@@ -320,7 +331,8 @@ test('FILLMISS: SOURCE_CPS lists the sets and the letters and marks a draft need
   const cps = F.SOURCE_CPS;
   assert.equal(new Set(cps).size, cps.length);
   for (let i = 1; i < cps.length; i++) assert.ok(cps[i] > cps[i - 1], 'sorted, no repeats');
-  [0x41, 0x61, 0x69, 0x49, 0x6c, 0x60, 0xb4, 0xb8, 0x2da, 0xa0, 0xff, 0x100, 0x131, 0x17f, 0xd8, 0x152].forEach(function (cp) {
+  [0x41, 0x61, 0x69, 0x49, 0x6c, 0x60, 0xb4, 0xb8, 0x2da, 0xa0, 0xff, 0x100, 0x131, 0x17f, 0xd8, 0x152,
+    0x1a0, 0x1cd, 0x1e00, 0x1ea4, 0x1eff, 0x31b, 0x323, 0x391, 0x386, 0x3ff, 0x400, 0x415, 0x4ff].forEach(function (cp) {
     assert.ok(cps.indexOf(cp) >= 0, 'U+' + cp.toString(16));
   });
   assert.equal(cps.indexOf(0x2701), -1);
@@ -331,6 +343,164 @@ test('FILLMISS: SOURCE_CPS lists the sets and the letters and marks a draft need
     assert.ok(cps.indexOf(d.cp) >= 0, 'draft U+' + cpText(d.cp));
   });
   function cpText(cp) { return cp.toString(16); }
+});
+
+/* A font with Latin and Greek and Cyrillic base letters for the new sets. */
+function widerFont() {
+  return font([
+    glyph(0x41, 'A', 640, [box(40, 0, 600, 700)]),
+    glyph(0x61, 'a', 520, [box(40, 0, 480, 500)]),
+    glyph(0x45, 'E', 600, [box(60, 0, 540, 700)]),
+    glyph(0x4f, 'O', 700, [box(60, 0, 640, 700)]),
+    glyph(0x53, 'S', 600, [box(60, 0, 540, 700)]),
+    glyph(0x55, 'U', 660, [box(60, 0, 620, 700)]),
+    glyph(0x59, 'Y', 640, [box(40, 0, 600, 700)]),
+    glyph(0x391, 'Alpha', 700, [box(70, 0, 630, 700)]),
+    glyph(0x399, 'Iota', 300, [box(110, 0, 190, 700)]),
+    glyph(0x3b9, 'iota', 300, [box(110, 0, 190, 500)]),
+    glyph(0x415, 'IE', 600, [box(60, 0, 540, 700)]),
+    glyph(0x418, 'ISHORT', 600, [box(60, 0, 540, 700)]),
+    glyph(0x423, 'US', 600, [box(60, 0, 540, 700)])
+  ]);
+}
+
+function allInside(d) {
+  d.contours.forEach(function (c) {
+    c.forEach(function (n) {
+      assert.ok(Number.isInteger(n.x) && Number.isInteger(n.y), 'whole units');
+      assert.ok(Math.abs(n.x) <= 16384 && Math.abs(n.y) <= 16384, 'inside the model limits');
+      assert.equal(typeof n.on, 'boolean');
+    });
+  });
+}
+
+test('FILLMISS: a letter with two marks stacks them (above, or above and below)', function () {
+  const f = widerFont();
+  // Ấ (U+1EA4) = A + circumflex + acute: both above, acute over circumflex.
+  const a1 = F.draft(f, 0x1ea4);
+  assert.equal(a1.method, 'composed');
+  assert.equal(a1.note, 'Built from A and a drawn circumflex mark and a drawn acute mark. Check the mark positions.');
+  assert.equal(a1.contours.length, 4); // A + 2 bars of the circumflex + 1 bar of the acute
+  const base = boxOf([a1.contours[0]]);
+  const circ = boxOf(a1.contours.slice(1, 3));
+  const acute = boxOf([a1.contours[3]]);
+  assert.equal(circ.yMin, base.yMax + 30);
+  assert.ok(acute.yMin > circ.yMax, 'the acute sits above the circumflex');
+  assert.ok(Math.abs((circ.xMin + circ.xMax) / 2 - 320) <= 1);
+  assert.ok(Math.abs((acute.xMin + acute.xMax) / 2 - 320) <= 6);
+  allInside(a1);
+  // Ặ (U+1EB6) = A + dot below + breve (NFD order): one mark under, one over.
+  const a2 = F.draft(f, 0x1eb6);
+  assert.equal(a2.note, 'Built from A and a drawn dot below mark and a drawn breve mark. Check the mark positions.');
+  assert.equal(a2.contours.length, 5); // A + dot + 3 bars of the breve
+  assert.ok(boxOf([a2.contours[1]]).yMax < 0, 'the dot below sits under the base');
+  a2.contours.slice(2).forEach(function (c) { assert.ok(boxOf([c]).yMin > base.yMax); });
+  allInside(a2);
+  // Ǖ (U+1D5) = U + diaeresis + macron: U, two dots, one bar.
+  const u = F.draft(f, 0x1d5);
+  assert.equal(u.note, 'Built from U and a drawn diaeresis mark and a drawn macron mark. Check the mark positions.');
+  assert.equal(u.contours.length, 4);
+  const uBase = boxOf([u.contours[0]]);
+  const dots = boxOf(u.contours.slice(1, 3));
+  const bar = boxOf([u.contours[3]]);
+  assert.equal(dots.yMin, uBase.yMax + 30);
+  assert.ok(bar.yMin > dots.yMax);
+  allInside(u);
+  // Ǻ (U+1FA) = A + ring above (outer and hole) + acute.
+  const ring = F.draft(f, 0x1fa);
+  assert.equal(ring.contours.length, 4); // A + ring (outer and hole) + acute
+  assert.ok(ringArea(ring.contours[1]) < 0 && ringArea(ring.contours[2]) > 0);
+  assert.ok(boxOf([ring.contours[3]]).yMin > boxOf(ring.contours.slice(1, 3)).yMax);
+  // The compose rule takes at most two marks; the sets have no letter with three.
+  assert.equal(F.draft(f, 0x1f0), null); // ǰ = j + caron, no j in this font
+});
+
+test('FILLMISS: Latin Extended-B, Greek and Cyrillic letters', function () {
+  const f = widerFont();
+  // Ǎ (U+01CD) = A + caron: two bars above.
+  const caron = F.draft(f, 0x1cd);
+  assert.equal(caron.note, 'Built from A and a drawn caron mark. Check the mark position.');
+  assert.equal(caron.contours.length, 3);
+  assert.ok(boxOf(caron.contours.slice(1)).yMin > 700);
+  // Ș (U+0218) = S + comma below: one small bar under the base.
+  const comma = F.draft(f, 0x218);
+  assert.equal(comma.note, 'Built from S and a drawn comma below mark. Check the mark position.');
+  assert.ok(boxOf([comma.contours[1]]).yMax < 0);
+  // Ȳ (U+0232) = Y + macron: one bar above.
+  const yBar = F.draft(f, 0x232);
+  assert.equal(yBar.note, 'Built from Y and a drawn macron mark. Check the mark position.');
+  assert.equal(yBar.contours[1].length, 4);
+  // Ά (U+0386) = Α + acute (tonos).
+  const alpha = F.draft(f, 0x386);
+  assert.equal(alpha.ch, 'Ά');
+  assert.equal(alpha.name, 'uni0386');
+  assert.equal(alpha.note, 'Built from Α and a drawn acute mark. Check the mark position.');
+  assert.equal(alpha.advance, 700);
+  assert.ok(boxOf([alpha.contours[1]]).yMin > 700);
+  // ΐ (U+0390) = ι + diaeresis + acute: two dots and one bar.
+  const iota = F.draft(f, 0x390);
+  assert.equal(iota.note, 'Built from ι and a drawn diaeresis mark and a drawn acute mark. Check the mark positions.');
+  assert.equal(iota.contours.length, 4);
+  // Ϊ (U+03AA) = Ι + diaeresis.
+  const iotaDia = F.draft(f, 0x3aa);
+  assert.equal(iotaDia.contours.length, 3);
+  assert.equal(iotaDia.advance, 300);
+  // Ё (U+0401) = Е + diaeresis; Й (U+0419) = И + breve; Ў (U+040E) = У + breve.
+  const yo = F.draft(f, 0x401);
+  assert.equal(yo.ch, 'Ё');
+  assert.equal(yo.note, 'Built from Е and a drawn diaeresis mark. Check the mark position.');
+  assert.equal(yo.contours.length, 3);
+  const ishort = F.draft(f, 0x419);
+  assert.equal(ishort.ch, 'Й');
+  assert.equal(ishort.contours.length, 4);
+  assert.equal(ishort.advance, 600);
+  assert.equal(F.draft(f, 0x40e).contours.length, 4);
+  // ё (U+0451) needs е, which this font does not have: no draft.
+  assert.equal(F.draft(f, 0x451), null);
+  [caron, comma, yBar, alpha, iota, iotaDia, yo, ishort].forEach(allInside);
+});
+
+test('FILLMISS: the horn sits at the right side near the top (Ơ, Ư)', function () {
+  const f = widerFont();
+  const o = F.draft(f, 0x1a0);
+  assert.equal(o.ch, 'Ơ');
+  assert.equal(o.method, 'composed');
+  assert.equal(o.note, 'Built from O and a drawn horn mark. Check the mark position.');
+  assert.equal(o.contours.length, 2);
+  const base = boxOf([o.contours[0]]);
+  const horn = boxOf([o.contours[1]]);
+  assert.ok(horn.xMin >= base.xMax - 30, 'the horn starts at the right edge of the letter');
+  assert.ok(horn.xMax > base.xMax, 'and reaches past it');
+  assert.ok(horn.yMin > base.yMin + (base.yMax - base.yMin) * 0.6, 'near the top');
+  assert.ok(horn.yMax <= base.yMax + 40, 'not above the top');
+  allInside(o);
+  const u = F.draft(f, 0x1af); // Ư
+  assert.equal(u.note, 'Built from U and a drawn horn mark. Check the mark position.');
+  assert.ok(boxOf([u.contours[1]]).xMax > 620);
+});
+
+test('FILLMISS: the draft cap covers every set; more sets in the plan', function () {
+  assert.ok(F.MAX_DRAFTS >= 1088, 'the cap never trims a full list');
+  const f = widerFont();
+  const all = F.plan(f);
+  assert.equal(all.missing, 1088 - 6); // Α, Ι, ι, Е, И, У are in the sets and in the font
+  assert.equal(all.drafts.length, all.made);
+  assert.equal(all.leftOut, 0);
+  const cps = all.drafts.map(function (d) { return d.cp; });
+  [0x1ea4, 0x1eb6, 0x1d5, 0x1fa, 0x1a0, 0x1cd, 0x218, 0x232, 0x386, 0x390, 0x401, 0x419, 0x40e].forEach(function (cp) {
+    assert.ok(cps.indexOf(cp) >= 0, 'draft for U+' + cp.toString(16));
+  });
+  const names = all.drafts.map(function (d) { return d.name; });
+  assert.equal(new Set(names).size, names.length, 'draft names are unique');
+  all.drafts.forEach(function (d) { assert.ok(d.cp >= 0xa0, 'U+' + d.cp.toString(16)); });
+  // ẞ (U+1E9E) and the micro sign have no rule.
+  assert.equal(cps.indexOf(0x1e9e), -1);
+  assert.equal(cps.indexOf(0xb5), -1);
+  // A limit works with the new sets too.
+  const three = F.plan(f, ['latinExtAdd'], { limit: 3 });
+  assert.equal(three.drafts.length, 3);
+  assert.equal(three.leftOut, three.made - 3);
+  assert.ok(three.drafts.every(function (d) { return d.cp >= 0x1e00 && d.cp <= 0x1eff; }));
 });
 
 test('FILLMISS: glyphs far outside the limits are clamped to whole units', function () {

@@ -1548,7 +1548,7 @@ select.btn { padding: 4px 6px; }
 
 /* ---------------------------------------------------------------- Build 41: Generate missing characters */
 
-.fm-sets { display: flex; flex-direction: column; gap: 4px; margin: 2px 0 10px; }
+.fm-sets { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 4px 14px; margin: 2px 0 10px; }
 .fm-set { margin: 0; }
 .fm-actions { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; margin: 0 0 8px; }
 .fm-actions .hint { margin: 0; flex: 1 1 260px; }
@@ -1562,4 +1562,4 @@ select.btn { padding: 4px 6px; }
 .fm-head b { font-size: 15px; }
 .fm-code { font-size: 11px; font-variant-numeric: tabular-nums; }
 .fm-note { margin: 2px 0 0; }
-.fm-btns { flex: 0 0 auto; display: flex; gap: 6px; }
+.fm-btns { flex: 0 0 auto; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }

@@ -11388,6 +11388,7 @@
         '<div class="hint fm-note">' + fmEsc(d.note) + '</div></div>' +
         '<div class="fm-btns">' +
         '<button class="btn primary" type="button" data-fm-acc="' + i + '" title="Add ' + label + ' to the font">Accept</button>' +
+        '<button class="btn" type="button" data-fm-edit="' + i + '" title="Add ' + label + ' to the font and open it in the editor">Edit</button>' +
         '<button class="btn" type="button" data-fm-rej="' + i + '" title="Leave ' + label + ' out">Reject</button>' +
         '</div></div>';
     }).join('');
@@ -11502,6 +11503,30 @@
     fmStatus('Added ' + charLabel(d.cp) + ' to the font. Undo removes it. ' + (left ? left + (left === 1 ? ' draft' : ' drafts') + ' left.' : 'No drafts left.'));
   }
 
+  /* Add one draft, close the dialog and open the new glyph for editing. */
+  function fmEdit(i) {
+    const d = fillmiss.drafts[i];
+    if (!d) return;
+    let ok = false;
+    mutate(function () { ok = fmAddDraft(d); });
+    if (!ok) {
+      fmStatus('Could not add ' + charLabel(d.cp) + ': ' + fmFull() + ', or its glyph name is taken.');
+      return;
+    }
+    fillmiss.drafts = [];
+    fillmiss.added = 0; // the flash below replaces the close message
+    const dlg = $('fillmiss-dialog');
+    if (dlg && dlg.open) dlg.close();
+    leavePen();
+    state.picked = d.cp;
+    state.selected = null;
+    state.selectedShape = null;
+    state.tracePreview = null;
+    pan = { x: 0, y: 0 };
+    afterChange();
+    flash('Added ' + charLabel(d.cp) + ' to the font and opened it. Undo removes it.', 8000);
+  }
+
   function fmReject(i) {
     const d = fillmiss.drafts[i];
     if (!d) return;
@@ -11567,6 +11592,8 @@
       if (!e.target || !e.target.closest) return;
       const acc = e.target.closest('[data-fm-acc]');
       if (acc) { fmAccept(Number(acc.dataset.fmAcc)); return; }
+      const ed = e.target.closest('[data-fm-edit]');
+      if (ed) { fmEdit(Number(ed.dataset.fmEdit)); return; }
       const rej = e.target.closest('[data-fm-rej]');
       if (rej) fmReject(Number(rej.dataset.fmRej));
     });
