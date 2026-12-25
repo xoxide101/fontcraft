@@ -11,6 +11,9 @@
  * font: 50 = 0.05 em). One point shows as one CSS pixel in the preview (as
  * in the Tester and the Waterfall). No DOM, no storage.
  *
+ * Build 40: character coverage for fonts with only a few characters or
+ * speciality fonts: charsOf, coverage, runs, usable and sampleFor.
+ *
  * Browser: window.FontCraftPhrase. Node: require('./js/phrase.js').
  */
 (function (root, factory) {
@@ -130,6 +133,91 @@
     return { options: c, rows: rows };
   }
 
+  /* ---- Build 40: what a font has ---- */
+
+  function charSet(cps) {
+    if (!cps) return new Set();
+    if (typeof cps.has === 'function') return cps;
+    const s = new Set();
+    for (const cp of cps) s.add(cp);
+    return s;
+  }
+
+  /* The visible characters of a text as code points, in first-seen order:
+   * no spaces, tabs or line breaks. */
+  function charsOf(text) {
+    const out = [];
+    const seen = new Set();
+    for (const ch of String(text == null ? '' : text)) {
+      if (/\s/u.test(ch)) continue;
+      const cp = ch.codePointAt(0);
+      if (seen.has(cp)) continue;
+      seen.add(cp);
+      out.push(cp);
+    }
+    return out;
+  }
+
+  /* How many of the visible characters of a text are in a font (cps = the
+   * code points of the font, a Set or an array). missing holds the code
+   * points the font lacks, in first-seen order. */
+  function coverage(text, cps) {
+    const set = charSet(cps);
+    const chars = charsOf(text);
+    const missing = chars.filter(function (cp) { return !set.has(cp); });
+    return { total: chars.length, have: chars.length - missing.length, missing: missing };
+  }
+
+  /* Split a text into runs for drawing: { ok: true, text } (spaces and line
+   * breaks, and characters the font has) and { ok: false, text } (a run with
+   * at least one character the font lacks). The text is unchanged. */
+  function runs(text, cps) {
+    const set = charSet(cps);
+    const out = [];
+    for (const ch of String(text == null ? '' : text)) {
+      const ok = /\s/u.test(ch) || set.has(ch.codePointAt(0));
+      const last = out[out.length - 1];
+      if (last && last.ok === ok) last.text += ch;
+      else out.push({ ok: ok, text: ch });
+    }
+    return out;
+  }
+
+  /* The characters of a font that can be drawn, as code points in code
+   * point order: no control characters and no spaces. */
+  function usable(cps) {
+    const set = charSet(cps);
+    const out = [];
+    for (const cp of set) {
+      if (cp < 0x20 || (cp >= 0x7f && cp < 0xa0)) continue;
+      if (/\s/u.test(String.fromCodePoint(cp))) continue;
+      out.push(cp);
+    }
+    out.sort(function (a, b) { return a - b; });
+    return out;
+  }
+
+  /* A sample built from the characters of a font, for a speciality font or a
+   * font with only a few characters that has none of the typed text. Letters
+   * and numbers come first; a font of symbols gives its symbols. Up to max
+   * characters (default 48, at most 200), joined into words of 6 with a space
+   * when the font has a space character (U+0020). Returns '' when the font
+   * has no character to draw. */
+  function sampleFor(cps, max) {
+    const set = charSet(cps);
+    const n = Number(max);
+    const limit = Number.isFinite(n) && n > 0 ? Math.min(MAX_CHARS, Math.round(n)) : 48;
+    const all = usable(set);
+    if (!all.length) return '';
+    const alpha = all.filter(function (cp) { return /[\p{L}\p{N}]/u.test(String.fromCodePoint(cp)); });
+    const pool = alpha.length ? alpha : all;
+    const chars = pool.slice(0, limit).map(function (cp) { return String.fromCodePoint(cp); });
+    if (!set.has(0x20)) return chars.join('');
+    const words = [];
+    for (let i = 0; i < chars.length; i += 6) words.push(chars.slice(i, i + 6).join(''));
+    return words.join(' ');
+  }
+
   function signed(n) { return n > 0 ? '+' + n : String(n); }
 
   /* The one-line summary of the spacing settings for the status line. */
@@ -173,6 +261,11 @@
     spacing: spacing,
     plan: plan,
     summary: summary,
-    defaults: defaults
+    defaults: defaults,
+    charsOf: charsOf,
+    coverage: coverage,
+    runs: runs,
+    usable: usable,
+    sampleFor: sampleFor
   };
 });

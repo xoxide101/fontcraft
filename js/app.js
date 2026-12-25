@@ -10432,11 +10432,61 @@
 
   // ---- Build 38: previews and archive (any font in FontCraft), SVG letters ----
 
-  const pf = { lanes: [], info: null, face: null, faceName: '', seq: 0, loadSeq: 0, scale: 'auto', busy: false, cache: null };
+  const pf = { lanes: [], info: null, face: null, faceName: '', seq: 0, loadSeq: 0, scale: 'auto', busy: false, cache: null, auto: false };
 
   function pfStatus(text) {
     const el = $('pf-status');
     if (el) el.textContent = text || '';
+  }
+
+  /* Build 40: draw a text with the loaded font only. Characters the font has
+   * are measured in its face; a character the font lacks takes a hollow box
+   * 0.56 em wide (a space in that run 0.3 em). The proof and the pages never
+   * borrow the glyphs of another font, so a speciality font or a font with
+   * only a few characters shows what it really has. */
+  function pfTextLayout(ctx, text, cps, px, fontCss) {
+    const out = { width: 0, runs: [] };
+    Phrase.runs(text, cps).forEach(function (run) {
+      if (run.ok) {
+        ctx.font = fontCss;
+        const w = ctx.measureText(run.text).width;
+        out.runs.push({ ok: true, x: out.width, w: w, text: run.text });
+        out.width += w;
+        return;
+      }
+      let rw = 0;
+      const items = [];
+      for (const ch of run.text) {
+        const space = /\s/u.test(ch);
+        const iw = (space ? 0.3 : 0.56) * px;
+        items.push({ x: rw, w: iw, box: !space, ch: ch });
+        rw += iw;
+      }
+      out.runs.push({ ok: false, x: out.width, w: rw, items: items });
+      out.width += rw;
+    });
+    return out;
+  }
+
+  function pfDrawText(ctx, layout, x, y, px, fontCss, ink) {
+    layout.runs.forEach(function (run) {
+      if (run.ok) {
+        ctx.font = fontCss;
+        ctx.fillStyle = ink;
+        ctx.textAlign = 'left';
+        ctx.fillText(run.text, x + run.x, y);
+        return;
+      }
+      run.items.forEach(function (it) {
+        if (!it.box) return;
+        const bw = Math.max(1, it.w * 0.78);
+        const bh = Math.max(1, px * 0.62);
+        const bx = x + run.x + it.x + (it.w - bw) / 2;
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = Math.max(1, px * 0.05);
+        ctx.strokeRect(Math.round(bx) + 0.5, Math.round(y - bh) + 0.5, Math.round(bw), Math.round(bh));
+      });
+    });
   }
 
   function pfPause() { return new Promise(function (r) { setTimeout(r, 0); }); }
@@ -10444,6 +10494,7 @@
   function pfButtons() {
     const off = pf.busy || !pf.info;
     ['pf-png', 'pf-pdf', 'pf-zip'].forEach(function (id) { if ($(id)) $(id).disabled = off; });
+    if ($('pf-sample-fill')) $('pf-sample-fill').disabled = !pf.info;
   }
 
   function pfSlug(lane) {
@@ -10491,6 +10542,60 @@
     sel.value = pf.lanes.some(function (l) { return l.id === old; }) ? old : (pf.lanes[0] ? pf.lanes[0].id : '');
   }
 
+  /* Build 40: what the sample says about this font. The note under the sample
+   * field tells how many of the sample's characters the font has and names
+   * the missing ones. */
+  function pfSampleNote() {
+    const el = $('pf-sample-note');
+    if (!el) return;
+    if (!pf.info) { el.textContent = 'Pick a font to see how many characters of the sample it has.'; return; }
+    const text = Sheets.cleanSample($('pf-sample') ? $('pf-sample').value : '');
+    const cov = Phrase.coverage(text, pf.info.cps);
+    if (!cov.total) { el.textContent = ''; return; }
+    const chars = 'character' + (cov.total === 1 ? '' : 's');
+    if (!cov.missing.length) {
+      el.textContent = pf.auto
+        ? 'Sample filled with ' + cov.total + ' ' + chars + ' this font has.'
+        : 'Sample: all ' + cov.total + ' ' + chars + (cov.total === 1 ? ' is' : ' are') + ' in this font.';
+      return;
+    }
+    const names = cov.missing.slice(0, 8).map(function (cp) { return String.fromCodePoint(cp); }).join(' ');
+    el.textContent = 'Sample: ' + cov.have + ' of ' + cov.total + ' ' + chars + ' in this font (' + cov.missing.length + ' missing' +
+      (cov.missing.length > 8 ? ', first 8' : '') + ': ' + names + '). Missing characters show as boxes; Use this font\'s characters fills the sample.';
+  }
+
+  /* Fill the sample with characters the font has when the sample is the
+   * default one (or came from the last fill) and the font covers less than
+   * half of it, or none of it at all. A speciality font or a font with only
+   * a few characters then shows its own characters instead of rows of boxes.
+   * A sample the person typed stays as it is. */
+  function pfAutoFill() {
+    if (!pf.info) return;
+    const field = $('pf-sample');
+    if (!field) return;
+    const show = Sheets.cleanSample(field.value);
+    const cov = Phrase.coverage(show, pf.info.cps);
+    if (!cov.total) return;
+    const auto = pf.auto || !field.value.trim() || show === Sheets.SAMPLE;
+    if (cov.have !== 0 && (!auto || cov.have * 2 >= cov.total)) return;
+    const fill = Phrase.sampleFor(pf.info.cps, 64);
+    if (!fill) return;
+    field.value = fill.slice(0, 80);
+    pf.auto = true;
+  }
+
+  function pfSampleFill() {
+    if (!pf.info) { pfStatus('Pick a font first.'); return; }
+    const fill = Phrase.sampleFor(pf.info.cps, 64);
+    if (!fill) { pfStatus('This font has no characters for a sample.'); return; }
+    const field = $('pf-sample');
+    field.value = fill.slice(0, 80);
+    pf.auto = true;
+    pfControlsChanged();
+    const cov = Phrase.coverage(Sheets.cleanSample(field.value), pf.info.cps);
+    pfStatus('Sample filled with ' + cov.total + ' characters this font has. Export PNG pages, a PDF or an archive, or change the settings.');
+  }
+
   async function pfLoadLane() {
     const seq = ++pf.loadSeq;
     pf.info = null;
@@ -10512,6 +10617,7 @@
       pf.face = face;
       pf.faceName = name;
       pf.info = { lane: lane, bytes: data.bytes, cps: data.cps || new Set(), upm: data.upm || 1000, metrics: data.metrics || null };
+      pfAutoFill();
       pfStatus('Ready. Export PNG pages, a PDF or an archive, or change the settings.');
       pfUpdateSummary();
       pfDrawProof();
@@ -10530,6 +10636,7 @@
     const res = pfRes();
     if ($('pf-res-out')) $('pf-res-out').textContent = res + ' px/em';
     if ($('pf-dpi-custom')) $('pf-dpi-custom').disabled = $('pf-dpi').value !== 'custom';
+    pfSampleNote();
     if (!note) return;
     if (!pf.info) { note.textContent = 'Pick a font that FontCraft can read.'; return; }
     note.textContent = Sheets.summary(pfPlan(), pf.info.cps.size, pf.info.upm);
@@ -10560,9 +10667,10 @@
     }
     const proof = document.createElement('canvas');
     const pctx = proof.getContext('2d');
-    const fontCss = res + 'px "' + pf.faceName + '", sans-serif';
-    pctx.font = fontCss;
-    const tw = Math.max(1, Math.ceil(pctx.measureText(text).width));
+    const fontCss = res + 'px "' + pf.faceName + '"';
+    pctx.textBaseline = 'alphabetic';
+    const layout = pfTextLayout(pctx, text, pf.info.cps, res, fontCss);
+    const tw = Math.max(1, Math.ceil(layout.width));
     const mtr = pf.info.metrics || {};
     const asc = mtr.ascender > 0 ? mtr.ascender : 0.8;
     const desc = mtr.descender > 0 ? mtr.descender : 0.2;
@@ -10575,10 +10683,8 @@
     proof.height = hpx;
     pctx.fillStyle = '#ffffff';
     pctx.fillRect(0, 0, wpx, hpx);
-    pctx.fillStyle = '#111111';
     pctx.textBaseline = 'alphabetic';
-    pctx.font = fontCss;
-    pctx.fillText(text, pad, pad + ascPx);
+    pfDrawText(pctx, layout, pad, pad + ascPx, res, fontCss, '#111111');
     canvas.width = wpx;
     canvas.height = hpx;
     canvas.getContext('2d').drawImage(proof, 0, 0);
@@ -10645,7 +10751,7 @@
     const px = Sheets.pagePx(plan.dpi);
     const k = plan.dpi / 72;
     const sans = 'system-ui, -apple-system, "Segoe UI", sans-serif';
-    const familyCss = '"' + pf.faceName + '", serif';
+    const familyCss = '"' + pf.faceName + '"';
     const out = [];
     for (let i = 0; i < plan.pages.length; i++) {
       const page = plan.pages[i];
@@ -10685,8 +10791,9 @@
           ctx.font = (7.5 * k) + 'px ' + sans;
           ctx.fillText(Sheets.labelOf(row.size), left, row.labelY * k);
           ctx.fillStyle = '#111111';
-          ctx.font = Math.max(1, row.size * k) + 'px ' + familyCss;
-          ctx.fillText(row.text, left, row.baseline * k);
+          const pxRow = Math.max(1, row.size * k);
+          const rowCss = pxRow + 'px ' + familyCss;
+          pfDrawText(ctx, pfTextLayout(ctx, row.text, info.cps, pxRow, rowCss), left, row.baseline * k, pxRow, rowCss, '#111111');
         });
       } else {
         page.cells.forEach(function (cell) {
@@ -10962,8 +11069,9 @@
 
   if ($('pf-font')) {
     $('pf-font').addEventListener('change', pfLoadLane);
-    $('pf-sample').addEventListener('input', pfControlsChanged);
-    $('pf-sample').addEventListener('change', function () { $('pf-sample').value = Sheets.cleanSample($('pf-sample').value); pfControlsChanged(); });
+    $('pf-sample').addEventListener('input', function () { pf.auto = false; pfControlsChanged(); });
+    $('pf-sample').addEventListener('change', function () { pf.auto = false; $('pf-sample').value = Sheets.cleanSample($('pf-sample').value); pfControlsChanged(); });
+    if ($('pf-sample-fill')) $('pf-sample-fill').addEventListener('click', pfSampleFill);
     $('pf-sizes').addEventListener('input', pfControlsChanged);
     $('pf-sizes').addEventListener('change', pfSizesCommitted);
     $('pf-dpi').addEventListener('change', pfDpiCommitted);
@@ -10985,7 +11093,7 @@
 
   // ---- Build 39: Phrase preview (type a phrase; sizes, kerning, spacing) ----
 
-  const ph = { lanes: [], info: null, face: null, faceName: '', seq: 0, loadSeq: 0 };
+  const ph = { lanes: [], info: null, face: null, faceName: '', seq: 0, loadSeq: 0, auto: false };
 
   function phStatus(text) {
     const el = $('ph-status');
@@ -11005,6 +11113,35 @@
       sel.appendChild(o);
     });
     sel.value = ph.lanes.some(function (l) { return l.id === old; }) ? old : (ph.lanes[0] ? ph.lanes[0].id : '');
+  }
+
+  /* Build 40: fill the phrase with characters the loaded font has when the
+   * phrase is the default one (or came from the last fill) and the font
+   * covers less than half of it, or none of it at all. A speciality font or a
+   * font with only a few characters then shows its own characters instead of
+   * rows of boxes. A phrase the person typed stays as it is. */
+  function phAutoFill() {
+    if (!ph.info) return;
+    const field = $('ph-text');
+    if (!field) return;
+    const text = Phrase.cleanPhrase(field.value);
+    const cov = Phrase.coverage(text, ph.info.cps);
+    if (!cov.total) return;
+    const auto = ph.auto || text === Phrase.DEFAULT_PHRASE;
+    if (cov.have !== 0 && (!auto || cov.have * 2 >= cov.total)) return;
+    const fill = Phrase.sampleFor(ph.info.cps, 120);
+    if (!fill) return;
+    field.value = fill;
+    ph.auto = true;
+  }
+
+  function phFill() {
+    if (!ph.info) { phStatus('Pick a font first.'); return; }
+    const fill = Phrase.sampleFor(ph.info.cps, 120);
+    if (!fill) { flash('This font has no characters to show.'); return; }
+    $('ph-text').value = fill;
+    ph.auto = true;
+    phRender();
   }
 
   /* Load the chosen lane as a FontFace for the phrase rows. The font bytes
@@ -11034,6 +11171,7 @@
       ph.face = face;
       ph.faceName = name;
       ph.info = { lane: lane, cps: data.cps || new Set(), upm: data.upm || 1000 };
+      phAutoFill();
       phRender();
     } catch (err) {
       if (seq !== ph.loadSeq) return;
@@ -11057,12 +11195,14 @@
   }
 
   /* Draw the phrase at each size in the preview paper: one row per size, in
-   * the loaded font, with kerning, letter spacing, word spacing and line
-   * spacing from Phrase.plan. */
+   * the loaded font only, with kerning, letter spacing, word spacing and line
+   * spacing from Phrase.plan. A character the font lacks is a dashed box
+   * (Build 40): the preview never borrows another font's glyphs. */
   function phRender() {
     const paper = $('ph-paper');
     if (!paper) return;
     const c = Phrase.clean(phOptions());
+    if ($('ph-fill')) $('ph-fill').disabled = !ph.info || !ph.faceName;
     paper.textContent = '';
     if (!ph.info || !ph.faceName) {
       const note = document.createElement('p');
@@ -11072,31 +11212,49 @@
       return;
     }
     const plan = Phrase.plan(c);
-    plan.rows.forEach(function (row) {
-      const block = document.createElement('div');
-      block.className = 'ph-row';
-      block.dataset.size = String(row.size);
-      const cap = document.createElement('span');
-      cap.className = 'ph-size';
-      cap.textContent = row.label;
-      block.appendChild(cap);
-      const line = document.createElement('div');
-      line.className = 'ph-line';
-      line.style.fontFamily = '"' + ph.faceName + '", serif';
-      line.style.fontSize = row.fontPx + 'px';
-      line.style.lineHeight = row.lineHeightPx + 'px';
-      line.style.letterSpacing = row.letterSpacingPx + 'px';
-      line.style.wordSpacing = row.wordSpacingPx + 'px';
-      line.style.fontKerning = row.fontKerning;
-      line.style.textAlign = c.align;
-      line.style.whiteSpace = c.wrap ? 'pre-wrap' : 'pre';
-      line.style.overflowWrap = c.wrap ? 'break-word' : 'normal';
-      line.textContent = c.phrase;
-      block.appendChild(line);
-      paper.appendChild(block);
-    });
+    if (!Phrase.usable(ph.info.cps).length) {
+      const note = document.createElement('p');
+      note.className = 'ph-empty';
+      note.textContent = 'This font has no characters to show. Pick another font.';
+      paper.appendChild(note);
+    } else {
+      plan.rows.forEach(function (row) {
+        const block = document.createElement('div');
+        block.className = 'ph-row';
+        block.dataset.size = String(row.size);
+        const cap = document.createElement('span');
+        cap.className = 'ph-size';
+        cap.textContent = row.label;
+        block.appendChild(cap);
+        const line = document.createElement('div');
+        line.className = 'ph-line';
+        line.style.fontFamily = '"' + ph.faceName + '"';
+        line.style.fontSize = row.fontPx + 'px';
+        line.style.lineHeight = row.lineHeightPx + 'px';
+        line.style.letterSpacing = row.letterSpacingPx + 'px';
+        line.style.wordSpacing = row.wordSpacingPx + 'px';
+        line.style.fontKerning = row.fontKerning;
+        line.style.textAlign = c.align;
+        line.style.whiteSpace = c.wrap ? 'pre-wrap' : 'pre';
+        line.style.overflowWrap = c.wrap ? 'break-word' : 'normal';
+        Phrase.runs(c.phrase, ph.info.cps).forEach(function (run) {
+          if (run.ok) { line.appendChild(document.createTextNode(run.text)); return; }
+          for (const ch of run.text) {
+            if (/\s/u.test(ch)) { line.appendChild(document.createTextNode(ch)); continue; }
+            const miss = document.createElement('span');
+            miss.className = 'ph-miss';
+            miss.title = 'Not in this font: ' + ch + ' (U+' + ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0') + ')';
+            line.appendChild(miss);
+          }
+        });
+        block.appendChild(line);
+        paper.appendChild(block);
+      });
+    }
     const lane = ph.info.lane;
-    phStatus(lane.family + ' ' + lane.style + ' \u00b7 ' + ph.info.cps.size + ' glyph' + (ph.info.cps.size === 1 ? '' : 's') + ' \u00b7 ' + Phrase.summary(c) + '.');
+    const cov = Phrase.coverage(c.phrase, ph.info.cps);
+    const fit = cov.total ? ' \u00b7 ' + cov.have + ' of ' + cov.total + ' character' + (cov.total === 1 ? '' : 's') + ' in this font' + (cov.missing.length ? ' (' + cov.missing.length + ' missing)' : '') : '';
+    phStatus(lane.family + ' ' + lane.style + ' \u00b7 ' + ph.info.cps.size + ' glyph' + (ph.info.cps.size === 1 ? '' : 's') + fit + ' \u00b7 ' + Phrase.summary(c) + '.');
   }
 
   function phCommit() {
@@ -11134,8 +11292,9 @@
 
   if ($('phrase-dialog')) {
     $('ph-font').addEventListener('change', phLoadLane);
-    $('ph-text').addEventListener('input', phRender);
-    $('ph-text').addEventListener('change', phCommit);
+    $('ph-text').addEventListener('input', function () { ph.auto = false; phRender(); });
+    $('ph-text').addEventListener('change', function () { ph.auto = false; phCommit(); });
+    $('ph-fill').addEventListener('click', phFill);
     $('ph-sizes').addEventListener('input', phRender);
     $('ph-sizes').addEventListener('change', phCommit);
     ['ph-track', 'ph-word', 'ph-leading'].forEach(function (id) {

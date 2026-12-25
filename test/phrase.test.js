@@ -101,3 +101,50 @@ test('summary and defaults describe the spacing settings', () => {
   assert.ok(off.startsWith('Kerning off \u00b7 letter spacing 0 \u00b7 word spacing 0 \u00b7 line spacing 1.25 \u00b7 1 size'));
   assert.deepEqual(Phrase.defaults(), { kern: true, tracking: 0, wordSpacing: 0, leading: 1.25, align: 'left', wrap: true });
 });
+
+test('charsOf and coverage count the visible characters of a text against a font', () => {
+  assert.deepEqual(Phrase.charsOf('A B\nA\tC'), [65, 66, 67]);
+  assert.deepEqual(Phrase.charsOf(''), []);
+  assert.deepEqual(Phrase.charsOf(null), []);
+  const font = new Set([65, 66, 0x2701]);
+  assert.deepEqual(Phrase.coverage('AB BA\nC', font), { total: 3, have: 2, missing: [67] });
+  assert.deepEqual(Phrase.coverage('✁✂', font), { total: 2, have: 1, missing: [0x2702] });
+  assert.deepEqual(Phrase.coverage('✄✆', font), { total: 2, have: 0, missing: [0x2704, 0x2706] });
+  assert.deepEqual(Phrase.coverage('  \n ', font), { total: 0, have: 0, missing: [] });
+  // an array works as well as a Set, and a missing set counts as empty
+  assert.deepEqual(Phrase.coverage('AB', [65, 66]), { total: 2, have: 2, missing: [] });
+  assert.equal(Phrase.coverage('A', null).have, 0);
+});
+
+test('runs splits a text into runs the font has and runs with characters it lacks', () => {
+  const font = new Set([65, 66, 32, 10]);
+  assert.deepEqual(Phrase.runs('AB AB', font), [{ ok: true, text: 'AB AB' }]);
+  assert.deepEqual(Phrase.runs('A B\n', font), [{ ok: true, text: 'A B\n' }]);
+  assert.deepEqual(Phrase.runs('AxB', font), [{ ok: true, text: 'A' }, { ok: false, text: 'x' }, { ok: true, text: 'B' }]);
+  assert.deepEqual(Phrase.runs('x y', font), [{ ok: false, text: 'x' }, { ok: true, text: ' ' }, { ok: false, text: 'y' }]);
+  assert.deepEqual(Phrase.runs('', font), []);
+  // a run never changes the text
+  const text = 'A✁B C✂';
+  assert.equal(Phrase.runs(text, new Set([65, 66, 67, 32])).map((r) => r.text).join(''), text);
+});
+
+test('usable lists drawable characters and sampleFor builds a sample from them', () => {
+  assert.deepEqual(Phrase.usable(new Set([0x2702, 0x0a, 0x41, 0x20, 0x42, 0x07, 0xa0, 0x2701])), [0x41, 0x42, 0x2701, 0x2702]);
+  assert.deepEqual(Phrase.usable([]), []);
+  // letters and numbers first, words of 6 with a space when the font has U+0020
+  assert.equal(Phrase.sampleFor(new Set([32, ...'ABCDEFGHIJ'.split('').map((c) => c.codePointAt(0))]), 12), 'ABCDEF GHIJ');
+  // a font of symbols gives its symbols; no space in the font: one run
+  assert.equal(Phrase.sampleFor(new Set([0x2701, 0x2702, 0x2703]), 48), '✁✂✃');
+  assert.equal(Phrase.sampleFor(new Set([32, 0x2701, 0x2702, 0x2703, 0x2704, 0x2705, 0x2706, 0x2707]), 48), '✁✂✃✄✅✆ ✇');
+  // digits count as letters or numbers; default limit 48; at most 200
+  assert.equal(Phrase.sampleFor(new Set([48, 49, 50])), '012');
+  const many = new Set();
+  for (let cp = 65; cp < 65 + 300; cp++) many.add(cp);
+  many.add(32);
+  assert.equal(Phrase.coverage(Phrase.sampleFor(many), many).total, 48);
+  assert.equal(Phrase.coverage(Phrase.sampleFor(many, 999), many).total, 200);
+  assert.equal(Phrase.coverage(Phrase.sampleFor(new Set([65, 66, 67]), 10), new Set([65, 66, 67])).total, 3);
+  // a font with only spaces or control characters has nothing to draw
+  assert.equal(Phrase.sampleFor(new Set([32, 10, 9]), 48), '');
+  assert.equal(Phrase.sampleFor(null, 48), '');
+});

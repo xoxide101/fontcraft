@@ -1539,3 +1539,9 @@ select.btn { padding: 4px 6px; }
 .ph-size { display: block; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; margin-bottom: 2px; }
 .ph-line { color: var(--fg); }
 .ph-empty { color: var(--muted); font-size: 12px; margin: 0; padding: 8px 0; }
+
+/* ---------------------------------------------------------------- Build 40: missing characters and filled samples */
+
+.ph-miss { display: inline-block; width: 0.46em; height: 0.64em; border: 1px dashed currentColor; border-radius: 2px; color: var(--muted); vertical-align: baseline; }
+.pf-sample-line { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; margin: 0 0 6px; }
+.pf-sample-line .hint { margin: 0; flex: 1 1 320px; }
