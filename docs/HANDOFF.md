@@ -1,6 +1,6 @@
 # FontCraft — handoff and project map
 
-Last update: December 25, 2026 (Build 43).
+Last update: December 25, 2026 (Build 44).
 
 This page is the short way into the project. It says where the work lives, what
 the app does now, how to check a change, how to ship it, and what comes next.
@@ -32,13 +32,13 @@ GitHub Pages serves the same folder that holds the code. There is no build
 output and no second copy to keep in step. A push to `main` changes the live
 site. `index.html` must stay at the repo root for Pages to find it.
 
-## State of the work (Build 43)
+## State of the work (Build 44)
 
-- `build.json`: app `fontcraft`, version 1, revision 44, build 43. The bottom
-  bar reads `Build <build>` (43); the badge reads `v1 · Build 43`. `#build-rev`
-  has a static fallback (` · Build 43`), so the build number also shows on
+- `build.json`: app `fontcraft`, version 1, revision 45, build 44. The bottom
+  bar reads `Build <build>` (44); the badge reads `v1 · Build 44`. `#build-rev`
+  has a static fallback (` · Build 44`), so the build number also shows on
   `file://`; both numbers are the build number.
-- Tests: 466, all pass (`npm test` in this folder): `model` 28, `sfnt` 7,
+- Tests: 475, all pass (`npm test` in this folder): `model` 28, `sfnt` 7,
   `ttf` 14, `vector` 8, `curve` 15, `trace` 7, `woff` 9, `spacing` 12,
   `zip` 7, `starter` 5, `send` 6, `fontlib` 20, `clean` 23, `snap` 7,
   `langs` 5, `palette` 5, `specimen` 6, `style` 5, `classify` 8, `scripts` 8,
@@ -46,15 +46,15 @@ site. `index.html` must stay at the repo root for Pages to find it.
   `organize` 9, `compare` 12, `category` 9, `collection` 7, `features` 4,
   `pairing` 9, `appfont` 10, `quicklook` 11, `ufo` 11, `builtin` 6, `myfonts` 7, `view` 8,
   `unicode` 14, `imgfont` 7, `stroke` 18, `brush` 9, `card` 6, `effects` 9,
-  `icons` 4, `pointmenu` 7, `pdf` 5, `sheets` 9, `glyphsvg` 6, `fillmiss` 20, `phrase` 10.
+  `icons` 4, `pointmenu` 7, `pdf` 5, `sheets` 9, `glyphsvg` 6, `fillmiss` 20, `fontbrowse` 9, `phrase` 10.
 - No build step, no backend, no API keys. Static HTML, CSS and classic JS.
   `AGENTS.md` at the repo root tells coding agents the layout, rules and ship
   steps.
 - The page still opens offline by double-click on `index.html` (classic
   scripts, no ES modules; no network calls on load). The first download of a
   Craft Fonts entry and the **Library…** dialog need a network link.
-- Module `?v=` marks: `js/app.js` at `?v=47`; `js/fillmiss.js` at `?v=3`; `js/phrase.js` at `?v=3`; `js/pdf.js`, `js/sheets.js`, `js/glyphsvg.js`, `js/myfonts.js` at `?v=1`; `js/effects.js`, `js/icons.js` at `?v=2`; `js/pointmenu.js` at `?v=1`; `js/stroke.js` at `?v=31`; `js/brush.js` at `?v=2`; `js/card.js` at `?v=1`;
-  `css/fontcraft.css` at `?v=38`; `js/unicode.js`, `js/imgfont.js` at `?v=24`; `js/builtin.js` at `?v=24`;
+- Module `?v=` marks: `js/app.js` at `?v=48`; `js/fontbrowse.js` at `?v=1`; `js/fillmiss.js` at `?v=3`; `js/phrase.js` at `?v=3`; `js/pdf.js`, `js/sheets.js`, `js/glyphsvg.js`, `js/myfonts.js` at `?v=1`; `js/effects.js`, `js/icons.js` at `?v=2`; `js/pointmenu.js` at `?v=1`; `js/stroke.js` at `?v=31`; `js/brush.js` at `?v=2`; `js/card.js` at `?v=1`;
+  `css/fontcraft.css` at `?v=39`; `js/unicode.js`, `js/imgfont.js` at `?v=24`; `js/builtin.js` at `?v=24`;
   `js/quicklook.js` at `?v=23`; `js/ufo.js`, `js/zip.js` at
   `?v=22`; `js/appfont.js` at `?v=20`; `js/compare.js`, `js/pairing.js` at
   `?v=19`; `js/category.js`, `js/collection.js` at `?v=18`; `js/fontinfo.js`,
@@ -66,7 +66,7 @@ site. `index.html` must stay at the repo root for Pages to find it.
   `js/woff.js`, `js/spacing.js`, `js/vendor/brotli-encode.js` at `?v=8`;
   `js/starter.js`, `js/send.js` at `?v=7`; `js/vector.js`, `js/sfnt.js`,
   `js/view.js` at `?v=5`; `js/trace.js` at `?v=6`; `js/model.js` at `?v=9`; the
-  rest at `?v=3`. 53 classic scripts.
+  rest at `?v=3`. 54 classic scripts.
 - Build 37 check (Vegan Style built-in font, My fonts shelf, glyph-fit view
   box; 415 tests pass = 406 + `myfonts` 7 + `builtin` 2 more): `npm test` 415
   pass, 0 fail. `test/builtin.test.js` 6: five fonts (four Hack styles and
@@ -203,6 +203,66 @@ site. `index.html` must stay at the repo root for Pages to find it.
   except the `build.json` fetch which `loadBuild()` skips on `file:`); the
   live check ran in the VM browser that holds the Riviera project, not on
   another device.
+- Build 44 check (font previewer to browse all fonts; 475 tests pass = 466 + 9
+  more `fontbrowse` tests): `npm test` 475 pass, 0 fail. `node --check` OK on
+  every script. `test/fontbrowse.test.js` 9: defaults (SIZE 28, 12–72,
+  Handgloves, 120, tiles/columns, 1–4 per row, 2, four samples, KINDS,
+  FORMATS), clampSize (clamps, '31.6' → 32, bad values → 28), cleanView and
+  cleanCols (1–4, 2 for bad, 2.6 → 3, 0 → 1, 9 → 4), cleanSample (one line,
+  120, SAMPLE when empty), samples (28 → 14/21/42/56, 40 → 20/30/60/80, 72 →
+  36/54/108/144, 12 → 11/18/24, bad → default, 96 → 72's, ordered, in range,
+  never equal to the font test size), kb (302 KB, 192 KB, 1 KB, 1.5 MB,
+  empty), rows (order Family … Average width; 1,549 → '1,549'; 2,048 upm
+  Ascender '1,843'; descender 0 → '0'; −200 → '−200'; Format and File size
+  only when known; 'cff' → 'OpenType (CFF)'; bare info 10 rows; null safe),
+  summary ('Hack Regular · Default font (built in) · 1,549 glyphs · TrueType
+  · 302 KB', '1 glyph', 'OpenType (CFF) · 1.5 MB', 'Font', null lane), status
+  (fonts, view, per row, px, 1 font, bad opts).
+  Dev preview host (`?b44=1`..`?b44=3`, Review Fixture from `fixture.ttf`
+  imported again: 97 outlined cells): View › Preview all fonts… opened from
+  the command palette item `[data-cmd="fontbrowse"]`: `Font previewer: 7
+  fonts · Tiles, 2 per row · 28 px.`, 7 cards (project, source, 5 built-in),
+  each with `.fb-main` at 28 px in `FontCraftBrowse1..7` and size samples 14,
+  21, 42, 56 px; summaries `Review Fixture Regular · This project · 98 glyphs
+  · TrueType · 4 KB`, `… · Source font · 95 glyphs · 4 KB` (no Format row:
+  unknown), `Hack Regular · Default font (built in) · 1,548 glyphs · TrueType
+  · 302 KB` … `Vegan Style Personal Use Regular · … · 283 glyphs · TrueType ·
+  192 KB` with the built-in source and licence line; the two fixture cards
+  show the 12 facts, the Hack cards add Format and File size. Columns, 3 per
+  row, Font test 36 px and own text `Sphinx of black quartz` → status `Font
+  previewer: 7 fonts · Columns, 3 per row · 36 px.`, samples 18/27/54/72 px,
+  three grid columns, text in every card, preset `Your own text`; the Pangram
+  preset fills `The quick brown fox jumps over the lazy dog`; saved in ui
+  `fbView`, `fbCols`, `fbSize` (checked in `fontcraft.ui.v1`). At 1280×800
+  the dialog is 50..1230 (1,180 px wide, scrollWidth = clientWidth 1,168), 3
+  columns, footer sticky (menu 721..761 inside 24..776); at 600×900 one
+  column (16..574, 546/546, footer 821..861 inside 24..876). QuickLook on the
+  Hack Italic card closed the previewer and opened QuickLook on Hack Italic
+  with the sample Handgloves (`QuickLook: Hack Italic · 44 px · 1,568 glyphs ·
+  font 5 of 7.`); reopening the previewer kept Columns, 3, 28 px and
+  Handgloves and loaded all 7 cards. No page errors. Screenshots viewed
+  (`build44-browse-wide-tiles`, `build44-browse-wide-cols`,
+  `build44-browse-600`, `build44-quicklook-from-browse`, `build44-live`).
+  Live (`index.html?b44=1`): `Riviera — FontCraft`, badge ` · Build 44`,
+  status `Build 44`, about `FontCraft v1 · Build 44`, 54 script tags, 0
+  modules. View › Preview all fonts… → `Font previewer: 6 fonts · Tiles, 2 per
+  row · 28 px.`, 6 cards: Riviera Regular (This project, 194 glyphs,
+  TrueType, 2 KB) and the 5 built-in fonts, all drawn (`FontCraftBrowse1..6`),
+  samples 14/21/42/56 px, sample text 😁 (the picked character). Closed. No
+  page errors. Riviera unchanged: before and after all reads equal — 11
+  localStorage keys, project 26,831 chars sha256 `6b31fd70896e`, ui 446 chars
+  sha256 `1828f7cf676b` (was 406 chars `3472e3868c9f` in Build 43: it now also
+  holds `fbView` tiles, `fbCols` 2 and `fbSize` 28). Live hashes: `index.html`
+  `99f9971a749f`, `js/app.js` `1e27df5f43a4`, `js/fontbrowse.js`
+  `eb841d79fa8f`, `js/fillmiss.js` `76a4637f29da`, `css/fontcraft.css`
+  `4d1f965ada9e`, `build.json` `790e65a8b980`; all match the workspace. Live
+  `build.json` revision 45, build 44. Shipped: Build 44 code `f5016ac` on
+  `main`. Not checked: My fonts cards in the browser (the dev shelf had no
+  records; the rules cover the kind and its meta line); backup cards (no
+  backup in the dev project); the error line of a font that cannot be shown;
+  export of a font after browsing; the `file://` double-click not re-run in
+  this VM (classic scripts only, 54 scripts, 0 modules); the live check ran in
+  the VM browser that holds the Riviera project, not on another device.
 - Build 43 check (twelve sets, larger previews, mark gap and size, Make or
   redo a character; 466 tests pass = 463 + 3 more `fillmiss` tests): `npm
   test` 466 pass, 0 fail. `test/fillmiss.test.js` 20: twelve sets and 1,776
@@ -3204,6 +3264,7 @@ saved in the project file.
     js/pairing.js            pair a heading font with a body font (Typestash): other lanes, suggestion by contrast, swap, sizes
     js/appfont.js            app font, nine weights and eleven text styles (mtpFontManager): clean, resolve, used, scaledSize
     js/quicklook.js          QuickLook (yunatype): sample presets, step through fonts and weights, chars, details, status
+    js/fontbrowse.js         font previewer (Build 44): browse all fonts in tiles or columns; size and layout limits, size samples, facts, summary, status (plain data, no DOM)
     js/ufo.js                UFO packages (FontForge): plists and GLIF read and write, contour points, cubic to quadratic, toFiles, fromFiles
     js/category.js           category of a font file (tuna-fonts): PANOSE, sFamilyClass, code pages, name, serif and sans subcategories
     js/collection.js         font collections (.ttc / .otc) (tuna-fonts): list faces, cut one out as a plain font
@@ -3247,6 +3308,7 @@ saved in the project file.
     test/pairing.test.js    9 tests for js/pairing.js
     test/appfont.test.js    10 tests for js/appfont.js
     test/quicklook.test.js  11 tests for js/quicklook.js
+    test/fontbrowse.test.js 9 tests for js/fontbrowse.js
     test/ufo.test.js        11 tests for js/ufo.js (plist, contours, GLIF, cubic to quadratic, files, zip)
     test/category.test.js   9 tests for js/category.js
     test/collection.test.js 7 tests for js/collection.js
@@ -3349,7 +3411,7 @@ stroke cache (`strokeCache`, `strokeVersion`) stay in memory.
     open index.html                  # double-click works offline
     python3 -m http.server 8000      # or open http://localhost:8000/
     for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/builtin.js js/unicode.js js/imgfont.js js/fontlib.js js/clean.js js/snap.js js/langs.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/category.js js/collection.js js/compare.js js/pairing.js js/appfont.js js/quicklook.js js/ufo.js js/stroke.js js/brush.js js/card.js js/effects.js js/icons.js js/pointmenu.js js/myfonts.js js/pdf.js js/sheets.js js/glyphsvg.js js/fillmiss.js js/phrase.js js/app.js; do node --check "$f"; done
-    npm test                         # node --test: 466 tests
+    npm test                         # node --test: 475 tests
 
 Optional external check of an exported file (fontTools):
 
@@ -3476,6 +3538,8 @@ root git is a different repo: never stage or commit FontCraft there.
 | docs | `76eb895` | Build 42 row, the Build 42 checks (Node tests, dev preview host, live check with the Riviera state unchanged) and the docs for more character sets, two marks and Edit on drafts (VERSION, README, AGENTS, SPEC item 56, API-MAP, HANDOFF, STATE) |
 | 43 | `18fe1fb` | More sets, larger previews, mark settings and make or redo a character: `js/fillmiss.js` (`?v=3`) — `SETS` twelve (adds Latin Extended-C 32, Latin Extended-D 224, Latin Extended-E 64, Latin Extended-F 64, Greek Extended 256, Cyrillic Supplement 48; 1,776 characters), `MAX_DRAFTS` 1800, 4 more drawn marks (psili, dasia, perispomeni, iota subscript; 26 marks; `BELOW` 8), `compose` for one to three marks with `gapPct`/`scalePct`, `base` on every draft, `defaultTemplate`, `templates`, `custom` (template letter, mark template, direction none/flipH/flipV/rot180); `js/app.js` (`?v=47`) — `fmOpts` (saved as `fmGap`/`fmScale` in `fontcraft.ui.v1`), `#fm-gap`/`#fm-scale` sliders, `#fm-big` larger preview (draft and base letter) opened by the row thumbnail, drafts kept on close and Edit, `Kept N drafts from the last run.`, `#fillone-dialog` (`foParse`, `foGlyphFor`, `fmHasAnyOutline`, `foFillSelects`, `foUpdate`, `foPut`, `foAdd`, `openFillone`), Edit menu `Make or redo a character…` and `#cell-menu` `Make or redo this character…`; CSS `?v=38` (`.fm-opts`, `.fm-big*`, `.fo-*`, sticky dialog menu); static `Build 43` ×3; `build.json` revision 44 build 43; `docs/SPEC.md` item 56 updated and new item 57; 466 tests (`fillmiss` 20) |
 | docs | `cd943af` | Build 43 row, the Build 43 checks (Node tests, dev preview host, live check with the Riviera state unchanged) and the docs for more sets, larger previews, mark settings and Make or redo a character (VERSION, README, AGENTS, SPEC items 56 and 57, API-MAP, HANDOFF, STATE) |
+| 44 | `f5016ac` | Font previewer to browse all fonts: new `js/fontbrowse.js` (`?v=1`, `FontCraftFontBrowse`, 54th script) — `SIZE` 28 (12–72), `VIEWS` tiles/columns, `COLS` 1–4 (default 2), `samples(size)` (half, three quarters, one and a half and twice the font test size), `kb`, `titleOf`, `kindOf`, `rows(lane, info)` (Family, Style, From, Glyphs, Format and File size when known, Units per em, Ascender, Cap height, x-height, Descender, Average width), `summary`, `status`; `js/app.js` (`?v=48`) — `fb` state, `fbView`/`fbCols`/`fbSize` in `fontcraft.ui.v1`, `fillFontBrowsePresets`, `fontBrowseSync`, `applyFontBrowseText`, `fontBrowseFile`, `fontBrowseCard`, `fillFontBrowseCard`, `renderFontBrowse`, `openFontBrowse`, View menu Preview all fonts… (command `fontbrowse`), `#fontbrowse-dialog` (`#fb-sample`, `#fb-preset`, `#fb-size`, `#fb-size-out`, `#fb-view`, `#fb-cols`, `#fb-grid`, `#fb-status`, `#fb-close`), `[data-fb-open]` QuickLook button on each card (opens QuickLook on that lane with the same sample text); CSS `?v=39` (`#fontbrowse-dialog` width 1180 px, `.fb-bar`, `#fb-grid` `--fb-cols`/`data-view`, `.fb-card*`, `.fb-facts`, `.fb-note`, `.fb-foot`, columns view, one column at 640 px, sticky menu); static `Build 44` ×3; `build.json` revision 45 build 44; `docs/SPEC.md` new item 58; 475 tests (`fontbrowse` 9) |
+| docs | docs-44 | Build 44 row, the Build 44 checks (Node tests, dev preview host, live check with the Riviera state unchanged) and the docs for the font previewer (VERSION, README, AGENTS, SPEC item 58, API-MAP, HANDOFF, STATE) |
 
 ## Docs index
 

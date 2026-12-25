@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 25, 2026 (Build 43).
+Last update: December 25, 2026 (Build 44).
 
 FontCraft keeps the font project in one plain object and loads its scripts as
 classic UMD-style files: in the browser each sets a `window.FontCraft*`
@@ -946,6 +946,55 @@ it), `foFillSelects()`, `foUpdate()`, `foPut()`, `foAdd(true|false)`
 **Replace** when `fmHasAnyOutline(cp)`. CSS is `?v=38` (`.fm-opts`,
 `.fm-big*`, `.fo-*`, sticky `menu` in both dialogs). Tests: `fillmiss` 20
 (466 total).
+
+Build 44 (font previewer, View menu `Preview all fonts…`, command
+`fontbrowse`): new `js/fontbrowse.js` `?v=1`; `js/app.js` `?v=48`; CSS
+`?v=39`. `#fontbrowse-dialog` (`#fb-sample`, `#fb-preset`, `#fb-size`,
+`#fb-size-out`, `#fb-view`, `#fb-cols`, `#fb-grid`, `#fb-status`,
+`#fb-close`); `fb` `{ lanes, text, size, view, cols, faces, counter, token }`;
+`fbView`, `fbCols`, `fbSize` saved in `fontcraft.ui.v1`;
+`fillFontBrowsePresets`, `fontBrowseSync`, `applyFontBrowseText`,
+`fontBrowseFile(lane, part)`, `fontBrowseCard(lane)` (`.fb-card`, `.fb-head`,
+`.fb-name`, `.fb-kind`, `.fb-main`, `.fb-sizes` with four `.fb-row`
+(`.fb-sz`, `.fb-text`), `.fb-info` (`.fb-sum`, `.fb-facts`, `.fb-note`),
+`.fb-foot` with the `QuickLook` button `[data-fb-open]`),
+`fillFontBrowseCard(lane, card, token)` (faces named `FontCraftBrowse<n>` from
+`laneBytes(lane)`, keyed by `quickLookKey(lane)`), `renderFontBrowse`,
+`releaseFontBrowseFaces`, `openFontBrowse`; a click on `[data-fb-open]` sets
+`ql.text = fb.text`, closes the dialog and calls `tryInQuickLook(id)`. The
+grid uses `--fb-cols` and `data-view` (`tiles`/`columns`). Tests: `fontbrowse`
+9 (475 total).
+
+## `js/fontbrowse.js`
+
+Font previewer rules (Build 44): browse all fonts in tiles or columns
+(`?v=1`, 54th script, `FontCraftFontBrowse`; `test/fontbrowse.test.js` 9).
+
+- Constants: `SIZE` 28 (the font test), `MIN_SIZE` 12, `MAX_SIZE` 72,
+  `SAMPLE` `'Handgloves'`, `MAX_SAMPLE` 120, `VIEWS` `['tiles', 'columns']`,
+  `DEFAULT_VIEW` `'tiles'`, `COLS` `[1, 2, 3, 4]`, `DEFAULT_COLS` 2,
+  `SAMPLE_COUNT` 4, `KINDS` (the lane kind labels of QuickLook: project,
+  source, backup, builtin, myfont), `FORMATS` (`truetype` → `TrueType`,
+  `cff` → `OpenType (CFF)`).
+- `clampSize(value)` → whole px 12…72, 28 for a bad value; `cleanView(v)` →
+  tiles or columns; `cleanCols(v)` → whole 1…4, 2 for a bad value;
+  `cleanSample(text)` → one trimmed line of at most 120 characters, `SAMPLE`
+  when empty.
+- `samples(size)` → the size samples of the font test, whole px 11…160 in
+  order: half, three quarters, one and a half and twice the size, without a
+  repeat of the font test size (28 → `[14, 21, 42, 56]`, 12 → `[11, 18,
+  24]`).
+- `kb(bytes)` → `'302 KB'` or `'1.5 MB'` (`''` for 0); `titleOf(lane)` →
+  `lane.short` or `family style`; `kindOf(lane)` → the `KINDS` label.
+- `rows(lane, info)` → the fact rows `{ label, value }`: Family, Style, From,
+  Glyphs, Format (when `info.format` is known), File size (when `info.bytes`
+  > 0), Units per em, Ascender, Cap height, x-height, Descender, Average
+  width. `info` is `{ upm, glyphs, metrics, format, bytes }` with metrics of
+  `Compare.metricsOf` (vertical metrics in font units, rounded × upm).
+- `summary(lane, info)` → `'Hack Regular · Default font (built in) · 1,548
+  glyphs · TrueType · 302 KB'`.
+- `status(lanes, { view, cols, size })` → `'Font previewer: 3 fonts · Tiles,
+  2 per row · 28 px.'`.
 
 ## `js/phrase.js`
 

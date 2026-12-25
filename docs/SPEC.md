@@ -1442,6 +1442,37 @@ Built in Builds 2–10 (marked ✓); the rest come in later builds.
       turning the template by 90°, choosing several template letters to
       blend, and a list of earlier versions of a glyph beyond Undo.
 
+58. ✓ **Font previewer: browse all fonts (Build 44):**
+    - View › Preview all fonts… (`#fontbrowse-dialog`, command `fontbrowse`)
+      shows every font of the app as a card in a grid, like the font folder
+      of Windows: this project, its source font, the backups, the default
+      fonts (built in) and My fonts. Nothing changes in the project or in the
+      fonts; a card only reads them.
+    - The toolbar: **Sample text** (default `Handgloves`, at most 120
+      characters) with the QuickLook presets (Handgloves, Pangram, Numbers,
+      Capitals, Japanese kana), **Font test** (12–72 px, 28 px at start, shown
+      in px), **View** (Tiles or Columns) and **Per row** (1 to 4, 2 at
+      start). View, Per row and Font test are saved as `fbView`, `fbCols` and
+      `fbSize` in `fontcraft.ui.v1`. Tiles are roomy cards; Columns packs the
+      same cards tighter with the facts in two pairs per line. At 640 px wide
+      or less the grid has one column.
+    - Each card shows its family and style, where the font comes from, the
+      font test in the real font at the Font test size, four size samples
+      (half, three quarters, one and a half and twice the font test size: 14,
+      21, 42 and 56 px at 28 px), and the facts: Family, Style, From, Glyphs,
+      Format and File size (when known), Units per em, Ascender, Cap height,
+      x-height, Descender and Average width. A default font adds its source
+      and licence line, a My font its file note. The summary line reads like
+      `Hack Regular · Default font (built in) · 1,548 glyphs · TrueType · 302
+      KB`. Long sample lines are cut with an ellipsis.
+    - **QuickLook** on a card closes the previewer and opens that font in
+      QuickLook with the same sample text. The status line reads `Font
+      previewer: 7 fonts · Tiles, 2 per row · 28 px.` A font that cannot be
+      shown says so on its card. The Close button stays in view while the
+      list scrolls.
+    - Not in this build: sorting or filtering the font list, a search box,
+      changing a font from the previewer, and writing the preview to a file.
+
 ## 6. Export
 
 - **UFO package (Build 22, built):** `js/ufo.js` writes the plists and
