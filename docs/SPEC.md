@@ -1284,6 +1284,40 @@ Built in Builds 2–10 (marked ✓); the rest come in later builds.
     - Not in this build: guides, export of the phrase preview, saved presets
       and the art layer (the art layer is never part of the font).
 
+55. ✓ **Previews for speciality fonts and fonts with few characters (Build 40):**
+    - The Phrase preview and Previews & archive draw a text with the loaded
+      font only; neither uses a fallback font.
+    - Phrase preview: the characters the font can draw are text in the
+      loaded face; each other visible character is a dashed box `.ph-miss`
+      with the tooltip `Not in this font: x (U+XXXX)`. A glyph that the
+      project lists but has no outline for in this browser shows the
+      tooltip `No outline in this browser: x (U+XXXX). Import the source font
+      again.` The status line adds `N of M characters in this font` and,
+      when some are missing, `(K missing)`. **Use this font's characters**
+      (`#ph-fill`) fills the phrase with up to 120 characters the font can
+      draw (letters and numbers first, else its symbols). The phrase fills
+      itself when it is the default phrase or came from the last fill and
+      the font covers less than half of it, or none of it; a typed phrase
+      stays. A font with nothing to draw shows `This font has no characters
+      to show. Pick another font.` and the fill button is disabled.
+    - Previews & archive: the resolution proof and the size sheet pages draw
+      the characters the font has in the loaded face and every other visible
+      character as a hollow box (0.56 em wide, 0.62 em tall; a space in that
+      run 0.3 em). The note under the sample (`#pf-sample-note`) gives the
+      count, names the missing characters (first 8) and says what the boxes
+      mean; **Use this font's characters** (`#pf-sample-fill`) fills the
+      sample with up to 64 characters the font can draw. The sample fills
+      itself on the same rule as the phrase; a typed sample stays. The
+      character map still lists every character of the font (`cps`).
+    - Coverage, fills and boxes use the characters the built font can draw
+      (`ink`): the lane's characters, except that a project or backup glyph
+      without an outline (fewer than 2 nodes in any contour) is not drawable
+      when the source font bytes are not in this browser. `Phrase.outlined`,
+      `charsOf`, `coverage`, `runs`, `usable` and `sampleFor` hold the rules.
+    - Not in this build: the Preview dialog (Tester, Waterfall, Compare),
+      QuickLook, Pair and the Fonts dialog samples; the art layer is never
+      part of a preview or an exported font.
+
 ## 6. Export
 
 - **UFO package (Build 22, built):** `js/ufo.js` writes the plists and

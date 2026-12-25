@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 25, 2026 (Build 39).
+Last update: December 25, 2026 (Build 40).
 
 FontCraft keeps the font project in one plain object and loads its scripts as
 classic UMD-style files: in the browser each sets a `window.FontCraft*`
@@ -814,7 +814,8 @@ One letter as an SVG file (Build 38). Browser global
 
 ## `js/phrase.js`
 
-Phrase preview rules (Build 39). Browser global `window.FontCraftPhrase`;
+Phrase preview rules (Build 39) and font coverage for the previews (Build 40).
+Browser global `window.FontCraftPhrase`;
 Node `require('./js/phrase.js')`. Pure, no DOM.
 
 - Constants: `DEFAULT_PHRASE` `'The quick brown fox jumps over the lazy dog.'`,
@@ -845,8 +846,23 @@ Node `require('./js/phrase.js')`. Pure, no DOM.
   line spacing 1.25 · 4 sizes`.
 - `defaults()` → `{ kern: true, tracking: 0, wordSpacing: 0, leading: 1.25,
   align: 'left', wrap: true }` (Reset spacing).
+- Build 40: `charsOf(text)` → code points of the visible characters (no
+  whitespace), once each, in first-seen order; `coverage(text, cps)` →
+  `{ total, have, missing }` (missing: code points not in `cps`, in
+  first-seen order); `runs(text, cps)` → `[{ ok, text }]`: a run with
+  `ok: true` holds spaces, line breaks and characters the font has, a run
+  with `ok: false` holds only characters the font lacks (`cps` a Set or an
+  array; the text is unchanged); `usable(cps)` → drawable code points in
+  code point order (no controls, no spaces); `sampleFor(cps, max)` → a
+  sample of up to `max` characters (default 48, at most 200): letters and
+  numbers first (`\p{L}`, `\p{N}`), else every usable character; words of 6
+  joined by a space when the font has U+0020; `''` when there is nothing to
+  draw; `outlined(glyphs)` → Set of code points of glyphs with an outline
+  (a contour of 2 nodes or more): the characters a built project font can
+  draw.
 
 ## `js/unicode.js`
+
 
 The whole Unicode range (Build 24): code points, codes, ranges and block
 chips for the Add characters dialog. Browser global `window.FontCraftUnicode`;
@@ -1911,3 +1927,21 @@ status `#ph-status`, paper `#ph-paper`, buttons `#ph-reset`, `#ph-close`).
 `fontFamily`, `fontSize`, `lineHeight`, `letterSpacing`, `wordSpacing`,
 `fontKerning`, `textAlign`, `whiteSpace`, `overflowWrap`), `phCommit`,
 `phReset`. Tests: `phrase` 6.
+
+Build 40 adds no storage key and no change to the project format:
+`js/phrase.js` (`?v=3`) adds `charsOf`, `coverage`, `runs`, `usable`,
+`sampleFor` and `outlined`; `js/app.js` (`?v=44`, 52 classic scripts); the
+CSS is `?v=35` (`.ph-miss`, `.pf-sample-line`). `laneBytes` returns `ink`
+(the characters the built bytes can draw): `projectInk()` for the project —
+`Phrase.outlined(state.font.glyphs)`, or with a source font every source
+character unless an outline-less project glyph takes its place — and
+`Phrase.outlined(parsed.glyphs)` for a backup; the other lanes use `cps`.
+Phrase preview: `ph.info.ink` for `Phrase.usable`, `runs`, `coverage` and
+`sampleFor`; `.ph-miss` boxes; `#ph-fill` and `phFill`; `phAutoFill`; the
+status count; `ph.info.cps.size` stays the glyph count. Previews & archive:
+`pf.info.ink` for `pfSampleNote`, `pfAutoFill`, `pfSampleFill`,
+`pfDrawProof` and `pfPages` (size rows); `#pf-sample-line`,
+`#pf-sample-note`, `#pf-sample-fill`; `pfButtons` disables the fill when
+nothing can be drawn. `index.html`: `#ph-fill`, `.pf-sample-line` with
+`#pf-sample-note` and `#pf-sample-fill`, hints. Tests: `phrase` 10 (446
+total).

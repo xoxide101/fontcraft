@@ -1,6 +1,6 @@
 # FontCraft — handoff and project map
 
-Last update: December 25, 2026 (Build 39).
+Last update: December 25, 2026 (Build 40).
 
 This page is the short way into the project. It says where the work lives, what
 the app does now, how to check a change, how to ship it, and what comes next.
@@ -32,13 +32,13 @@ GitHub Pages serves the same folder that holds the code. There is no build
 output and no second copy to keep in step. A push to `main` changes the live
 site. `index.html` must stay at the repo root for Pages to find it.
 
-## State of the work (Build 39)
+## State of the work (Build 40)
 
-- `build.json`: app `fontcraft`, version 1, revision 40, build 39. The bottom
-  bar reads `Build <build>` (39); the badge reads `v1 · Build 39`. `#build-rev`
-  has a static fallback (` · Build 39`), so the build number also shows on
+- `build.json`: app `fontcraft`, version 1, revision 41, build 40. The bottom
+  bar reads `Build <build>` (40); the badge reads `v1 · Build 40`. `#build-rev`
+  has a static fallback (` · Build 40`), so the build number also shows on
   `file://`; both numbers are the build number.
-- Tests: 442, all pass (`npm test` in this folder): `model` 28, `sfnt` 7,
+- Tests: 446, all pass (`npm test` in this folder): `model` 28, `sfnt` 7,
   `ttf` 14, `vector` 8, `curve` 15, `trace` 7, `woff` 9, `spacing` 12,
   `zip` 7, `starter` 5, `send` 6, `fontlib` 20, `clean` 23, `snap` 7,
   `langs` 5, `palette` 5, `specimen` 6, `style` 5, `classify` 8, `scripts` 8,
@@ -46,15 +46,15 @@ site. `index.html` must stay at the repo root for Pages to find it.
   `organize` 9, `compare` 12, `category` 9, `collection` 7, `features` 4,
   `pairing` 9, `appfont` 10, `quicklook` 11, `ufo` 11, `builtin` 6, `myfonts` 7, `view` 8,
   `unicode` 14, `imgfont` 7, `stroke` 18, `brush` 9, `card` 6, `effects` 9,
-  `icons` 4, `pointmenu` 7, `pdf` 5, `sheets` 9, `glyphsvg` 6, `phrase` 6.
+  `icons` 4, `pointmenu` 7, `pdf` 5, `sheets` 9, `glyphsvg` 6, `phrase` 10.
 - No build step, no backend, no API keys. Static HTML, CSS and classic JS.
   `AGENTS.md` at the repo root tells coding agents the layout, rules and ship
   steps.
 - The page still opens offline by double-click on `index.html` (classic
   scripts, no ES modules; no network calls on load). The first download of a
   Craft Fonts entry and the **Library…** dialog need a network link.
-- Module `?v=` marks: `js/app.js` at `?v=42`; `js/phrase.js`, `js/pdf.js`, `js/sheets.js`, `js/glyphsvg.js`, `js/myfonts.js` at `?v=1`; `js/effects.js`, `js/icons.js` at `?v=2`; `js/pointmenu.js` at `?v=1`; `js/stroke.js` at `?v=31`; `js/brush.js` at `?v=2`; `js/card.js` at `?v=1`;
-  `css/fontcraft.css` at `?v=34`; `js/unicode.js`, `js/imgfont.js` at `?v=24`; `js/builtin.js` at `?v=24`;
+- Module `?v=` marks: `js/app.js` at `?v=44`; `js/phrase.js` at `?v=3`; `js/pdf.js`, `js/sheets.js`, `js/glyphsvg.js`, `js/myfonts.js` at `?v=1`; `js/effects.js`, `js/icons.js` at `?v=2`; `js/pointmenu.js` at `?v=1`; `js/stroke.js` at `?v=31`; `js/brush.js` at `?v=2`; `js/card.js` at `?v=1`;
+  `css/fontcraft.css` at `?v=35`; `js/unicode.js`, `js/imgfont.js` at `?v=24`; `js/builtin.js` at `?v=24`;
   `js/quicklook.js` at `?v=23`; `js/ufo.js`, `js/zip.js` at
   `?v=22`; `js/appfont.js` at `?v=20`; `js/compare.js`, `js/pairing.js` at
   `?v=19`; `js/category.js`, `js/collection.js` at `?v=18`; `js/fontinfo.js`,
@@ -132,6 +132,80 @@ site. `index.html` must stay at the repo root for Pages to find it.
   Spacing strip for unedited imported glyphs (existing behavior, not changed);
   the live check ran in the VM browser that holds the Riviera project, not on
   another device.
+- Build 40 check (previews for speciality fonts and fonts with few
+  characters; 446 tests pass = 442 + 4 more `phrase` tests): `npm test` 446
+  pass, 0 fail. `test/phrase.test.js` 10: the 6 phrase tests,
+  `charsOf`/`coverage`, `runs`, `usable`/`sampleFor` and `outlined` (a
+  contour of 2 nodes or more draws; a 1-node contour, null contours, glyphs
+  without a code point and notdef do not; a space with an outline counts).
+  `node --check` OK on every script.
+  Dev preview host (`?b40=1`, project Vegan Style Personal Use with glyphs
+  A, Q, R; no source bytes): Phrase preview, project lane: the default
+  phrase fills itself to `AQR` (`3 of 3 characters in this font`), 8 rows,
+  `.ph-line` font-family `FontCraftPhrase1` only (no serif), 0 boxes. Typed
+  `A x Q` → `2 of 3 characters in this font (1 missing)`, one `.ph-miss` in
+  each row (72 pt: inline-block 33.11 × 46.08 px, dashed 0.8 px, empty,
+  title `Not in this font: x (U+0078)`), A and Q in the project font
+  (screenshot viewed). **Use this font's characters** → `AQR`. Vegan Style
+  builtin (283 glyphs) → `AQR` stays (`3 of 3`); typed `✁✂ Hello` → `4 of 6
+  characters in this font (2 missing)`, 2 boxes, `Hello` in font. Back to
+  the project → 0 of 6 → fills `AQR`. Hack Regular → `AQR` stays. Previews
+  & archive: project lane sample fills to `AQR` (`Sample filled with 3
+  characters this font has.`), proof 241 × 120 px at 96 px/em shown at
+  1.58×. Typed `AQR 123` → note `Sample: 3 of 6 characters in this font (3
+  missing: 1 2 3). Missing characters show as boxes; Use this font's
+  characters fills the sample.`, proof 426 × 120 px, AQR in the project
+  font and 3 hollow boxes; PNG pages ZIP 4 pages 524,099 bytes, page 1
+  viewed (AQR in the project font at 17 sizes with hollow boxes for 1, 2,
+  3). **Use this font's characters** → `AQR`, note `Sample filled with 3
+  characters this font has.`, status `Sample filled with 3 characters this
+  font has. Export PNG pages, a PDF or an archive, or change the
+  settings.`; PNG pages ZIP 521,110 bytes, page 1 viewed (AQR at every
+  size). Hack Regular, default sample `Handgloves 0123` → `Sample: all 14
+  characters are in this font.`; Vegan Style builtin → the same; manual
+  `✁✂✃` on Vegan → `Sample: 0 of 3 characters in this font (3 missing: ✁ ✂
+  ✃)…`, proof 186 × 120 px; project → fills `AQR`. Screenshots viewed
+  (`b40-phrase-project`, `b40-phrase-mixed`, `b40-pf-project`,
+  `b40-pf-partial`). No page errors.
+  Live (`index.html?b40=1b`): `Riviera — FontCraft`, badge ` · Build 40`,
+  bottom `Build 40`, about `FontCraft v1 · Build 40`, 52 classic scripts,
+  0 modules, picked 😁 U+1F601 unchanged; `js/phrase.js?v=3`,
+  `js/app.js?v=44`. The Riviera project in this browser lists 194 glyphs
+  but only 3 have an outline stored (`☂` U+2602, `✀` U+2700, `😁` U+1F601);
+  the source font bytes are not in this browser. Phrase preview, project
+  lane: the default phrase fills itself to `☂✀😁` (`Riviera Regular · 194
+  glyphs · 3 of 3 characters in this font · Kerning on · letter spacing 0 ·
+  word spacing 0 · line spacing 1.25 · 8 sizes.`), 8 rows, 72 pt row one
+  line (90 px), the 3 glyphs drawn in the project font at every size
+  (screenshots viewed `b40-live-phrase-auto`, `b40-live-phrase-paper`).
+  Typed `Riviera AVATAR` → `0 of 9 characters in this font (9 missing)`,
+  13 boxes, title `Not in this font: R (U+0052)`, line text ` `. Typed
+  `❶ A` → `0 of 2 characters in this font (2 missing)`, title `No outline
+  in this browser: ❶ (U+2776). Import the source font again.` **Use this
+  font's characters** → `☂✀😁`. Vegan Style builtin → fills with 120
+  letters and numbers; back to the project → fills `☂✀😁`; Hack Regular →
+  fills with 120 characters. Preview & archive: project lane sample fills
+  to `☂✀😁`, note `Sample filled with 3 characters this font has.`, proof
+  197 × 121 px at 96 px/em, summary `194 glyphs · … · 7 pages`; typed
+  `Riviera 0123` → note `Sample: 0 of 10 characters in this font (10
+  missing, first 8: R i v e r a 0 1). Missing characters show as boxes; Use
+  this font's characters fills the sample.`, proof 640 × 121 px with 10
+  hollow boxes; **Use this font's characters** → `☂✀😁`; PNG pages ZIP 7
+  pages 577,407 bytes, page 1 viewed (size sheet `Size sheet · ☂✀😁 · 150
+  DPI`, the 3 glyphs at 17 sizes); Hack Regular → sample fills with 64
+  characters, default `Handgloves 0123` → all 14 in font; project → fills
+  `☂✀😁`. The character map pages show the 194 code points; cells whose
+  glyph has no outline in this browser are empty (the map lists the
+  project's characters; page 5 viewed). Screenshots viewed
+  (`b40-live-pf-auto`, `b40-live-pf-missing`, `b40-live-restored`). No
+  page errors. Restored / verified: no drift (11 localStorage keys, IDB
+  equal), project 26,831 chars sha256 `6b31fd70…`, ui 382 chars
+  `1d598311…`, picked 😁 U+1F601 (1 shape 32 points), back on Riviera with
+  Build 40.
+  Live hashes: `index.html` `0dd9458caca1`, `js/app.js` `2ac66b0fec97`,
+  `js/phrase.js` `14b98c725add`, `css/fontcraft.css` `04b807d1eab1`,
+  `build.json` `32c60ba650f3`; live `build.json` revision 41, build 40.
+  Shipped: Build 40 code `cc90d9a` + `b4a6bfb` on `main`.
 - Build 39 check (phrase preview dialog; 442 tests pass = 436 + `phrase` 6):
   `npm test` 442 pass, 0 fail. `test/phrase.test.js` 6: phrase clean-up
   (spaces, line breaks, empty end lines, 200-character cap, default),
@@ -2856,7 +2930,7 @@ saved in the project file.
     js/pdf.js               preview PDF writer (Build 38): multi-page PDF 1.4, one JPEG DCTDecode picture per page at pixels x 72 / dpi
     js/sheets.js            preview page layout for any font (Build 38): sizes 4-255 pt, DPI, resolution, workSize, plan, summary
     js/glyphsvg.js          one letter as an SVG file (Build 38): vector M/L/Q/Z outlines, art layer colour, viewBox, letterName
-    js/phrase.js            phrase preview rules (Build 39): DEFAULT_PHRASE, SIZES 4-255 pt, cleanPhrase, cleanSizes, kerning on/off, letter/word/line spacing, alignment, spacing, plan, summary
+    js/phrase.js            phrase preview rules (Build 39) and font coverage (Build 40): DEFAULT_PHRASE, SIZES 4-255 pt, cleanPhrase, cleanSizes, kerning on/off, letter/word/line spacing, alignment, spacing, plan, summary, charsOf, coverage, runs, usable, sampleFor, outlined
     js/unicode.js           Unicode code points, codes, ranges and the block list for Add characters (Build 24)
     js/imgfont.js           picture file names to characters, plans and sheet cells for Image to font (Build 24)
     js/trace.js             Image Trace: mask, denoise, edge loops, presets, trace
@@ -3029,7 +3103,7 @@ stroke cache (`strokeCache`, `strokeVersion`) stay in memory.
     open index.html                  # double-click works offline
     python3 -m http.server 8000      # or open http://localhost:8000/
     for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/builtin.js js/unicode.js js/imgfont.js js/fontlib.js js/clean.js js/snap.js js/langs.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/category.js js/collection.js js/compare.js js/pairing.js js/appfont.js js/quicklook.js js/ufo.js js/stroke.js js/brush.js js/card.js js/effects.js js/icons.js js/pointmenu.js js/myfonts.js js/pdf.js js/sheets.js js/glyphsvg.js js/phrase.js js/app.js; do node --check "$f"; done
-    npm test                         # node --test: 442 tests
+    npm test                         # node --test: 446 tests
 
 Optional external check of an exported file (fontTools):
 
@@ -3148,6 +3222,7 @@ root git is a different repo: never stage or commit FontCraft there.
 | docs | `9b100f9` | Build 38 row, the Build 38 checks (Node tests, dev preview host, live check with the Riviera restore) and the docs for font previews and archive, SVG letters, art colour and Image to font resolution |
 | 39 | `f284360` | Phrase preview dialog: new `js/phrase.js` (`?v=1`, `FontCraftPhrase`, 52nd script — `DEFAULT_PHRASE`, `SIZES`, limits, `cleanPhrase`, `cleanSizes`, `cleanTracking`, `cleanWordSpace`, `cleanLeading`, `cleanAlign`, `clean`, `spacing`, `plan`, `summary`, `defaults`); `#phrase-dialog` (File › Phrase preview…, command `phrase`; `#ph-font`, `#ph-text`, `#ph-sizes`, `#ph-kern`, `#ph-track`, `#ph-word`, `#ph-leading`, `#ph-align`, `#ph-wrap`, `#ph-status`, `#ph-paper`, `#ph-reset`, `#ph-close`); `js/app.js` (`?v=42`) `Phrase`, `ph`, `phFillFonts`, `phLoadLane` (`fontLanes(true)`, `laneBytes`, new `FontFace` per load), `phRender` (one row per size: font-size, line-height, letter-spacing, word-spacing, font-kerning, text-align, white-space), `phCommit`, `phReset`, `openPhrase`; CSS `?v=34`; 52 classic scripts; tests `phrase` 6 (442 total); `build.json` revision 40, build 39; no new storage key, no project format change |
 | docs | `592d8ee` | Build 39 row, the Build 39 checks (Node tests, dev preview host, live check with the Riviera restore) and the docs for the phrase preview dialog |
+| 40 | `cc90d9a` `b4a6bfb` | Previews for speciality fonts and fonts with few characters: `js/phrase.js` (`?v=3`) adds `charsOf`, `coverage`, `runs`, `usable`, `sampleFor`, `outlined`; the Phrase preview draws a text in the loaded font only (dashed `.ph-miss` boxes for characters the font lacks, `N of M characters in this font`, `#ph-fill` Use this font's characters, self-fill for the default or a filled phrase when the font covers less than half or none); Previews & archive draws the resolution proof and the size sheet pages with the loaded font only (hollow boxes for missing characters), `#pf-sample-note`, `#pf-sample-fill`, self-fill of the sample; `laneBytes` returns `ink` (characters the built font can draw: the outlined project glyphs, or the source characters unless an outline-less project glyph takes their place; the same for a backup) so the live project with 3 outlined glyphs fills `☂✀😁`; `js/app.js` `?v=44`; CSS `?v=35`; `build.json` revision 41 build 40; 446 tests (`phrase` 10) |
 
 ## Docs index
 
