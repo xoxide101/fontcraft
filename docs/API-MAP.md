@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 25, 2026 (Build 42).
+Last update: December 25, 2026 (Build 43).
 
 FontCraft keeps the font project in one plain object and loads its scripts as
 classic UMD-style files: in the browser each sets a `window.FontCraft*`
@@ -816,67 +816,94 @@ One letter as an SVG file (Build 38). Browser global
 ## `js/fillmiss.js`
 
 Drafts of missing characters for the Generate missing dialog (Build 41; more
-sets, two marks and the horn in Build 42).
+sets, two marks and the horn in Build 42; twelve sets, three marks, mark gap
+and size, and custom() for one character in Build 43).
 Browser global `window.FontCraftFillMiss`; Node `require('./js/fillmiss.js')`.
 Pure, no DOM; reads the font model only (and `Model.glyphName` for the draft
 names). A font is a FontCraft project model (`unitsPerEm`, `glyphs` as an
 object or an array of `{ name, cp, advance, contours }`).
 
-- Constants: `SETS` six entries: `{ id: 'latin1', label: 'Latin-1 Supplement',
+- Constants: `SETS` twelve entries: `{ id: 'latin1', label: 'Latin-1 Supplement',
   ranges: [[0xa0, 0xff]] }` (96), `latinExtA` (U+0100–U+017F, 128),
   `latinExtB` (U+0180–U+024F, 208), `latinExtAdd` (U+1E00–U+1EFF, 256),
-  `greek` (U+0370–U+03FF, 144), `cyrillic` (U+0400–U+04FF, 256) — 1,088
-  characters; `MARKS` (combining mark → spacing characters of a font that can
-  stand for it: `0x300: [0x60, 0x2cb]`, `0x301: [0xb4, 0x2ca, 0x384]` (the
-  last is Build 42), `0x302: [0x2c6, 0x5e]`, `0x303: [0x2dc, 0x7e]`,
-  `0x304: [0xaf]`, `0x306: [0x2d8]`, `0x307: [0x2d9]`, `0x308: [0xa8]`,
-  `0x30a: [0x2da]`, `0x30b: [0x2dd]`, `0x30c: [0x2c7]`, `0x327: [0xb8]`,
-  `0x328: [0x2db]`); `MARK_NAMES` names 22 marks (the 13 of `MARKS` plus 9
-  drawn-only ones, Build 42: 0x309 hook above, 0x30f double grave, 0x311
-  inverted breve, 0x31b horn, 0x323 dot below, 0x325 ring below, 0x326 comma
-  below, 0x331 macron below, 0x332 low line); `BELOW` `[0x323, 0x325, 0x326,
-  0x327, 0x328, 0x331, 0x332]`;
-  `HORN` `0x31b`; `SIMILAR` (Ø 0xd8 → O, ø 0xf8 → o, Œ 0x152 → O, œ 0x153 →
-  o, Ł 0x141 → L, ł 0x142 → l, Đ 0x110 → D, đ 0x111 → d, Ħ 0x126 → H,
-  ħ 0x127 → h, Ŧ 0x166 → T, ŧ 0x167 → t, Ð 0xd0 → D, Æ 0xc6 → A, æ 0xe6 → a);
-  `MAX_DRAFTS` 1200; `SOURCE_CPS` (sorted code points that matter: the six
-  sets, the base letters, the spacing marks and the similar letters).
+  `latinExtC` (U+2C60–U+2C7F, 32), `latinExtD` (U+A720–U+A7FF, 224),
+  `latinExtE` (U+AB30–U+AB6F, 64), `latinExtF` (U+10780–U+107BF, 64),
+  `greek` (U+0370–U+03FF, 144), `greekExt` (U+1F00–U+1FFF, 256), `cyrillic`
+  (U+0400–U+04FF, 256), `cyrSupp` (U+0500–U+052F, 48) — 1,776 characters;
+  `MARKS` (combining mark → spacing characters of a font that can stand for
+  it: `0x300: [0x60, 0x2cb]`, `0x301: [0xb4, 0x2ca, 0x384]`,
+  `0x302: [0x2c6, 0x5e]`, `0x303: [0x2dc, 0x7e]`, `0x304: [0xaf]`,
+  `0x306: [0x2d8]`, `0x307: [0x2d9]`, `0x308: [0xa8]`, `0x30a: [0x2da]`,
+  `0x30b: [0x2dd]`, `0x30c: [0x2c7]`, `0x313: [0x1fbf]`, `0x314: [0x1ffe]`,
+  `0x327: [0xb8]`, `0x328: [0x2db]`, `0x342: [0x1fc0]`); `MARK_NAMES` names
+  26 marks (the 16 of `MARKS` plus 10 drawn-only ones: Build 42: 0x309 hook
+  above, 0x30f double grave, 0x311 inverted breve, 0x31b horn, 0x323 dot
+  below, 0x325 ring below, 0x326 comma below, 0x331 macron below, 0x332 low
+  line; Build 43: 0x345 iota subscript); `BELOW` `[0x323, 0x325, 0x326, 0x327,
+  0x328, 0x331, 0x332, 0x345]`; `HORN` `0x31b`; `DIRECTIONS` `['none',
+  'flipH', 'flipV', 'rot180']`; `DEFAULT_GAP_PCT` 3; `DEFAULT_SCALE_PCT` 100;
+  `SIMILAR` (Ø 0xd8 → O, ø 0xf8 → o, Œ 0x152 → O, œ 0x153 → o, Ł 0x141 → L,
+  ł 0x142 → l, Đ 0x110 → D, đ 0x111 → d, Ħ 0x126 → H, ħ 0x127 → h, Ŧ 0x166 →
+  T, ŧ 0x167 → t, Ð 0xd0 → D, Æ 0xc6 → A, æ 0xe6 → a); `MAX_DRAFTS` 1800;
+  `SOURCE_CPS` (sorted code points that matter: the twelve sets, the base
+  letters, the spacing marks and the similar letters).
 - `nameFor(cp)` → `Model.glyphName(cp)` (`uni00E9`), else `uniXXXX`.
 - `coverage(font, setIds)` → `[{ id, label, total, missing }]` for the chosen
   set ids (all sets when `setIds` is not an array; unknown ids are ignored).
   A glyph for the code point counts as present with or without an outline.
 - `missing(font, setIds)` → sorted code points of the chosen sets that have
   no glyph.
-- `draft(font, cp)` → one draft or `null` when no rule applies (it does not
-  check whether the font already has the character).
+- `draft(font, cp, opts)` → one draft or `null` when no rule applies (it does
+  not check whether the font already has the character). `opts`: `{ gapPct,
+  scalePct }` (see below).
 - `plan(font, setIds, opts)` → `{ drafts, missing, made, leftOut }`: `drafts`
   for the missing characters where a rule applies, at most `opts.limit`
-  (whole number clamped to 0…`MAX_DRAFTS`; 1,200 by default), `missing` the number of
-  missing characters, `made` the number with a draft, `leftOut` the drafts
-  beyond the limit.
-- A draft: `{ cp, ch, name, method, note, advance, contours }`; `method` is
-  `'composed'`, `'dotless'` or `'similar'`; `contours` are FontCraft contours
-  (arrays of `{ x, y, on }`, whole units inside ±16384, at most 128 outlines
-  of 2048 nodes; outer outlines clockwise, holes counter-clockwise). `note`
-  examples: `Built from e and a drawn acute mark. Check the mark position.`,
-  `Built from e and the mark ´ (U+00B4) in this font. Check the mark
-  position.`, `Made from i by removing its dot.`, `Copied from O, a similar
-  letter. Check the shape.`
+  (whole number clamped to 0…`MAX_DRAFTS`; 1,800 by default), `missing` the
+  number of missing characters, `made` the number with a draft, `leftOut`
+  the drafts beyond the limit; `opts.gapPct` and `opts.scalePct` go to every
+  draft.
+- A draft: `{ cp, ch, name, method, note, advance, contours, base }`;
+  `method` is `'composed'`, `'dotless'`, `'similar'` or `'custom'`;
+  `contours` are FontCraft contours (arrays of `{ x, y, on }`, whole units
+  inside ±16384, at most 128 outlines of 2048 nodes; outer outlines
+  clockwise, holes counter-clockwise); `base` is `{ cp, ch, contours,
+  advance }` of the letter the draft was built from, or `null` (the studio
+  shows it beside the draft). `note` examples: `Built from e and a drawn
+  acute mark. Check the mark position.`, `Built from e and the mark ´
+  (U+00B4) in this font. Check the mark position.`, `Made from i by removing
+  its dot.`, `Copied from O, a similar letter. Check the shape.`
 - Rules in order: dotless i (0x131) = the outlines of i without the outline
   that holds its dot (i needs two outlines or more); composed letter = the
-  NFD base letter plus one or two marks (the font's mark outline or a drawn
-  mark: `synthMark(cp, w, s)` for the 22 marks, sized from the base width ×
-  0.45 and the stem width of l or I, gap `max(1, round(upm × 0.03))`); one
-  mark is centred over the base or under its lowest point (`BELOW`); with
-  two marks the above marks stack in NFD order (each one above the highest
-  point so far), each below mark goes under the lowest point so far, and the
-  horn (`HORN`) sits at the right side, its left end at the base right edge
-  minus the gap, centred near 82 % of the base height and clipped to the top;
-  the note for two marks is `Built from A and <mark1> and <mark2>. Check the
-  mark positions.` (NFD order); advance = the base advance; more than two
-  marks gives no draft; similar letter = a copy of the source outline (a
-  clockwise slash outline for Ø and ø).
-- Tests: `fillmiss` 17 (`test/fillmiss.test.js`).
+  NFD base letter plus one, two or three marks (NFD parts 2 to 4; the font's
+  mark outline or a drawn mark: `synthMark(cp, w, s)` for the 26 marks, sized
+  from the base width × 0.45 and the stem width of l or I, gap `max(1,
+  round(upm × gapPct / 100))` with gapPct 0–15, default 3; `scalePct` 50–200,
+  default 100, multiplies the drawn mark size); one mark is centred over the
+  base or under its lowest point (`BELOW`); with two or three marks the above
+  marks stack in NFD order (each one above the highest point so far), each
+  below mark goes under the lowest point so far, and the horn (`HORN`) sits
+  at the right side, its left end at the base right edge minus the gap,
+  centred near 82 % of the base height and clipped to the top; the note for
+  two or three marks is `Built from A and <m1>, <m2> and <m3>. Check the mark
+  positions.` (NFD order); advance = the base advance; more than three marks
+  gives no draft; similar letter = a copy of the source outline (a clockwise
+  slash outline for Ø and ø).
+- `defaultTemplate(font, cp)` → code point of the automatic base letter (NFD
+  base, 0x69 for dotless i, `SIMILAR[cp]`) or `null`.
+- `templates(font)` → `[{ cp, ch, name, advance }]` for every glyph of the
+  font with an outline, sorted by code point.
+- `custom(font, req)` → one draft or `null`: make or redo one character.
+  `req` is `{ cp, template, markTemplate, direction, gapPct, scalePct }`:
+  `template` is the code point of the base letter (null: `defaultTemplate`);
+  `markTemplate` is a code point whose outline is stretched into the box of
+  each drawn mark (null: the font's spacing mark or a drawn mark);
+  `direction` (`DIRECTIONS`) mirrors left-right, mirrors top-bottom or turns
+  the base 180° (a mirror reverses each outline so it stays clockwise); a
+  character with no marks in its NFD form is a copy of the base. Notes:
+  `Built from E (template) and …`, `Built from A and a macron mark copied
+  from - (template). Check the mark position.`, `Copied from L (template)
+  mirrored left-right. Check the shape.`
+- Tests: `fillmiss` 20 (`test/fillmiss.test.js`).
 
 Build 42 also updates the end paragraph: `js/fillmiss.js` is `?v=2` and
 `js/app.js` `?v=46`, CSS `?v=37`. In `js/app.js`: `fmEdit(i)` adds the draft
@@ -888,6 +915,37 @@ Build 42 also updates the end paragraph: `js/fillmiss.js` is `?v=2` and
 `data-fm-edit` button (**Edit**) between **Accept** and **Reject** and the
 `#fm-list` click handler routes it. `#fm-sets` label text still comes from
 `FillMiss.coverage` (now six). Tests: `fillmiss` 17 (463 total).
+
+Build 43 adds no storage key of its own: `js/fillmiss.js` is `?v=3`,
+`js/app.js` `?v=47`, CSS `?v=38`. Module exports add `MARK_NAMES`,
+`DIRECTIONS`, `DEFAULT_GAP_PCT`, `DEFAULT_SCALE_PCT`, `templates`,
+`defaultTemplate`, `custom`; `draft(font, cp, opts)` and `plan(font, setIds,
+{ limit, gapPct, scalePct })` take the mark settings; every draft carries
+`base`. In `js/app.js`: `fillmiss` `{ drafts, added, preview, sets }`,
+`fillone` `{ draft, cp, exists, msg }`, `fmOpts` `{ gapPct, scalePct }`
+(saved in `fontcraft.ui.v1` as `fmGap`, `fmScale`); `fmSvg`,
+`fmThumb(d)` (one draft), `fmBig()` and `fmPreview(i)` fill `#fm-big`
+(`#fm-big-draft`, `#fm-big-base`, `#fm-big-cap1`, `#fm-big-cap2`,
+`#fm-big-note`); each row's thumbnail is a `[data-fm-prev]` button;
+`fmSyncOpts` and `fmOptsChanged(which)` wire `#fm-gap` / `#fm-gap-val` and
+`#fm-scale` / `#fm-scale-val` (a change calls `fmMake` again when
+`fillmiss.sets` is not empty); `fmMake` stores the sets and passes
+`gapPct` / `scalePct`; `fmFillSets` keeps the boxes of `fillmiss.sets`
+checked; drafts stay in the list on close and Edit (`fmEdit` splices its
+row out and the flash adds `N drafts stay in the list.`), `openFillmiss`
+reports kept drafts with `Kept N drafts from the last run.`; `fmSourceFont`
+now includes every project glyph with a code point. Make or redo a
+character: Edit menu `Make or redo a character…` (command `fillone`) and
+`#cell-menu` row `Make or redo this character…` (`[data-makechar]`, calls
+`openFillone(cp)`); `#fillone-dialog` (`#fo-char`, `#fo-template`,
+`#fo-mark`, `#fo-dir`, `#fo-preview`, `#fo-status`, `#fo-add`, `#fo-edit`,
+`#fo-close`); `foParse(text)`, `foGlyphFor(cp)`, `fmHasAnyOutline(cp)`
+(project outline, or the source outline when the project has no glyph for
+it), `foFillSelects()`, `foUpdate()`, `foPut()`, `foAdd(true|false)`
+(`Add and edit`), `foOpenGlyph(cp)`, `openFillone(cp)`. The button reads
+**Replace** when `fmHasAnyOutline(cp)`. CSS is `?v=38` (`.fm-opts`,
+`.fm-big*`, `.fo-*`, sticky `menu` in both dialogs). Tests: `fillmiss` 20
+(466 total).
 
 ## `js/phrase.js`
 

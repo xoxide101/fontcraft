@@ -1318,76 +1318,129 @@ Built in Builds 2–10 (marked ✓); the rest come in later builds.
       QuickLook, Pair and the Fonts dialog samples; the art layer is never
       part of a preview or an exported font.
 
-56. ✓ **Generate missing characters (Build 41, Build 42):**
+56. ✓ **Generate missing characters (Build 41, Build 42, Build 43):**
     - Edit › Generate missing… (`#fillmiss-dialog`, command `fillmiss`) makes
-      drafts of the missing characters of six sets: Latin-1 Supplement
+      drafts of the missing characters of twelve sets: Latin-1 Supplement
       (U+00A0–U+00FF, 96 characters), Latin Extended-A (U+0100–U+017F, 128),
       Latin Extended-B (U+0180–U+024F, 208), Latin Extended Additional
-      (U+1E00–U+1EFF, 256), Greek and Coptic (U+0370–U+03FF, 144) and
-      Cyrillic (U+0400–U+04FF, 256) — 1,088 characters (the last four sets are
-      Build 42). Nothing changes in the project until a draft is accepted or
-      edited.
+      (U+1E00–U+1EFF, 256), Latin Extended-C (U+2C60–U+2C7F, 32), Latin
+      Extended-D (U+A720–U+A7FF, 224), Latin Extended-E (U+AB30–U+AB6F, 64),
+      Latin Extended-F (U+10780–U+107BF, 64), Greek and Coptic (U+0370–U+03FF,
+      144), Greek Extended (U+1F00–U+1FFF, 256), Cyrillic (U+0400–U+04FF, 256)
+      and Cyrillic Supplement (U+0500–U+052F, 48) — 1,776 characters (the
+      sets from Latin Extended-B on are Build 42 and Build 43). Nothing
+      changes in the project until a draft is accepted or edited.
     - Rules, in order: dotless i (U+0131) is the outlines of i without the
       outline that holds its dot (when i has two outlines or more); an
       accented letter is built from its base letter (NFD) and the matching
-      mark — the font's own outline of a spacing mark when it has one
-      (      `´` U+00B4 or `΅` U+0384 for acute, ``` ` ``` U+0060 for grave, `^`, `~`,
-      `¨` and so on, `¸` U+00B8 for cedilla), else a simple drawn mark sized
-      from the base width and the stem width of l or I: 22 marks (grave,
+      marks — the font's own outline of a spacing mark when it has one
+      (`´` U+00B4 or `΅` U+0384 for acute, ``` ` ``` U+0060 for grave, `^`, `~`,
+      `¨` and so on, `¸` U+00B8 for cedilla, `᾿` U+1FBF for psili, `῾` U+1FFE
+      for dasia, `῀` U+1FC0 for perispomeni), else a simple drawn mark sized
+      from the base width and the stem width of l or I: 26 marks (grave,
       acute, circumflex, tilde, macron, breve, dot above, diaeresis, ring
       above, double acute, caron, cedilla, ogonek; Build 42 adds hook above,
       double grave, inverted breve, dot below, ring below, comma below,
-      macron below, low line and horn). A letter whose NFD form has two
-      marks (Build 42) takes both: above marks stack in NFD order (the second
-      over the first), a mark below (dot below, ring below, comma below,
-      cedilla, ogonek, macron below, low line) goes under the lowest point of
-      the base, and the horn sits at the right side near the top (82 % of the
-      base height), past the right edge. A single mark is centred over the
-      base and set 0.03 em above its top. The advance width is the base
-      letter's. A few letters are
-      copied from a similar letter: Ø and ø from O and o with a slash across
+      macron below, low line and horn; Build 43 adds psili, dasia,
+      perispomeni and iota subscript). A letter whose NFD form has two or
+      three marks (Build 42, Build 43) takes all of them: above marks stack
+      in NFD order (each one over the one before), a mark below (dot below,
+      ring below, comma below, cedilla, ogonek, macron below, low line, iota
+      subscript) goes under the lowest point of the base, and the horn sits
+      at the right side near the top (82 % of the base height), past the
+      right edge. A single mark is centred over the base and set 0.03 em
+      above its top (Mark gap sets the gap, 0–12 % of the em, 3 % at start);
+      Mark size (50–200 %, 100 % at start) scales the drawn marks. The
+      advance width is the base letter's. A few letters are copied from a
+      similar letter: Ø and ø from O and o with a slash across
       the letter, Æ and æ from A and a, Ð and đ from D and d, Ħ and ħ from H
       and h, Ł and ł from L and l, Œ and œ from O and o, Ŧ and ŧ from T and t.
     - Drafts are drawn from the project glyphs and from the untouched glyphs
       of an imported source font (read, not copied). A character the font
       lists without an outline counts as present and is not drafted.
-    - The dialog: the six sets in a grid of checkboxes with their missing
+    - The dialog: the twelve sets in a grid of checkboxes with their missing
       counts (the boxes start checked when the set has missing characters; an
-      empty set is off and disabled), **Make drafts**, and one row for each
-      draft: a small SVG
-      preview of the outline, the character, `U+XXXX · uniXXXX`, a note that
-      says how it was made (`Built from e and a drawn acute mark. Check the
-      mark position.`, `Built from e and the mark ´ (U+00B4) in this font.
-      Check the mark position.`, `Made from i by removing its dot.`, `Copied
-      from O, a similar letter. Check the shape.`, and for two marks `Built
-      from A and a drawn dot below mark and a drawn breve mark. Check the
-      mark positions.`, the marks in NFD order). Each row has **Accept**,
-      **Edit** and **Reject** (**Edit** is Build 42). At most 1,200 drafts at
-      a time (`MAX_DRAFTS`); the sets hold 1,088 characters in all, so no
-      draft is held back. Drafts stop at the free glyph slots
-      (`Model.LIMITS.glyphs` 4,096).
+      empty set is off and disabled), **Mark gap** (0–12 %, step 0.5) and
+      **Mark size** (50–200 %, step 5) sliders, **Make drafts**, a larger
+      preview, and one row for each draft: a thumbnail button with an SVG
+      preview of the outline (click it to show the draft at 124 px beside its
+      base letter in the larger preview, with the note), the character,
+      `U+XXXX · uniXXXX`, a note that says how it was made (`Built from e and
+      a drawn acute mark. Check the mark position.`, `Built from e and the
+      mark ´ (U+00B4) in this font. Check the mark position.`, `Made from i
+      by removing its dot.`, `Copied from O, a similar letter. Check the
+      shape.`, and for two or three marks `Built from A and a drawn dot below
+      mark and a drawn breve mark. Check the mark positions.`, the marks in
+      NFD order). Each row has **Accept**, **Edit** and **Reject** (**Edit**
+      is Build 42). At most 1,800 drafts at a time (`MAX_DRAFTS`); the sets
+      hold 1,776 characters in all, so no draft is held back. Drafts stop at
+      the free glyph slots (`Model.LIMITS.glyphs` 4,096). Mark gap and Mark
+      size are saved as `fmGap` and `fmScale` in `fontcraft.ui.v1`; a change
+      makes the drafts again for the sets of the last Make drafts.
     - **Accept** adds that glyph (`Model.addGlyph`, the outline copy and the
       advance width) in one Undo step and removes its row; **Edit** (Build
       42) adds the draft in one Undo step, closes the dialog, picks the new
       glyph and pans to it in the editor, and flashes `Added Ấ (U+1EA4) to
-      the font and opened it. Undo removes it.`; **Reject** removes the row;
-      **Accept all** adds every draft that fits in one Undo step;
-      **Reject all** drops the list; **Close** leaves the font as it is.
-      After accepts the status names the character or the count and says that
-      Undo removes it; closing the dialog flashes `Added N generated
-      characters to the font. Undo removes them.` A change of a set drops the
-      old drafts. The status tells when nothing is missing, when no rule
-      applies to the missing characters, or when the font is full.
+      the font and opened it. Undo removes it. 476 drafts stay in the list.`;
+      **Reject** removes the row; **Accept all** adds every draft that fits
+      in one Undo step; **Reject all** drops the list; **Close** leaves the
+      font as it is. Build 43 keeps the drafts that are left when the dialog
+      closes (Edit and Close), and the next opening of the dialog shows them
+      again with `Kept N drafts from the last run.` After accepts the status
+      names the character or the count and says that Undo removes it; closing
+      the dialog flashes `Added N generated characters to the font. Undo
+      removes them.` A change of a set drops the old drafts. The status tells
+      when nothing is missing, when no rule applies to the missing
+      characters, or when the font is full.
     - A draft has whole font units inside ±16384, at most 128 outlines and
       2048 nodes in an outline; outer outlines go clockwise and holes go
       counter-clockwise, as FontCraft expects; the glyph name follows
       `Model.glyphName` (`uni00E2`). No new storage key and no project
       format change: accepted drafts are ordinary project glyphs.
-    - Not in this build (Build 42): characters outside the six sets (Latin
-      Extended-C, D and E, Greek Extended, Cyrillic Supplement and so on),
-      letters with three or more marks, marks other than the 22 drawn marks
-      and the font marks matched to them, editing a draft before it is added,
-      and automatic fixing of a mark that sits too low or too high.
+    - Not in this build (Build 43): characters outside the twelve sets,
+      letters with more than three marks, marks other than the 26 drawn marks
+      and the font marks matched to them (accent marks of Latin letters still
+      come from the font's spacing marks or drawn, by name only), editing a
+      draft before it is added, and automatic fixing of a mark that sits too
+      low or too high.
+
+57. ✓ **Make or redo a character (Build 43):**
+    - Edit › Make or redo a character… (`#fillone-dialog`, command `fillone`),
+      or a right-click on a character cell in the grid › **Make or redo this
+      character…** (`#cell-menu`), builds one character — missing, or one
+      already in the font — from the letters of this font. The dialog has:
+      **Character** (a character or a code such as `U+1EA4`, `0x1EA4`,
+      `uni1EA4` or a 4–6 digit hex code; a right-click fills it with that
+      cell's character), **Template** (Auto: the base letter of the character
+      — the NFD base letter, i for dotless i, the similar letter — or any
+      letter of the font that has an outline), **Mark template** (Auto: the
+      font's own spacing mark when it has one, else a drawn mark; or a letter
+      whose outline is stretched into the box of each drawn mark, so the
+      marks follow its style), and **Direction** (As it is, Mirror
+      left-right, Mirror top-bottom, Turn 180°) applied to the base outline;
+      a mirror reverses each outline so outer shapes stay clockwise.
+    - A character with no marks in its NFD form is a copy of the template
+      letter, outline and advance width. A note names the source of each
+      part: `Built from E (template) and the mark ^ (U+005E) in this font and
+      a drawn acute mark. Check the mark positions.`, `Built from A and a
+      drawn dot below mark and a drawn breve mark. Check the mark
+      positions.`, `Built from A and a macron mark copied from - (template).
+      Check the mark position.`, `Copied from L (template) mirrored
+      left-right. Check the shape.`
+    - The preview shows the draft and the template letter side by side (124
+      px boxes) with the note. Nothing changes in the font until **Add** or
+      **Replace**: Add adds the glyph when the font cannot draw the character,
+      Replace (the same button, renamed) swaps the outline and advance width
+      of a character the font can draw — an outline in the project or, for a
+      project glyph with no outline, an outline in the imported source font;
+      either way one Undo step (`Undo brings the old outline back.`). **Add
+      and edit** does the same, closes the dialog and opens the glyph in the
+      editor. The mark gap and mark size come from the Generate missing
+      dialog settings. Without a base letter and without a template, the
+      status asks for a Template character.
+    - Not in this build: a preview of the draft inside the character grid,
+      turning the template by 90°, choosing several template letters to
+      blend, and a list of earlier versions of a glyph beyond Undo.
 
 ## 6. Export
 
