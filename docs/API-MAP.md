@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 24, 2026 (Build 34).
+Last update: December 25, 2026 (Build 38).
 
 FontCraft keeps the font project in one plain object and loads its scripts as
 classic UMD-style files: in the browser each sets a `window.FontCraft*`
@@ -18,6 +18,9 @@ global; in Node `require('./js/…')` returns the same API.
 | `js/card.js` | `window.FontCraftCard` | `require('./js/card.js')` |
 | `js/effects.js` | `window.FontCraftEffects` | `require('./js/effects.js')` |
 | `js/myfonts.js` | `window.FontCraftMyFonts` | `require('./js/myfonts.js')` |
+| `js/pdf.js` | `window.FontCraftPDF` | `require('./js/pdf.js')` |
+| `js/sheets.js` | `window.FontCraftSheets` | `require('./js/sheets.js')` |
+| `js/glyphsvg.js` | `window.FontCraftGlyphSVG` | `require('./js/glyphsvg.js')` |
 | `js/trace.js` | `window.FontCraftTrace` | `require('./js/trace.js')` |
 | `js/vendor/craft-polyclip.js` | `window.polygonClipping` | `require('./js/vendor/craft-polyclip.js')` |
 | `js/craft-fonts.js` | `window.FontCraftCatalog` | `require('./js/craft-fonts.js')` |
@@ -83,7 +86,7 @@ classify, scripts, backup, preflight, sourcecopy, fontinfo, cmfind, organize, co
 | `rectangleContour(x0, y0, x1, y1)` | node[] | Closed rectangle, 4 on-curve nodes, clockwise (y up), clamped |
 | `ellipseContour(cx, cy, rx, ry)` | node[] | Closed ellipse: 4 on-curve points + 4 off-curve controls, clockwise |
 | `glyphBounds(glyph)` | `{ xMin, yMin, xMax, yMax }` or `null` | Box around all contour nodes (the art layer is ignored) |
-| `cleanArt(raw)` | art or `null` | Build 31: the art layer `{ name, visible, line, strokes }`; `name` ≤ 40 chars (default `Art`), `visible` default true, `line` `'shape'` or `'follow'`, at most 128 strokes × 2048 points `{ x, y }` clamped to ±16384; `null` when it has no stroke. Build 32: a stroke keeps `fill: true` (only when true); `style: 'brush'` adds `brush`; Build 34: `style: 'card'` adds `card` |
+| `cleanArt(raw)` | art or `null` | Build 31: the art layer `{ name, visible, line, strokes }`; `name` ≤ 40 chars (default `Art`), `visible` default true, `line` `'shape'` or `'follow'`, at most 128 strokes × 2048 points `{ x, y }` clamped to ±16384; `null` when it has no stroke. Build 32: a stroke keeps `fill: true` (only when true); `style: 'brush'` adds `brush`; Build 34: `style: 'card'` adds `card`; Build 38: an optional `color` (`#rrggbb`, lower case) is kept for the art layer, any other value is dropped |
 | `cleanBrush(raw)` | `{ nib, width, thin, flare, curl }` | Build 32: brush settings: `nib` 0…180, `width` 10…400 (whole numbers), `thin` 0…0.8 rounded to 2 places; defaults 30 / 70 / 0.2. Build 33: `flare` and `curl` 0…100 (whole percents), defaults 0 / 0 |
 | `cleanCard(raw)` | `{ pad, radius, border, pattern }` | Build 34: card settings: `pad` 0…300, `radius` 0…240, `border` 0…80 (whole numbers; defaults 80 / 60 / 24), `pattern` `'none'`, `'stripes'`, `'dots'` or `'checks'` (default `'stripes'`) |
 | `cleanFont(raw)` | font or `null` | Check and clamp a project; keeps a native `unitsPerEm`, clamps metrics to `min(32767, upm × 2)`, validates `designer`, `licence`, `source`, and each glyph's art layer |
@@ -731,6 +734,82 @@ Node, so the database calls reject with `no local database`).
 - `list()` → `Promise<record[]>`; `get(key)` → `Promise<record|null>`;
   `put(rec)` → `Promise<record>`; `remove(key)` → `Promise<void>`. IndexedDB
   store `fonts` with keyPath `key`.
+
+## `js/pdf.js`
+
+Preview PDF writer (Build 38). Browser global `window.FontCraftPDF`; Node
+`require('./js/pdf.js')`. No DOM.
+
+- `build(pages, meta)` → `Uint8Array`: a PDF 1.4 file. `pages` is
+  `[{ jpeg, width, height, dpi }]` (at least one page with non-empty JPEG
+  bytes and positive width and height; other entries are skipped). Each page
+  holds one JPEG image XObject (`/DCTDecode`, `/DeviceRGB`, 8 bits) drawn
+  over the whole page (`q w 0 0 h 0 0 cm /Im0 Do Q`); `/MediaBox [0 0 w h]`
+  with `w = width × 72 / dpi`. Objects: 1 Catalog, 2 Pages, 3 Info, then 3
+  per page (Page, contents, image). Info: `/Producer (FontCraft PDF writer)`,
+  `/Creator`, `/Title`, `/Author`, `/Subject` (ASCII, escaped) and
+  `/CreationDate` from `meta.date` or now. The xref table has 10-digit
+  offsets, `trailer`, `startxref`, `%%EOF`. Throws when there is no page.
+- `pageSize(width, height, dpi)` → `{ w, h }` in points (2 decimals;
+  `612 × 792` for a Letter page at any DPI; 72 DPI when dpi is missing or
+  bad; `612 × 792` for bad width or height). `cleanText(value, max)` →
+  ASCII-only text with backslash, `(` and `)` escaped.
+
+## `js/sheets.js`
+
+Preview page layout for any font (Build 38). Browser global
+`window.FontCraftSheets`; Node `require('./js/sheets.js')`. Pure.
+
+Constants: `MIN_SIZE` 4, `MAX_SIZE` 255, `SIZES` `[4, 5, 6, 8, 10, 12, 16,
+24, 36, 48, 72, 96, 120, 144, 180, 216, 255]`, `MAX_SIZES` 40, `DPIS`
+`[72, 96, 150, 300, 600]`, `MIN_DPI` 36, `MAX_DPI` 1200, `DEFAULT_DPI` 150,
+`MIN_RES` 4, `MAX_RES` 255, `DEFAULT_RES` 96, `SAMPLE` `'Handgloves 0123'`,
+`PAGE_PT` `{ w: 612, h: 792 }` (US Letter), `MARGIN` 36, `HEADER` 30,
+`MAP_COLS` 8, `MAP_ROWS` 8, `MAX_MAP_PAGES` 8.
+
+- `clampInt(value, min, max, fallback)`; `cleanSizes(input)`: a string or an
+  array → whole points clamped to 4..255, sorted, without repeats, at most
+  40; empty or bad input → `SIZES`. `cleanDpi`, `cleanRes`, `cleanSample`
+  (single spaces, ≤ 80 chars, fallback `SAMPLE`).
+- `workSize(width, height, pct, max)` → `{ width, height, k }` or null:
+  picture size before tracing; `pct` 1..255 % gives `k = min(pct/100,
+  max/longSide)`, so small pictures enlarge and the long side stops at
+  `max`; without `pct`, `k = min(1, max/longSide)` (shrink only).
+- `pagePx(dpi)` → `{ w, h }` pixels of one Letter page at dpi; `labelOf(size)`
+  → `'12 pt'`; `rowHeight(size)`; `mapCell(col, row)`; `mapLabel(cp)` →
+  `'U+0041'`.
+- `plan({ family, style, sample, sizes, dpi, res, cps, include })` → `{ family,
+  style, title, sample, sizes, dpi, res, pages, mapTotal, mapShown }`. Pages
+  are in points from the page top-left corner: `{ kind: 'sizes', rows:
+  [{ size, top, height, baseline, labelY, text }] }` (header 30 + margin 36,
+  rows break to a new page before they pass the bottom margin) and `{ kind:
+  'map', cells: [{ cp, ch, col, row, x, y, w, h, cx, base, labelY, glyphSize,
+  labelSize }] }` (64 per page, sorted cps, at most 8 pages; the glyph
+  baseline sits 24 pt above the cell bottom). Every page gets `number`,
+  `count` and `title`. `include.sizes` / `include.map` false leave those
+  pages out. `summary(plan, glyphs, upm)` → the one-line settings summary.
+
+## `js/glyphsvg.js`
+
+One letter as an SVG file (Build 38). Browser global
+`window.FontCraftGlyphSVG`; Node `require('./js/glyphsvg.js')`. Pure.
+
+- `INK` `'#111111'`, `ART` `'#2f6fed'`; `cleanColor(value, fallback)` →
+  `'#rrggbb'` (accepts `#rgb` / `#rrggbb`, lower case) or the fallback.
+- `bounds(contours)` → `{ xMin, yMin, xMax, yMax }` in font units or null.
+- `pathData(contours, dx, dy)` → SVG path text (TrueType nodes: L for
+  on-curve points, Q for control points, implied on-curve midpoints, Z per
+  contour; y is flipped, dx/dy shift in SVG space).
+- `artParts(art, dx, dy)` → `{ fills, lines, paths }` from `glyphArt()`
+  strokes (`fill: true` closed paths fill; the rest stroke).
+- `svg({ contours, art, color, artColor, paper, padding, title })` → SVG
+  document text (`''` when there is nothing to draw): viewBox around the
+  outlines plus art bounds plus padding (default 40), width/height
+  attributes, optional `<title>`, optional paper `<rect>`, `<g id="art">`
+  with fills and strokes in `artColor`, `<g id="outlines">` with one
+  `<path>` in `color`.
+- `letterName(cp)` → `'A.svg'` for `A-Z a-z 0-9`, else `'U+XXXX.svg'`;
+  `'letter.svg'` without a code point.
 
 ## `js/unicode.js`
 
@@ -1755,3 +1834,29 @@ tip `#ribbon-tip`; moves the button `title` to `data-tip-title` while the
 tip shows and sets `aria-describedby`), the wheel scroll of `.ribbon`, and
 `paletteDisabled` reads `currentGlyph()` so `need: 'outline'` commands are
 enabled for source glyphs.
+
+Build 38 adds no storage key and no change to the project format:
+`js/pdf.js` (`?v=1`), `js/sheets.js` (`?v=1`) and `js/glyphsvg.js` (`?v=1`)
+are the 49th, 50th and 51st scripts, loaded after `js/myfonts.js` and before
+`js/app.js` (`?v=41`, 51 classic scripts); `js/model.js` is `?v=9`
+(`cleanArt` keeps optional `color`), `js/trace.js` is `?v=6` (`PRESETS` gains
+`ornate-initials`: Ornate Initials, 7 presets), the CSS is `?v=33`.
+`index.html` adds `#previews-dialog` (font picker `#pf-font`, sample
+`#pf-sample`, sizes `#pf-sizes`, DPI `#pf-dpi` and `#pf-dpi-custom`,
+resolution `#pf-res`, page checks `#pf-page-sizes` and `#pf-page-map`,
+proof `#pf-proof`, view scale `#pf-scale`, status `#pf-status`, archive
+checks `#pf-inc-ttf/woff/woff2/png/pdf/docs`, buttons `#pf-png`, `#pf-pdf`,
+`#pf-zip`, `#pf-close`), the Layers panel art colour row (`#layer-color-row`,
+`#layer-color`, `#layer-color-theme`) and Image to font fields `#imgfont-res`
+(1–255 %, default 100), `#imgfont-svg`, `#imgfont-color`. `js/app.js`:
+`Sheets`, `PDF`, `GlyphSVG`; previews and archive (`pf`, `pfFillFonts`,
+`pfLoadLane`, `pfUpdateSummary`, `pfDrawProof`, `pfControlsChanged`,
+`pfSizesCommitted`, `pfDpiCommitted`, `pfPlan`, `pfDpi`, `pfRes`, `pfSlug`,
+`pfCacheKey`, `pfPages`, `pfExportPng`, `pfExportPdf`, `pfExportZip`,
+`pfLicenceText`, `pfReadmeText`, `pfFontsCss`, `pfButtons`, `openPreviews`),
+File menu items `previews` and `export-svg` (`exportGlyphSVG`),
+`artTintChanged`, `artTintTheme`, `drawArtFills(ctx, map, paths, col, colour)`
+and the art stroke tint in `drawGlyphCanvas`, `pictureCanvas(file, max,
+scalePct)` via `Sheets.workSize`, and `convertImages` resolution/SVG options
+(`<slug>-letters-svg.zip`). Tests: `pdf` 5, `sheets` 9, `glyphsvg` 6,
+`model` 28, `trace` 7.

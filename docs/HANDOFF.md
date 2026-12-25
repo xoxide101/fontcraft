@@ -32,13 +32,13 @@ GitHub Pages serves the same folder that holds the code. There is no build
 output and no second copy to keep in step. A push to `main` changes the live
 site. `index.html` must stay at the repo root for Pages to find it.
 
-## State of the work (Build 37)
+## State of the work (Build 38)
 
-- `build.json`: app `fontcraft`, version 1, revision 38, build 37. The bottom
-  bar reads `Build <build>` (37); the badge reads `v1 · Build 37`. `#build-rev`
-  has a static fallback (` · Build 37`), so the build number also shows on
+- `build.json`: app `fontcraft`, version 1, revision 39, build 38. The bottom
+  bar reads `Build <build>` (38); the badge reads `v1 · Build 38`. `#build-rev`
+  has a static fallback (` · Build 38`), so the build number also shows on
   `file://`; both numbers are the build number.
-- Tests: 415, all pass (`npm test` in this folder): `model` 27, `sfnt` 7,
+- Tests: 436, all pass (`npm test` in this folder): `model` 28, `sfnt` 7,
   `ttf` 14, `vector` 8, `curve` 15, `trace` 7, `woff` 9, `spacing` 12,
   `zip` 7, `starter` 5, `send` 6, `fontlib` 20, `clean` 23, `snap` 7,
   `langs` 5, `palette` 5, `specimen` 6, `style` 5, `classify` 8, `scripts` 8,
@@ -46,15 +46,15 @@ site. `index.html` must stay at the repo root for Pages to find it.
   `organize` 9, `compare` 12, `category` 9, `collection` 7, `features` 4,
   `pairing` 9, `appfont` 10, `quicklook` 11, `ufo` 11, `builtin` 6, `myfonts` 7, `view` 8,
   `unicode` 14, `imgfont` 7, `stroke` 18, `brush` 9, `card` 6, `effects` 9,
-  `icons` 4, `pointmenu` 7.
+  `icons` 4, `pointmenu` 7, `pdf` 5, `sheets` 9, `glyphsvg` 6.
 - No build step, no backend, no API keys. Static HTML, CSS and classic JS.
   `AGENTS.md` at the repo root tells coding agents the layout, rules and ship
   steps.
 - The page still opens offline by double-click on `index.html` (classic
   scripts, no ES modules; no network calls on load). The first download of a
   Craft Fonts entry and the **Library…** dialog need a network link.
-- Module `?v=` marks: `js/app.js` at `?v=40`; `js/myfonts.js` at `?v=1`; `js/effects.js`, `js/icons.js` at `?v=2`; `js/pointmenu.js` at `?v=1`; `js/stroke.js` at `?v=31`; `js/brush.js` at `?v=2`; `js/card.js` at `?v=1`;
-  `css/fontcraft.css` at `?v=32`; `js/unicode.js`, `js/imgfont.js` at `?v=24`; `js/builtin.js` at `?v=24`;
+- Module `?v=` marks: `js/app.js` at `?v=41`; `js/pdf.js`, `js/sheets.js`, `js/glyphsvg.js`, `js/myfonts.js` at `?v=1`; `js/effects.js`, `js/icons.js` at `?v=2`; `js/pointmenu.js` at `?v=1`; `js/stroke.js` at `?v=31`; `js/brush.js` at `?v=2`; `js/card.js` at `?v=1`;
+  `css/fontcraft.css` at `?v=33`; `js/unicode.js`, `js/imgfont.js` at `?v=24`; `js/builtin.js` at `?v=24`;
   `js/quicklook.js` at `?v=23`; `js/ufo.js`, `js/zip.js` at
   `?v=22`; `js/appfont.js` at `?v=20`; `js/compare.js`, `js/pairing.js` at
   `?v=19`; `js/category.js`, `js/collection.js` at `?v=18`; `js/fontinfo.js`,
@@ -64,9 +64,9 @@ site. `index.html` must stay at the repo root for Pages to find it.
   `js/specimen.js`, `js/style.js` at `?v=12`; `js/snap.js`, `js/langs.js` at
   `?v=11`; `js/clean.js` at `?v=10`; `js/fontlib.js` at `?v=9`; `js/ttf.js`,
   `js/woff.js`, `js/spacing.js`, `js/vendor/brotli-encode.js` at `?v=8`;
-  `js/starter.js`, `js/send.js` at `?v=7`; `js/vector.js`, `js/trace.js`,
-  `js/sfnt.js`, `js/view.js` at `?v=5`; `js/model.js` at `?v=8`; the rest at
-  `?v=3`. 48 classic scripts.
+  `js/starter.js`, `js/send.js` at `?v=7`; `js/vector.js`, `js/sfnt.js`,
+  `js/view.js` at `?v=5`; `js/trace.js` at `?v=6`; `js/model.js` at `?v=9`; the
+  rest at `?v=3`. 51 classic scripts.
 - Build 37 check (Vegan Style built-in font, My fonts shelf, glyph-fit view
   box; 415 tests pass = 406 + `myfonts` 7 + `builtin` 2 more): `npm test` 415
   pass, 0 fail. `test/builtin.test.js` 6: five fonts (four Hack styles and
@@ -132,6 +132,98 @@ site. `index.html` must stay at the repo root for Pages to find it.
   Spacing strip for unedited imported glyphs (existing behavior, not changed);
   the live check ran in the VM browser that holds the Riviera project, not on
   another device.
+- Build 38 check (font previews and archive, SVG letters, art colour, Image
+  to font resolution; 436 tests pass = 415 + `pdf` 5 + `sheets` 9 +
+  `glyphsvg` 6 + one more `model` art-colour test): `npm test` 436 pass, 0
+  fail. `test/pdf.test.js` 5: page sizes at 72..600 DPI, ASCII and escape
+  rule, one-page structure (MediaBox, DCTDecode, stored JPEG bytes, xref
+  offsets), three pages and object count, empty or bad pages refused or
+  skipped. `test/sheets.test.js` 9: size list clamp/sort/dedupe/fallback,
+  DPI and resolution clamps, sample text, Letter pixels at each DPI,
+  `workSize` at 1 % and 4 % up to 255 % and the 2048 px cap, default plan
+  (17 sizes, every row inside the margins, largest 255 pt, map page),
+  include flags, 64-cell map pages and the 8-page cap, row height and
+  summary. `test/glyphsvg.test.js` 6: colours, bounds and y-flip,
+  quadratic Q and implied on-curve points, SVG viewBox/paper/outline and
+  art colours, art layer kept apart from outlines, letter file names.
+  `test/trace.test.js`: seven presets and Ornate Initials settings;
+  `test/model.test.js`: art colour kept (#b03a2e lower case), bad colour
+  dropped. `node --check` OK on `js/pdf.js`, `js/sheets.js`,
+  `js/glyphsvg.js`, `js/model.js`, `js/trace.js`, `js/app.js`.
+  Dev preview host (`?b38=1..3`): File menu has `Previews & archive…` and
+  `Export letter as SVG…`; previews dialog lists the project and five
+  default fonts; project proof 772 × 120 px at 96 px/em, builtin Vegan
+  `283 glyphs · 1000 units per em · 17 sizes (4–255 pt) · 150 DPI · preview
+  96 px/em · 8 pages`; resolution 4 px/em → 46 × 8 px proof shown at 11.09×
+  (pixelated), 255 px/em → 2,696 × 318 px shown at 0.19×, fixed 2× scale
+  5,392 × 636 px; sizes `4, 12, 36, 72, 255` at 150 DPI. Exports from Vegan
+  at 150 DPI: PDF 6 pages 1,436,758 bytes (checked in Node: 6 pages,
+  612 × 792 pt MediaBox, 6 DCTDecode images, valid xref); PNG pages ZIP 6
+  files 1,702,771 bytes (1275 × 1650 PNG each); archive ZIP 3,425,949 bytes
+  with 13 files in `vegan-style-personal-use-regular/` (TTF 196,432 bytes
+  sha256 `2085c78f…` the intact builtin, WOFF `wOFF`, WOFF2 `wOF2`, 6 PNG,
+  PDF, fonts.css, README.txt, LICENCE.txt `Personal use only`); preview
+  page PNGs viewed (size sheet page 1, character map page 6; map label
+  moved clear of descenders). Custom DPI 300 with sizes `4, 255` and map
+  off → one PNG page, 280,214 bytes in ZIP. Archive options: TTF + docs
+  only → 4 files, 8,938 bytes; all off → `Pick at least one item for the
+  archive.` Image to font (dev project): `Q.svg` (hand-drawn ornate
+  600 × 800 initial) with Ornate Initials preset, resolution 255 %, SVG
+  on, colour `#b03a2e` → `Made 1 glyph from pictures (Ornate Initials
+  preset): 1 new. Saved 1 SVG letter (#b03a2e) in
+  vegan-style-personal-use-regular-letters-svg.zip: 20,901 bytes.`;
+  Q = `6 shapes · 2703 points`, SVG ZIP `Q.svg` (one outline path,
+  6 subpaths, 782 Q, 1136 L, fill `#b03a2e`, well-formed XML, viewBox
+  `75 -652 472 644`); `R.svg` at 4 % with Default preset → `Made 1 glyph
+  from pictures (Default preset): 1 new.`, R = `1 shape · 36 points`
+  (under 5 works). Art layer on Q: Apply line → `Art · Follow line ·
+  8 strokes`, Art colour row shown, swatch `#2f6fed`; set `#b03a2e` →
+  swatch and canvas art strokes in #b03a2e, outlines still `6 shapes ·
+  2703 points`; Theme colour → swatch `#2f6fed`; Export letter as SVG →
+  `Saved Q.svg (22,504 bytes): 6 outlines and the art layer in #b03a2e.`;
+  the file has 8 stroke paths `#b03a2e`, one outline path
+  `fill="#111111"`, XML valid. Screenshots viewed (`b38-pf-dialog`,
+  `b38-Q-canvas`, `b38-art-colour2`, `b38-live-pf`, `b38-live-restored`).
+  Live (`https://xoxide101.github.io/fontcraft/index.html?b38=1`, signed-in
+  VM browser with the Riviera project): `Riviera — FontCraft`, badge ` · Build
+  38`, bottom `Build 38`, about `FontCraft v1 · Build 38`, 51 classic
+  scripts, 0 modules, 0 page errors, loaded ui sha256 `1d598311…`. Previews
+  dialog lists `Riviera · Regular · this project` and the five default
+  fonts; Vegan builtin preview `283 glyphs · 1000 units per em · 17 sizes
+  (4–255 pt) · 150 DPI · preview 96 px/em · 8 pages`; 4 px/em → 46 × 8 px
+  shown at 12×; 255 px/em → 2,696 × 318 px shown at 0.32×; sizes `12, 72,
+  255`, map off → PDF `1 page at 150 DPI (137,196 bytes)`, archive `8 files
+  (TTF/OTF, WOFF, WOFF2, PNG pages, PDF, README, fonts.css, licence) at 150
+  DPI, 619,314 bytes`, PNG `1 PNG page … 196,421 bytes`. Image to font
+  dialog opened on live: 8 presets with Ornate Initials, resolution 1..255
+  (100), SVG box and colour `#111111`; closed without a conversion. Project
+  and ui did not change. Restored/verified: all 11 localStorage keys equal
+  the backup (no drift), project 26,831 chars sha256 `6b31fd70…`, ui 382
+  chars sha256 `1d598311…`, picked 😁 U+1F601 (`1 shape · 32 points`), IDB
+  `fontcraft/sources` 0 keys, `fontcraft.myfonts` 0 records; back on the
+  live app `Riviera — FontCraft`, Build 38, picked 😁, 51 scripts, 0 errors.
+  Live hashes: `index.html` `bda58092…`, `js/app.js` `6d08b769…`,
+  `js/pdf.js` `baf578fe…`, `js/sheets.js` `7ad29a93…`, `js/glyphsvg.js`
+  `8742e702…`, `js/model.js` `2447a1a1…`, `js/trace.js` `05adb828…`,
+  `css/fontcraft.css` `f9b6b05f…`, `build.json` `816c6514…`; all match the
+  workspace. Live `build.json` revision 39, build 38.
+  Docs hashes (live after the docs commit, matched): `VERSION` `2ebf0492e56b`,
+  `README.md` `a0c7d1e89714`, `AGENTS.md` `cdc6566f8469`, `docs/SPEC.md`
+  `f37a17b984e8`, `docs/API-MAP.md` `6919cb270220`.
+  Not checked: Image to font on the live site with a real file (only the
+  dialog fields were read there; the conversion, SVG ZIP and art colour
+  were run on the dev preview host); My fonts, source and backup lanes in
+  the previews dialog (none of those exist on the live origin; the picker is
+  `fontLanes(true)` and `laneBytes` for every kind, exercised for QuickLook
+  in Build 37); the archive and PDF files from the live 12/72/255 run were
+  not opened in Node (the browser status lines and the full 150 DPI files
+  from the dev run were checked); 600 DPI export in the browser (150 and
+  custom 300 DPI were run; pixel sizes are covered by the `pagePx` tests);
+  a 255 pt row wider than the page clips at the page edge with long sample
+  text (by design); SVG files opened in a third-party app (XML, path and
+  colour content were checked); double-click `file://` was not re-run in
+  this VM (classic scripts only, 0 modules, no network on load, checked by
+  grep and script count).
 - Build 36 check (condensed icon ribbon, hover tips and GeoCraft distort
   effects; 406 tests pass = 397 + `effects` 9): `npm test` 406 pass, 0 fail.
   `test/effects.test.js` 9 new tests: every effect fills its defaults and
@@ -2692,6 +2784,9 @@ saved in the project file.
     js/stroke.js            center stroke line of a glyph (Build 27; pen strokes Build 28; lines trimmed where they meet Build 29; follow line Build 30): raster fill, Zhang-Suen thinning, spur prune, chain graph, crossing test for bridges, junction pairing, corners, cusp merge, follow-line direction, writing order, RDP + Chaikin, stats
     js/builtin.js           built-in default fonts catalogue and loader; data in js/builtin/hack-*.js and js/builtin/vegan-style.js (base64 TrueType, loaded on demand); build 37 adds sourceOf, licenceOf, sourceText; Vegan terms in js/builtin/licenses/vegan-style-terms.txt
     js/myfonts.js           My fonts (Build 37): rules for the user's own font files and the IndexedDB layer of fontcraft.myfonts (records keep the whole sfnt bytes; vector, never a picture)
+    js/pdf.js               preview PDF writer (Build 38): multi-page PDF 1.4, one JPEG DCTDecode picture per page at pixels x 72 / dpi
+    js/sheets.js            preview page layout for any font (Build 38): sizes 4-255 pt, DPI, resolution, workSize, plan, summary
+    js/glyphsvg.js          one letter as an SVG file (Build 38): vector M/L/Q/Z outlines, art layer colour, viewBox, letterName
     js/unicode.js           Unicode code points, codes, ranges and the block list for Add characters (Build 24)
     js/imgfont.js           picture file names to characters, plans and sheet cells for Image to font (Build 24)
     js/trace.js             Image Trace: mask, denoise, edge loops, presets, trace
@@ -2863,8 +2958,8 @@ stroke cache (`strokeCache`, `strokeVersion`) stay in memory.
     cd apps/fontcraft
     open index.html                  # double-click works offline
     python3 -m http.server 8000      # or open http://localhost:8000/
-    for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/builtin.js js/unicode.js js/imgfont.js js/fontlib.js js/clean.js js/snap.js js/langs.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/category.js js/collection.js js/compare.js js/pairing.js js/appfont.js js/quicklook.js js/ufo.js js/stroke.js js/brush.js js/card.js js/effects.js js/icons.js js/pointmenu.js js/myfonts.js js/app.js; do node --check "$f"; done
-    npm test                         # node --test: 406 tests
+    for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/builtin.js js/unicode.js js/imgfont.js js/fontlib.js js/clean.js js/snap.js js/langs.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/category.js js/collection.js js/compare.js js/pairing.js js/appfont.js js/quicklook.js js/ufo.js js/stroke.js js/brush.js js/card.js js/effects.js js/icons.js js/pointmenu.js js/myfonts.js js/pdf.js js/sheets.js js/glyphsvg.js js/app.js; do node --check "$f"; done
+    npm test                         # node --test: 436 tests
 
 Optional external check of an exported file (fontTools):
 
@@ -2979,6 +3074,7 @@ root git is a different repo: never stage or commit FontCraft there.
 
 | 37 | `8e5e7d2` | Vegan Style built-in font, My fonts shelf and glyph-fit view box: new `js/myfonts.js` (`?v=1`, `FontCraftMyFonts`, 48th script — rules for file names, records, labels, meta, clean, sort, `makeRecord`; IndexedDB `fontcraft.myfonts` / `fonts` list, get, put, remove; Node rejects with `no local database`); new `js/builtin/vegan-style.js` (base64 of the intact 196,432-byte TTF, sha256 `2085c78f…`) and `js/builtin/licenses/vegan-style-terms.txt` (verbatim terms); `js/builtin.js` (`?v=24`) adds `vegan-style` (Vegan Style Personal Use Regular, Billy Argel Fonts, Personal use only) and `sourceOf`, `licenceOf`, `sourceText`; `js/quicklook.js` (`?v=23`) `KINDS.myfont`; `index.html` (`#defaults-dialog` now titled Fonts with Default fonts and My fonts, `#myfonts-add`, `#myfonts-file`, `#myfonts-status`, `#myfonts-list`, `#start-myfonts`, `js/myfonts.js?v=1`, `js/app.js?v=40`, CSS `?v=32`, static Build 37 ×3); `js/app.js` (`?v=40`) `glyphBox` / `fitBox` (the view box grows for glyphs past the font box, used by `drawGlyphCanvas`), `fontRow`, `showSampleFont`, `tryInQuickLook`, `refreshMyShelf`, `renderMyFonts`, `addMyFontFiles`, `loadMyFont`, `removeMyFont`, `setReference` with `myfont:<key>`, `openDefaults(section)`, File › My fonts…, lane kind `myfont`, `loadSaved` myfont refs; tests `builtin` 6, `myfonts` 7, `quicklook` KINDS (415 total); `build.json` revision 38, build 37. `ui.ref` may hold `myfont:<key>`; no project format change. |
 | docs | `ca378c0` | Build 37 row, the Build 37 checks (Node tests, dev preview host, live check with the Riviera restore) and the docs for the Vegan Style built-in font, the My fonts shelf and the glyph-fit view box |
+| 38 | `c4e273d` | Font previews and clean archives for every font, SVG letters, art colour and Image to font resolution: #previews-dialog (previews command) for project, source, backups, default fonts and My fonts with sample text, sizes 4–255 pt, DPI presets or custom 36–1200, size sheet and character map pages and a live resolution proof 4–255 px/em; new js/sheets.js (FontCraftSheets, 49th script), js/pdf.js (FontCraftPDF, 50th script), js/glyphsvg.js (FontCraftGlyphSVG, 51st script); PNG pages ZIP, PDF preview and clean archive ZIP with options TTF/OTF, WOFF, WOFF2, PNG pages, PDF preview, README.txt + fonts.css + LICENCE.txt; Image to font Resolution (%) 1–255, Ornate Initials preset and Save an SVG for each letter (ZIP, colour); art layer colour (glyph.art.color, Layers panel Art colour + Theme colour) and File › Export letter as SVG…; js/model.js `?v=9`, js/trace.js `?v=6`, js/app.js `?v=41`, CSS `?v=33`, 51 classic scripts; tests `pdf` 5, `sheets` 9, `glyphsvg` 6, `model` 28, `trace` 7 (436 total); build.json revision 39, build 38; no new storage key |
 
 ## Docs index
 

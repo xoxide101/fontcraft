@@ -1208,6 +1208,50 @@ Built in Builds 2–10 (marked ✓); the rest come in later builds.
       font box leave the view unchanged. No new localStorage key and no
       change to the project format.
 
+53. ✓ **Font previews, clean archives, SVG letters and art-layer colour (Build 38):**
+    - Previews for every font FontCraft lists: File › Previews & archive…
+      (`#previews-dialog`, command `previews`) picks the project, source
+      font, a backup, a default font or a My font with `fontLanes(true)`;
+      `laneBytes(lane)` gives the bytes, code points, metrics and upm.
+    - Settings: sample text (≤ 80 chars), sizes 4–255 pt (17 standard
+      sizes by default; up to 40; out-of-range values clamp; empty or bad
+      lists give the defaults), DPI 72/96/150/300/600 or custom 36–1200,
+      size sheet pages and character map pages (64 per page, at most 8
+      pages / 512 characters). The page is US Letter (612 × 792 pt);
+      pixels = points × dpi / 72.
+    - Resolution proof: the sample text drawn at 4–255 px/em as real
+      pixels. Fit enlarges small proofs (up to 12×, pixels shown) and fits
+      large ones; view scale Fit / 1× / 2× / 4× / 8×; a note gives the
+      proof pixels and the scale.
+    - Exports: PNG pages (ZIP of `<slug>-preview-NN.png`), a PDF preview
+      (`<slug>-preview.pdf`: multi-page PDF 1.4, each page a JPEG at
+      pixels × 72 / dpi, so 300 DPI is a 612 × 792 pt Letter page), and a
+      clean archive ZIP `<slug>-archive.zip` with `<slug>/` and options:
+      TTF/OTF, WOFF, WOFF2, PNG pages, PDF preview, README.txt + fonts.css
+      + LICENCE.txt (the default font's own source and licence line, or
+      the project/My font note). Left-out items are named in the status
+      line. Nothing changes in the project or the font.
+    - Image to font: Resolution (%) 1–255 (`#imgfont-res`; 100 = own
+      pixels, small pictures enlarge up to 255 % before tracing, long side
+      capped at 2048 px, values under 5 still work; `Sheets.workSize`);
+      trace preset Ornate Initials (threshold 150, paths 88, corners 35,
+      noise 2, no snap); Save an SVG file for each letter (`#imgfont-svg`)
+      in a ZIP (`<slug>-letters-svg.zip`) with a chosen SVG letter colour.
+    - SVG: File › Export letter as SVG… (command `export-svg`) saves the
+      picked letter as `A.svg` / `U+XXXX.svg`: vector M/L/Q/Z outlines in
+      `#111111`, optional paper rect, the art layer (fills and strokes) in
+      its colour or `#2f6fed`, viewBox with 40 units padding. TrueType
+      quadratic curves stay Q; y is flipped.
+    - Art layer colour: `glyph.art.color` (`#rrggbb`, optional; `cleanArt`
+      keeps it, bad values drop). The Layers panel shows Art colour and
+      Theme colour when the letter has an art layer; the canvas draws the
+      art layer in its colour, else the theme accent. One Undo step per
+      change. The outlines and font export never read the colour.
+    - The art layer is never exported into the font. No new storage key
+      and no change to the project format: old projects load unchanged,
+      and a project with art colours opens in older builds without the
+      colour.
+
 ## 6. Export
 
 - **UFO package (Build 22, built):** `js/ufo.js` writes the plists and
