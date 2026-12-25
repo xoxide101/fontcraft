@@ -7552,16 +7552,39 @@
     return Compare.metricsOf({ unitsPerEm: src.unitsPerEm, xHeight: src.xHeight, capHeight: src.capHeight, ascender: src.ascender, descender: src.descender, meanWidth: n ? sum / n : 0 });
   }
 
+  /* Build 40: the characters the font built from the project can draw right
+   * now. A glyph with an outline always draws. Without the source font bytes
+   * a glyph that sits in the project with only its code point and advance is
+   * blank, so it is not offered for a preview sample. With the source font,
+   * every source glyph draws unless an outline-less project glyph takes its
+   * place. */
+  function projectInk() {
+    const outlined = Phrase.outlined(state.font.glyphs);
+    if (!state.source) return outlined;
+    const ink = new Set(sourceCodepoints());
+    Object.keys(state.font.glyphs).forEach(function (name) {
+      const g = state.font.glyphs[name];
+      if (!g || !Number.isInteger(g.cp)) return;
+      if (outlined.has(g.cp)) ink.add(g.cp);
+      else ink.delete(g.cp);
+    });
+    return ink;
+  }
+
   /* The bytes, codepoints and metrics of one lane: this project, its source
-   * font or a backup. Shared by Compare and Pair (Build 19). */
+   * font or a backup. Shared by Compare and Pair (Build 19). `ink` (Build 40)
+   * is the set of characters the built bytes can draw; the previews fill
+   * their samples from it. */
   async function laneBytes(lane) {
     let bytes;
     let cps;
+    let ink;
     let metrics;
     let upm;
     if (lane.kind === 'project') {
       bytes = TTF.buildTTF(state.font, { source: state.source || undefined });
       cps = fontCodepoints();
+      ink = projectInk();
       metrics = modelMetrics(state.font, state.source);
       upm = state.font.unitsPerEm || 1000;
     } else if (lane.kind === 'source') {
@@ -7598,10 +7621,11 @@
       });
       bytes = TTF.buildTTF(parsed);
       cps = set;
+      ink = Phrase.outlined(parsed.glyphs);
       metrics = modelMetrics(parsed, state.source);
       upm = parsed.unitsPerEm || 1000;
     }
-    return { bytes: bytes, cps: cps, metrics: metrics, upm: upm };
+    return { bytes: bytes, cps: cps, ink: ink || cps, metrics: metrics, upm: upm };
   }
 
   function releaseCompareFaces() {
@@ -10494,7 +10518,7 @@
   function pfButtons() {
     const off = pf.busy || !pf.info;
     ['pf-png', 'pf-pdf', 'pf-zip'].forEach(function (id) { if ($(id)) $(id).disabled = off; });
-    if ($('pf-sample-fill')) $('pf-sample-fill').disabled = !pf.info;
+    if ($('pf-sample-fill')) $('pf-sample-fill').disabled = !pf.info || !Phrase.usable(pf.info.ink || []).length;
   }
 
   function pfSlug(lane) {
@@ -10550,7 +10574,7 @@
     if (!el) return;
     if (!pf.info) { el.textContent = 'Pick a font to see how many characters of the sample it has.'; return; }
     const text = Sheets.cleanSample($('pf-sample') ? $('pf-sample').value : '');
-    const cov = Phrase.coverage(text, pf.info.cps);
+    const cov = Phrase.coverage(text, pf.info.ink);
     if (!cov.total) { el.textContent = ''; return; }
     const chars = 'character' + (cov.total === 1 ? '' : 's');
     if (!cov.missing.length) {
@@ -10574,11 +10598,11 @@
     const field = $('pf-sample');
     if (!field) return;
     const show = Sheets.cleanSample(field.value);
-    const cov = Phrase.coverage(show, pf.info.cps);
+    const cov = Phrase.coverage(show, pf.info.ink);
     if (!cov.total) return;
     const auto = pf.auto || !field.value.trim() || show === Sheets.SAMPLE;
     if (cov.have !== 0 && (!auto || cov.have * 2 >= cov.total)) return;
-    const fill = Phrase.sampleFor(pf.info.cps, 64);
+    const fill = Phrase.sampleFor(pf.info.ink, 64);
     if (!fill) return;
     field.value = fill.slice(0, 80);
     pf.auto = true;
@@ -10586,13 +10610,13 @@
 
   function pfSampleFill() {
     if (!pf.info) { pfStatus('Pick a font first.'); return; }
-    const fill = Phrase.sampleFor(pf.info.cps, 64);
+    const fill = Phrase.sampleFor(pf.info.ink, 64);
     if (!fill) { pfStatus('This font has no characters for a sample.'); return; }
     const field = $('pf-sample');
     field.value = fill.slice(0, 80);
     pf.auto = true;
     pfControlsChanged();
-    const cov = Phrase.coverage(Sheets.cleanSample(field.value), pf.info.cps);
+    const cov = Phrase.coverage(Sheets.cleanSample(field.value), pf.info.ink);
     pfStatus('Sample filled with ' + cov.total + ' characters this font has. Export PNG pages, a PDF or an archive, or change the settings.');
   }
 
@@ -10616,7 +10640,7 @@
       document.fonts.add(face);
       pf.face = face;
       pf.faceName = name;
-      pf.info = { lane: lane, bytes: data.bytes, cps: data.cps || new Set(), upm: data.upm || 1000, metrics: data.metrics || null };
+      pf.info = { lane: lane, bytes: data.bytes, cps: data.cps || new Set(), ink: data.ink || data.cps || new Set(), upm: data.upm || 1000, metrics: data.metrics || null };
       pfAutoFill();
       pfStatus('Ready. Export PNG pages, a PDF or an archive, or change the settings.');
       pfUpdateSummary();
@@ -10669,7 +10693,7 @@
     const pctx = proof.getContext('2d');
     const fontCss = res + 'px "' + pf.faceName + '"';
     pctx.textBaseline = 'alphabetic';
-    const layout = pfTextLayout(pctx, text, pf.info.cps, res, fontCss);
+    const layout = pfTextLayout(pctx, text, pf.info.ink, res, fontCss);
     const tw = Math.max(1, Math.ceil(layout.width));
     const mtr = pf.info.metrics || {};
     const asc = mtr.ascender > 0 ? mtr.ascender : 0.8;
@@ -10793,7 +10817,7 @@
           ctx.fillStyle = '#111111';
           const pxRow = Math.max(1, row.size * k);
           const rowCss = pxRow + 'px ' + familyCss;
-          pfDrawText(ctx, pfTextLayout(ctx, row.text, info.cps, pxRow, rowCss), left, row.baseline * k, pxRow, rowCss, '#111111');
+          pfDrawText(ctx, pfTextLayout(ctx, row.text, info.ink || info.cps, pxRow, rowCss), left, row.baseline * k, pxRow, rowCss, '#111111');
         });
       } else {
         page.cells.forEach(function (cell) {
@@ -11125,11 +11149,11 @@
     const field = $('ph-text');
     if (!field) return;
     const text = Phrase.cleanPhrase(field.value);
-    const cov = Phrase.coverage(text, ph.info.cps);
+    const cov = Phrase.coverage(text, ph.info.ink);
     if (!cov.total) return;
     const auto = ph.auto || text === Phrase.DEFAULT_PHRASE;
     if (cov.have !== 0 && (!auto || cov.have * 2 >= cov.total)) return;
-    const fill = Phrase.sampleFor(ph.info.cps, 120);
+    const fill = Phrase.sampleFor(ph.info.ink, 120);
     if (!fill) return;
     field.value = fill;
     ph.auto = true;
@@ -11137,7 +11161,7 @@
 
   function phFill() {
     if (!ph.info) { phStatus('Pick a font first.'); return; }
-    const fill = Phrase.sampleFor(ph.info.cps, 120);
+    const fill = Phrase.sampleFor(ph.info.ink, 120);
     if (!fill) { flash('This font has no characters to show.'); return; }
     $('ph-text').value = fill;
     ph.auto = true;
@@ -11170,7 +11194,7 @@
       document.fonts.add(face);
       ph.face = face;
       ph.faceName = name;
-      ph.info = { lane: lane, cps: data.cps || new Set(), upm: data.upm || 1000 };
+      ph.info = { lane: lane, cps: data.cps || new Set(), ink: data.ink || data.cps || new Set(), upm: data.upm || 1000 };
       phAutoFill();
       phRender();
     } catch (err) {
@@ -11202,7 +11226,7 @@
     const paper = $('ph-paper');
     if (!paper) return;
     const c = Phrase.clean(phOptions());
-    if ($('ph-fill')) $('ph-fill').disabled = !ph.info || !ph.faceName;
+    if ($('ph-fill')) $('ph-fill').disabled = !ph.info || !ph.faceName || !Phrase.usable(ph.info.ink).length;
     paper.textContent = '';
     if (!ph.info || !ph.faceName) {
       const note = document.createElement('p');
@@ -11212,7 +11236,7 @@
       return;
     }
     const plan = Phrase.plan(c);
-    if (!Phrase.usable(ph.info.cps).length) {
+    if (!Phrase.usable(ph.info.ink).length) {
       const note = document.createElement('p');
       note.className = 'ph-empty';
       note.textContent = 'This font has no characters to show. Pick another font.';
@@ -11237,13 +11261,17 @@
         line.style.textAlign = c.align;
         line.style.whiteSpace = c.wrap ? 'pre-wrap' : 'pre';
         line.style.overflowWrap = c.wrap ? 'break-word' : 'normal';
-        Phrase.runs(c.phrase, ph.info.cps).forEach(function (run) {
+        Phrase.runs(c.phrase, ph.info.ink).forEach(function (run) {
           if (run.ok) { line.appendChild(document.createTextNode(run.text)); return; }
           for (const ch of run.text) {
             if (/\s/u.test(ch)) { line.appendChild(document.createTextNode(ch)); continue; }
             const miss = document.createElement('span');
             miss.className = 'ph-miss';
-            miss.title = 'Not in this font: ' + ch + ' (U+' + ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0') + ')';
+            const cp = ch.codePointAt(0);
+            const hex = 'U+' + cp.toString(16).toUpperCase().padStart(4, '0');
+            miss.title = ph.info.cps.has(cp) && !ph.info.ink.has(cp)
+              ? 'No outline in this browser: ' + ch + ' (' + hex + '). Import the source font again.'
+              : 'Not in this font: ' + ch + ' (' + hex + ')';
             line.appendChild(miss);
           }
         });
@@ -11252,7 +11280,7 @@
       });
     }
     const lane = ph.info.lane;
-    const cov = Phrase.coverage(c.phrase, ph.info.cps);
+    const cov = Phrase.coverage(c.phrase, ph.info.ink);
     const fit = cov.total ? ' \u00b7 ' + cov.have + ' of ' + cov.total + ' character' + (cov.total === 1 ? '' : 's') + ' in this font' + (cov.missing.length ? ' (' + cov.missing.length + ' missing)' : '') : '';
     phStatus(lane.family + ' ' + lane.style + ' \u00b7 ' + ph.info.cps.size + ' glyph' + (ph.info.cps.size === 1 ? '' : 's') + fit + ' \u00b7 ' + Phrase.summary(c) + '.');
   }

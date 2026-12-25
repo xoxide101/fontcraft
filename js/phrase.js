@@ -12,7 +12,7 @@
  * in the Tester and the Waterfall). No DOM, no storage.
  *
  * Build 40: character coverage for fonts with only a few characters or
- * speciality fonts: charsOf, coverage, runs, usable and sampleFor.
+ * speciality fonts: charsOf, coverage, runs, usable, sampleFor and outlined.
  *
  * Browser: window.FontCraftPhrase. Node: require('./js/phrase.js').
  */
@@ -218,6 +218,22 @@
     return words.join(' ');
   }
 
+  /* Build 40: the code points of a project that a font built from it can
+   * draw. A glyph needs an outline of two nodes or more to show in the built
+   * font (TTF.buildTTF drops shorter contours): a glyph that only has a code
+   * point and an advance gives a blank cell. The Phrase preview and Previews
+   * & archive use this for the project lane. */
+  function outlined(glyphs) {
+    const set = new Set();
+    if (!glyphs || typeof glyphs !== 'object') return set;
+    Object.keys(glyphs).forEach(function (name) {
+      const g = glyphs[name];
+      if (!g || !Number.isInteger(g.cp)) return;
+      if (Array.isArray(g.contours) && g.contours.some(function (c) { return Array.isArray(c) && c.length > 1; })) set.add(g.cp);
+    });
+    return set;
+  }
+
   function signed(n) { return n > 0 ? '+' + n : String(n); }
 
   /* The one-line summary of the spacing settings for the status line. */
@@ -266,6 +282,7 @@
     coverage: coverage,
     runs: runs,
     usable: usable,
-    sampleFor: sampleFor
+    sampleFor: sampleFor,
+    outlined: outlined
   };
 });

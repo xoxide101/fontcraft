@@ -148,3 +148,19 @@ test('usable lists drawable characters and sampleFor builds a sample from them',
   assert.equal(Phrase.sampleFor(new Set([32, 10, 9]), 48), '');
   assert.equal(Phrase.sampleFor(null, 48), '');
 });
+
+test('outlined lists the code points of project glyphs that have an outline to draw', () => {
+  const glyphs = {
+    notdef: { name: 'notdef', cp: null, advance: 500, contours: [[{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }]] },
+    A: { name: 'A', cp: 65, advance: 600, contours: [[{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }]] },
+    uni2776: { name: 'uni2776', cp: 10102, advance: 600, contours: [] },
+    dot: { name: 'dot', cp: 46, advance: 200, contours: [[{ x: 0, y: 0 }]] },
+    space: { name: 'space', cp: 32, advance: 250, contours: [[{ x: 0, y: 0 }, { x: 250, y: 0 }]] },
+    broken: { name: 'broken', cp: 66, advance: 600, contours: null }
+  };
+  assert.deepEqual(Array.from(Phrase.outlined(glyphs)).sort((a, b) => a - b), [32, 65]);
+  assert.equal(Phrase.outlined(null).size, 0);
+  assert.equal(Phrase.outlined({}).size, 0);
+  // only the outlined characters can be drawn: the sample uses them
+  assert.equal(Phrase.sampleFor(Phrase.outlined(glyphs), 48), 'A');
+});
