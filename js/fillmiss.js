@@ -1,0 +1,445 @@
+/* FontCraft — generate missing characters (js/fillmiss.js).
+ *
+ * Build 41: makes drafts of missing Latin-1 Supplement and Latin Extended-A
+ * characters from the letters and marks in the project. Nothing is added to
+ * the font here: the studio adds a draft only when the user accepts it.
+ *
+ * Three rules, in this order:
+ *   - dotless i (U+0131) is made from i by removing its dot outline;
+ *   - an accented letter is built from its base letter (NFD) and the
+ *     matching mark: the mark outline of this font when it has one (for
+ *     example U+00B4 for acute), else a simple drawn mark;
+ *   - a few letters are copied from a similar letter (Ø and ø from O and o,
+ *     with a slash; Æ from A; Ð from D; and so on).
+ *
+ * A draft is { cp, ch, name, method, note, advance, contours }. Contours use
+ * the FontCraft node shape { x, y, on } with whole font units, and outer
+ * outlines go clockwise (holes go the other way), as FontCraft expects.
+ *
+ * Browser: window.FontCraftFillMiss.  Node: require('./js/fillmiss.js').
+ */
+(function (root, factory) {
+  let model = null;
+  if (typeof module === 'object' && module.exports) model = require('./model.js');
+  else model = root.FontCraftModel;
+  const api = factory(model);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  root.FontCraftFillMiss = api;
+})(typeof self !== 'undefined' ? self : this, function (Model) {
+  'use strict';
+
+  const COORD = 16384;
+  const ADVANCE = 16384;
+  /* The two sets hold 224 characters together, so the cap never trims a full
+   * list; a host can pass a smaller limit (the studio passes the free slots). */
+  const MAX_DRAFTS = 256;
+  const DEFAULT_UPM = 1000;
+  const MAX_NODES = 2048;
+  const MAX_CONTOURS = 128;
+
+  /* The character sets that can be drafted. Ranges are inclusive. */
+  const SETS = [
+    { id: 'latin1', label: 'Latin-1 Supplement', ranges: [[0xa0, 0xff]] },
+    { id: 'latinExtA', label: 'Latin Extended-A', ranges: [[0x100, 0x17f]] }
+  ];
+
+  /* Combining mark -> spacing characters in a font that can stand for it. */
+  const MARKS = {
+    0x300: [0x60, 0x2cb], 0x301: [0xb4, 0x2ca], 0x302: [0x2c6, 0x5e], 0x303: [0x2dc, 0x7e],
+    0x304: [0xaf], 0x306: [0x2d8], 0x307: [0x2d9], 0x308: [0xa8], 0x30a: [0x2da],
+    0x30b: [0x2dd], 0x30c: [0x2c7], 0x327: [0xb8], 0x328: [0x2db]
+  };
+  const MARK_NAMES = {
+    0x300: 'grave', 0x301: 'acute', 0x302: 'circumflex', 0x303: 'tilde', 0x304: 'macron',
+    0x306: 'breve', 0x307: 'dot above', 0x308: 'diaeresis', 0x30a: 'ring above',
+    0x30b: 'double acute', 0x30c: 'caron', 0x327: 'cedilla', 0x328: 'ogonek'
+  };
+  const BELOW = [0x327, 0x328];
+
+  /* A similar letter to copy when the character is missing. */
+  const SIMILAR = {
+    0xd8: 0x4f, 0xf8: 0x6f, 0x152: 0x4f, 0x153: 0x6f, 0x141: 0x4c, 0x142: 0x6c,
+    0x110: 0x44, 0x111: 0x64, 0x126: 0x48, 0x127: 0x68, 0x166: 0x54, 0x167: 0x74,
+    0xd0: 0x44, 0xc6: 0x41, 0xe6: 0x61
+  };
+  const SLASHED = [0xd8, 0xf8];
+
+  function isInt(n) { return typeof n === 'number' && Number.isInteger(n); }
+  function isNum(n) { return typeof n === 'number' && Number.isFinite(n); }
+  function clampInt(v, lo, hi, fallback) {
+    if (!isNum(v)) return fallback;
+    const r = Math.round(v);
+    return r < lo ? lo : (r > hi ? hi : r);
+  }
+  function hex(cp) { return cp.toString(16).toUpperCase().padStart(4, '0'); }
+  function nameFor(cp) {
+    if (Model && Model.glyphName) return Model.glyphName(cp);
+    return isInt(cp) && cp >= 0 ? (cp > 0xffff ? 'u' + cp.toString(16).toUpperCase() : 'uni' + hex(cp)) : 'notdef';
+  }
+
+  /* ---- the font ---- */
+
+  function glyphList(font) {
+    if (!font || !font.glyphs) return [];
+    const g = font.glyphs;
+    if (Array.isArray(g)) return g;
+    return Object.keys(g).map(function (k) { return g[k]; });
+  }
+
+  /* Code points this font has a glyph for (with or without an outline). */
+  function cpSet(font) {
+    const set = new Set();
+    glyphList(font).forEach(function (g) {
+      if (g && isInt(g.cp) && g.cp >= 0 && g.cp <= 0x10ffff) set.add(g.cp);
+    });
+    return set;
+  }
+
+  /* Code point -> glyph, for glyphs that have an outline. First glyph wins. */
+  function outlineMap(font) {
+    const map = new Map();
+    glyphList(font).forEach(function (g) {
+      if (!g || !isInt(g.cp) || !Array.isArray(g.contours) || !g.contours.length) return;
+      if (!map.has(g.cp)) map.set(g.cp, g);
+    });
+    return map;
+  }
+
+  function upmOf(font) {
+    return font ? clampInt(font.unitsPerEm, 16, COORD, DEFAULT_UPM) : DEFAULT_UPM;
+  }
+
+  function setsFor(setIds) {
+    if (!Array.isArray(setIds)) return SETS.slice();
+    return SETS.filter(function (s) { return setIds.indexOf(s.id) >= 0; });
+  }
+
+  /* [{ id, label, total, missing }] for the chosen sets (all sets by default). */
+  function coverage(font, setIds) {
+    const have = cpSet(font);
+    return setsFor(setIds).map(function (s) {
+      let total = 0;
+      let missing = 0;
+      s.ranges.forEach(function (r) {
+        for (let cp = r[0]; cp <= r[1]; cp++) {
+          total++;
+          if (!have.has(cp)) missing++;
+        }
+      });
+      return { id: s.id, label: s.label, total: total, missing: missing };
+    });
+  }
+
+  /* Sorted code points of the chosen sets that the font has no glyph for. */
+  function missingList(font, setIds) {
+    const have = cpSet(font);
+    const out = [];
+    setsFor(setIds).forEach(function (s) {
+      s.ranges.forEach(function (r) {
+        for (let cp = r[0]; cp <= r[1]; cp++) if (!have.has(cp)) out.push(cp);
+      });
+    });
+    return out.sort(function (a, b) { return a - b; });
+  }
+
+  /* ---- outline helpers ---- */
+
+  function bounds(contours) {
+    if (!Array.isArray(contours) || !contours.length) return null;
+    let xMin = Infinity;
+    let yMin = Infinity;
+    let xMax = -Infinity;
+    let yMax = -Infinity;
+    contours.forEach(function (nodes) {
+      if (!Array.isArray(nodes)) return;
+      nodes.forEach(function (n) {
+        if (!n || !isNum(n.x) || !isNum(n.y)) return;
+        if (n.x < xMin) xMin = n.x;
+        if (n.x > xMax) xMax = n.x;
+        if (n.y < yMin) yMin = n.y;
+        if (n.y > yMax) yMax = n.y;
+      });
+    });
+    return Number.isFinite(xMin) ? { xMin: xMin, yMin: yMin, xMax: xMax, yMax: yMax } : null;
+  }
+
+  function cloneContours(contours) {
+    return contours.map(function (c) {
+      return c.map(function (n) { return { x: n.x, y: n.y, on: n.on !== false }; });
+    });
+  }
+
+  function moveContours(contours, dx, dy) {
+    return contours.map(function (c) {
+      return c.map(function (n) { return { x: n.x + dx, y: n.y + dy, on: n.on !== false }; });
+    });
+  }
+
+  /* Whole units inside the model limits; bad nodes and short contours go. */
+  function cleanContours(contours) {
+    const out = [];
+    contours.forEach(function (nodes) {
+      if (!Array.isArray(nodes) || out.length >= MAX_CONTOURS) return;
+      const list = [];
+      nodes.forEach(function (n) {
+        if (list.length >= MAX_NODES || !n || !isNum(n.x) || !isNum(n.y)) return;
+        list.push({
+          x: clampInt(n.x, -COORD, COORD, 0),
+          y: clampInt(n.y, -COORD, COORD, 0),
+          on: n.on !== false
+        });
+      });
+      if (list.length >= 2) out.push(list);
+    });
+    return out;
+  }
+
+  /* Shoelace area of a plain point ring (positive = counter-clockwise, y up). */
+  function area(pts) {
+    let sum = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i];
+      const b = pts[(i + 1) % pts.length];
+      sum += a.x * b.y - b.x * a.y;
+    }
+    return sum / 2;
+  }
+  function cwPts(pts) { return area(pts) > 0 ? pts.slice().reverse() : pts; }
+  function ccwPts(pts) { return area(pts) < 0 ? pts.slice().reverse() : pts; }
+  function ring(pts) { return pts.map(function (p) { return { x: p.x, y: p.y, on: true }; }); }
+  /* An outer shape (clockwise), as FontCraft wants. */
+  function solid(pts) { return ring(cwPts(pts)); }
+  /* A hole inside an outer shape (counter-clockwise). */
+  function hole(pts) { return ring(ccwPts(pts)); }
+
+  function thickLine(a, b, t) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len = Math.sqrt(dx * dx + dy * dy) || 1;
+    const nx = -dy / len * t / 2;
+    const ny = dx / len * t / 2;
+    return [
+      { x: a.x + nx, y: a.y + ny }, { x: b.x + nx, y: b.y + ny },
+      { x: b.x - nx, y: b.y - ny }, { x: a.x - nx, y: a.y - ny }
+    ];
+  }
+
+  function circle(cx, cy, r, n) {
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2;
+      pts.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r });
+    }
+    return pts;
+  }
+
+  /* A simple drawn mark, about w wide and s (the stem width) thick. Above
+   * marks sit on y = 0; below marks (cedilla, ogonek) go under it. */
+  function synthMark(cp, w, s) {
+    const t = s * 0.7;
+    const h = s * 1.6;
+    const bars = function (list) {
+      return list.map(function (p) { return solid(thickLine(p[0], p[1], t)); });
+    };
+    switch (cp) {
+      case 0x301: return bars([[{ x: 0, y: 0 }, { x: w * 0.6, y: h }]]);
+      case 0x300: return bars([[{ x: w * 0.4, y: 0 }, { x: w, y: h }]]);
+      case 0x302: return bars([[{ x: 0, y: 0 }, { x: w / 2, y: h }], [{ x: w / 2, y: h }, { x: w, y: 0 }]]);
+      case 0x30c: return bars([[{ x: 0, y: h }, { x: w / 2, y: 0 }], [{ x: w / 2, y: 0 }, { x: w, y: h }]]);
+      case 0x303: return bars([
+        [{ x: 0, y: 0 }, { x: w / 4, y: h * 0.6 }],
+        [{ x: w / 4, y: h * 0.6 }, { x: w * 0.75, y: h * 0.2 }],
+        [{ x: w * 0.75, y: h * 0.2 }, { x: w, y: h * 0.8 }]
+      ]);
+      case 0x308: return [solid(circle(w * 0.25, 0, t * 0.7, 12)), solid(circle(w * 0.75, 0, t * 0.7, 12))];
+      case 0x307: return [solid(circle(w / 2, 0, t * 0.7, 12))];
+      case 0x304: return bars([[{ x: 0, y: 0 }, { x: w, y: 0 }]]);
+      case 0x306: return bars([[{ x: 0, y: h * 0.6 }, { x: 0, y: 0 }], [{ x: 0, y: 0 }, { x: w, y: 0 }], [{ x: w, y: 0 }, { x: w, y: h * 0.6 }]]);
+      case 0x30a: {
+        const r = Math.max(2, s * 0.9);
+        return [solid(circle(w / 2, 0, r, 24)), hole(circle(w / 2, 0, Math.max(1, r - t), 24))];
+      }
+      case 0x30b: return bars([[{ x: 0, y: 0 }, { x: w * 0.4, y: h }], [{ x: w * 0.6, y: 0 }, { x: w, y: h }]]);
+      case 0x327: return bars([[{ x: w / 2, y: 0 }, { x: w / 2, y: -h * 0.6 }], [{ x: w / 2, y: -h * 0.6 }, { x: w * 0.2, y: -h * 0.9 }]]);
+      case 0x328: return bars([[{ x: w * 0.7, y: 0 }, { x: w * 0.7, y: -h * 0.6 }], [{ x: w * 0.7, y: -h * 0.6 }, { x: w * 0.3, y: -h * 0.6 }]]);
+      default: return [];
+    }
+  }
+
+  function stemWidth(font, map) {
+    const l = map.get(0x6c) || map.get(0x49);
+    const b = l ? bounds(l.contours) : null;
+    return b ? Math.max(4, b.xMax - b.xMin) : upmOf(font) * 0.08;
+  }
+
+  /* ---- the three rules ---- */
+
+  /* An accented letter from its base letter and the mark. */
+  function compose(font, map, cp) {
+    let parts;
+    try { parts = Array.from(String.fromCodePoint(cp).normalize('NFD')); } catch (err) { return null; }
+    if (parts.length !== 2) return null;
+    const baseCh = parts[0];
+    const markCp = parts[1].codePointAt(0);
+    if (!isInt(cp) || !MARK_NAMES[markCp]) return null;
+    const base = map.get(baseCh.codePointAt(0));
+    if (!base) return null;
+    const bb = bounds(base.contours);
+    if (!bb || bb.xMax <= bb.xMin) return null;
+
+    let markContours = null;
+    let src = '';
+    for (const c of MARKS[markCp] || []) {
+      const mg = map.get(c);
+      if (mg) {
+        markContours = cloneContours(mg.contours);
+        src = 'the mark ' + String.fromCodePoint(c) + ' (U+' + hex(c) + ') in this font';
+        break;
+      }
+    }
+    if (!markContours) {
+      markContours = synthMark(markCp, (bb.xMax - bb.xMin) * 0.45, stemWidth(font, map));
+      src = 'a drawn ' + MARK_NAMES[markCp] + ' mark';
+    }
+    if (!markContours.length) return null;
+    const mb = bounds(markContours);
+    if (!mb) return null;
+
+    const gap = Math.max(1, Math.round(upmOf(font) * 0.03));
+    const below = BELOW.indexOf(markCp) >= 0;
+    const dx = (bb.xMin + bb.xMax) / 2 - (mb.xMin + mb.xMax) / 2;
+    const dy = below ? (Math.min(0, bb.yMin) - gap) - mb.yMax : (bb.yMax + gap) - mb.yMin;
+    const moved = moveContours(markContours, dx, dy);
+    return {
+      contours: cloneContours(base.contours).concat(moved),
+      advance: base.advance,
+      method: 'composed',
+      note: 'Built from ' + baseCh + ' and ' + src + '. Check the mark position.'
+    };
+  }
+
+  /* Dotless i: the outline of i without the outline that holds its dot. */
+  function dotless(map) {
+    const i = map.get(0x69);
+    if (!i || i.contours.length < 2) return null;
+    const cs = cloneContours(i.contours);
+    let idx = 0;
+    let best = -Infinity;
+    cs.forEach(function (c, k) {
+      const b = bounds([c]);
+      if (b && b.yMin > best) { best = b.yMin; idx = k; }
+    });
+    cs.splice(idx, 1);
+    if (!cs.length) return null;
+    return {
+      contours: cs,
+      advance: i.advance,
+      method: 'dotless',
+      note: 'Made from i by removing its dot.'
+    };
+  }
+
+  /* A similar letter, copied; slashed for Ø and ø. */
+  function similar(font, map, cp) {
+    const srcCp = SIMILAR[cp];
+    if (srcCp === undefined) return null;
+    const src = map.get(srcCp);
+    if (!src) return null;
+    const cs = cloneContours(src.contours);
+    if (SLASHED.indexOf(cp) >= 0) {
+      const b = bounds(cs);
+      if (b) {
+        const s = Math.max(4, stemWidth(font, map) * 0.8);
+        const a = { x: b.xMin - s * 0.2, y: b.yMin - s * 0.2 };
+        const c = { x: b.xMax + s * 0.2, y: b.yMax + s * 0.2 };
+        cs.push(solid(thickLine(a, c, s)));
+      }
+    }
+    return {
+      contours: cs,
+      advance: src.advance,
+      method: 'similar',
+      note: 'Copied from ' + String.fromCodePoint(srcCp) + ', a similar letter. Check the shape.'
+    };
+  }
+
+  function draftWith(font, map, cp) {
+    let r = null;
+    if (cp === 0x131) r = dotless(map);
+    if (!r) r = compose(font, map, cp);
+    if (!r) r = similar(font, map, cp);
+    if (!r) return null;
+    const contours = cleanContours(r.contours);
+    if (!contours.length) return null;
+    return {
+      cp: cp,
+      ch: String.fromCodePoint(cp),
+      name: nameFor(cp),
+      method: r.method,
+      note: r.note,
+      advance: clampInt(r.advance, 0, ADVANCE, 600),
+      contours: contours
+    };
+  }
+
+  /* One draft for a character, or null when no rule applies. It does not
+   * look at what the font has: plan() and missingList() do that. */
+  function draft(font, cp) {
+    if (!font || !isInt(cp) || cp < 0 || cp > 0x10ffff) return null;
+    return draftWith(font, outlineMap(font), cp);
+  }
+
+  /* Drafts for the missing characters of the chosen sets. opts.limit caps
+   * the drafts (whole units from 0 to MAX_DRAFTS; MAX_DRAFTS by default).
+   * Returns { drafts, missing, made, leftOut }: missing is the number of
+   * characters the sets lack, made the number that have a draft, and leftOut
+   * the drafts beyond the limit. */
+  function plan(font, setIds, opts) {
+    const limit = opts && isInt(opts.limit) ? Math.max(0, Math.min(MAX_DRAFTS, opts.limit)) : MAX_DRAFTS;
+    const miss = missingList(font, setIds);
+    const map = outlineMap(font);
+    const drafts = [];
+    let made = 0;
+    miss.forEach(function (cp) {
+      const d = draftWith(font, map, cp);
+      if (!d) return;
+      made++;
+      if (drafts.length < limit) drafts.push(d);
+    });
+    return { drafts: drafts, missing: miss.length, made: made, leftOut: made - drafts.length };
+  }
+
+  /* Every code point that matters to a draft: the two sets, the base letters
+   * of an accented letter, the spacing marks, and the similar letters. A
+   * host can build a small font view from these alone. */
+  function sourceCps() {
+    const set = new Set();
+    SETS.forEach(function (s) {
+      s.ranges.forEach(function (r) { for (let cp = r[0]; cp <= r[1]; cp++) set.add(cp); });
+    });
+    set.add(0x69); set.add(0x6c); set.add(0x49);
+    Object.keys(MARKS).forEach(function (k) { MARKS[k].forEach(function (c) { set.add(c); }); });
+    Object.keys(SIMILAR).forEach(function (k) { set.add(Number(k)); set.add(SIMILAR[k]); });
+    Array.from(set).forEach(function (cp) {
+      let parts;
+      try { parts = Array.from(String.fromCodePoint(cp).normalize('NFD')); } catch (err) { return; }
+      parts.forEach(function (ch) { set.add(ch.codePointAt(0)); });
+    });
+    return Array.from(set).sort(function (a, b) { return a - b; });
+  }
+  const SOURCE_CPS = sourceCps();
+
+  return {
+    SETS: SETS,
+    MARKS: MARKS,
+    BELOW: BELOW,
+    SIMILAR: SIMILAR,
+    MAX_DRAFTS: MAX_DRAFTS,
+    SOURCE_CPS: SOURCE_CPS,
+    nameFor: nameFor,
+    coverage: coverage,
+    missing: missingList,
+    draft: draft,
+    plan: plan
+  };
+});

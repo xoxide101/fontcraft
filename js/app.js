@@ -99,6 +99,7 @@
   const Sheets = window.FontCraftSheets;
   const PDF = window.FontCraftPDF;
   const GlyphSVG = window.FontCraftGlyphSVG;
+  const FillMiss = window.FontCraftFillMiss;
   // Build 39: phrase preview rules (js/phrase.js): sizes, kerning, letter, word and line spacing.
   const Phrase = window.FontCraftPhrase;
   const Starter = window.FontCraftStarter;
@@ -543,6 +544,7 @@
         { label: 'Redo', keys: 'Ctrl+Shift+Z', cmd: 'redo', need: 'redo' },
         { sep: true },
         { label: 'Add characters…', cmd: 'add-char', hint: 'Add characters to the font: type them, or use codes and ranges like U+2700-U+27BF; any Unicode code point works' },
+        { label: 'Generate missing…', cmd: 'fillmiss', hint: 'Make drafts of missing accented letters, dotless i and similar letters (Latin-1 and Latin Extended-A) from the letters in this font: accept or reject each one' },
         { label: 'Delete picked point', keys: 'Del', cmd: 'delete-point', need: 'selection' },
         { sep: true },
         { label: 'Copy outline', cmd: 'copy-outline', need: 'outline', hint: 'Copy the outlines of this glyph to paste into another glyph (Shift Copy and Paste between glyphs)' },
@@ -769,6 +771,7 @@
       case 'undo': undo(); break;
       case 'redo': redo(); break;
       case 'add-char': openChars(); break;
+      case 'fillmiss': openFillmiss(); break;
       case 'image-font': openImgFont(); break;
       case 'copy-outline': copyOutline(); break;
       case 'paste-outline': pasteOutline(); break;
@@ -11334,6 +11337,246 @@
     $('ph-wrap').addEventListener('change', phRender);
     $('ph-reset').addEventListener('click', phReset);
     $('ph-close').addEventListener('click', function () { $('phrase-dialog').close(); });
+  }
+
+  /* ---- Build 41: Generate missing characters (drafts from the font's letters) ---- */
+
+  /* The dialog makes drafts with js/fillmiss.js (an accented letter from its
+   * base letter and a mark, dotless i from i, a few letters copied from a
+   * similar one) and adds a glyph to the project only when the user accepts
+   * its draft. Every accept is one Undo step. */
+  const fillmiss = { drafts: [], added: 0 };
+
+  function fmEsc(text) {
+    return String(text == null ? '' : text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  /* One draft as a small inline SVG (viewBox around the outline). */
+  function fmThumb(d) {
+    const b = GlyphSVG.bounds(d.contours);
+    if (!b) return '';
+    const pad = Math.max(20, Math.round(Math.max(b.xMax - b.xMin, b.yMax - b.yMin) * 0.12));
+    const x = b.xMin - pad;
+    const y = -b.yMax - pad;
+    const w = Math.max(1, b.xMax - b.xMin + 2 * pad);
+    const h = Math.max(1, b.yMax - b.yMin + 2 * pad);
+    const path = GlyphSVG.pathData(d.contours, -pad, -pad);
+    if (!path) return '';
+    return '<svg class="fm-thumb" viewBox="' + x + ' ' + y + ' ' + w + ' ' + h + '" aria-hidden="true" focusable="false"><path d="' + path + '" fill="currentColor"/></svg>';
+  }
+
+  function fmCode(cp) {
+    return 'U+' + cp.toString(16).toUpperCase().padStart(4, '0');
+  }
+
+  /* One row per draft; the buttons carry the row number. */
+  function fmRender(emptyText) {
+    const list = $('fm-list');
+    if (!list) return;
+    const n = fillmiss.drafts.length;
+    if ($('fm-accept-all')) $('fm-accept-all').disabled = n === 0;
+    if ($('fm-reject-all')) $('fm-reject-all').disabled = n === 0;
+    if (!n) {
+      list.innerHTML = '<p class="hint fm-empty">' + fmEsc(emptyText || 'No drafts yet. Pick the sets to fill and choose Make drafts.') + '</p>';
+      return;
+    }
+    list.innerHTML = fillmiss.drafts.map(function (d, i) {
+      const label = fmEsc(charLabel(d.cp));
+      return '<div class="fm-row">' +
+        '<div class="fm-thumb-box">' + fmThumb(d) + '</div>' +
+        '<div class="fm-info"><div class="fm-head"><b>' + fmEsc(d.ch) + '</b> <span class="muted fm-code">' + fmCode(d.cp) + ' · ' + fmEsc(d.name) + '</span></div>' +
+        '<div class="hint fm-note">' + fmEsc(d.note) + '</div></div>' +
+        '<div class="fm-btns">' +
+        '<button class="btn primary" type="button" data-fm-acc="' + i + '" title="Add ' + label + ' to the font">Accept</button>' +
+        '<button class="btn" type="button" data-fm-rej="' + i + '" title="Leave ' + label + ' out">Reject</button>' +
+        '</div></div>';
+    }).join('');
+  }
+
+  function fmStatus(text) {
+    const el = $('fm-status');
+    if (el) el.textContent = text;
+  }
+
+  function fmFull() {
+    return 'the font is full at ' + Model.LIMITS.glyphs.toLocaleString('en-US') + ' glyphs';
+  }
+
+  /* A font-shaped view for FillMiss: the glyphs this font has for the code
+   * points that matter (the two sets and the letters and marks a draft is
+   * built from). Untouched glyphs of an imported source font stay in the
+   * source font; they are read here, not copied into the project. */
+  function fmSourceFont() {
+    const glyphs = {};
+    const src = state.source;
+    const own = new Map();
+    Object.keys(state.font.glyphs).forEach(function (name) {
+      const g = state.font.glyphs[name];
+      if (g && Number.isInteger(g.cp)) own.set(g.cp, g);
+    });
+    FillMiss.SOURCE_CPS.forEach(function (cp) {
+      const mine = own.get(cp);
+      if (mine) { glyphs[mine.name] = mine; return; }
+      if (!src || !sourceHas(cp)) return;
+      const gid = src.gidForCp(cp);
+      if (!gid) return;
+      const name = Model.glyphName(cp);
+      if (glyphs[name]) return;
+      const outline = src.hasOutline(gid);
+      glyphs[name] = { name: name, cp: cp, advance: src.advance(gid), contours: outline ? src.contours(gid) : [] };
+    });
+    return { unitsPerEm: state.font.unitsPerEm, glyphs: glyphs };
+  }
+
+  /* The two sets with their counts. A box stays checked when the user
+   * checked it before; an empty set is off and disabled. */
+  function fmFillSets() {
+    const host = $('fm-sets');
+    if (!host) return;
+    const keep = {};
+    host.querySelectorAll('input[data-fm-set]').forEach(function (box) { keep[box.dataset.fmSet] = box.checked; });
+    host.innerHTML = FillMiss.coverage(fmSourceFont()).map(function (c) {
+      const checked = Object.prototype.hasOwnProperty.call(keep, c.id) ? keep[c.id] : c.missing > 0;
+      const meta = c.total.toLocaleString('en-US') + ' characters · ' + c.missing.toLocaleString('en-US') + ' missing';
+      return '<label class="check fm-set"><input type="checkbox" data-fm-set="' + fmEsc(c.id) + '"' +
+        (checked && c.missing > 0 ? ' checked' : '') + (c.missing === 0 ? ' disabled' : '') + '>' +
+        '<span>' + fmEsc(c.label) + ' <span class="muted">(' + meta + ')</span></span></label>';
+    }).join('');
+  }
+
+  function fmMake() {
+    const picked = [];
+    document.querySelectorAll('#fm-sets input[data-fm-set]').forEach(function (box) {
+      if (box.checked && !box.disabled) picked.push(box.dataset.fmSet);
+    });
+    if (!picked.length) {
+      fillmiss.drafts = [];
+      fmRender();
+      const cov = FillMiss.coverage(fmSourceFont());
+      const allFull = cov.every(function (c) { return c.missing === 0; });
+      fmStatus(allFull ? 'These character sets are complete in this font: nothing is missing.' : 'Pick at least one character set that has missing characters.');
+      return;
+    }
+    const plan = FillMiss.plan(fmSourceFont(), picked, { limit: Math.min(FillMiss.MAX_DRAFTS, freeSlots()) });
+    fillmiss.drafts = plan.drafts;
+    fmRender();
+    let text;
+    if (!plan.drafts.length) {
+      if (plan.made > 0) text = 'No drafts: ' + fmFull() + '.';
+      else if (plan.missing === 0) text = 'These character sets are complete in this font: nothing is missing.';
+      else text = 'No drafts from ' + plan.missing.toLocaleString('en-US') + ' missing characters: none has a base letter here, an i for dotless i, or a similar letter to copy.';
+    } else {
+      const n = plan.drafts.length;
+      text = 'Made ' + n.toLocaleString('en-US') + (n === 1 ? ' draft' : ' drafts') + ' from the letters in this font. Accept the ones you want, or close to leave the font as it is.';
+      if (plan.leftOut > 0) text += ' ' + plan.leftOut.toLocaleString('en-US') + ' more left out: ' + fmFull() + '.';
+    }
+    fmStatus(text);
+  }
+
+  /* Add one accepted draft as a glyph (copy of its outlines). */
+  function fmAddDraft(d) {
+    const g = Model.addGlyph(state.font, d.cp);
+    if (!g) return false;
+    g.advance = d.advance;
+    g.contours = d.contours.map(function (c) {
+      return c.map(function (n) { return { x: n.x, y: n.y, on: n.on !== false }; });
+    });
+    return true;
+  }
+
+  function fmAccept(i) {
+    const d = fillmiss.drafts[i];
+    if (!d) return;
+    let ok = false;
+    mutate(function () { ok = fmAddDraft(d); });
+    if (!ok) {
+      fmStatus('Could not add ' + charLabel(d.cp) + ': ' + fmFull() + ', or its glyph name is taken.');
+      return;
+    }
+    fillmiss.drafts.splice(i, 1);
+    fillmiss.added++;
+    fmFillSets();
+    fmRender('No drafts left. Accept all added; close the dialog to return to the font.');
+    afterChange();
+    const left = fillmiss.drafts.length;
+    fmStatus('Added ' + charLabel(d.cp) + ' to the font. Undo removes it. ' + (left ? left + (left === 1 ? ' draft' : ' drafts') + ' left.' : 'No drafts left.'));
+  }
+
+  function fmReject(i) {
+    const d = fillmiss.drafts[i];
+    if (!d) return;
+    fillmiss.drafts.splice(i, 1);
+    fmRender('No drafts left. The font is unchanged.');
+    const left = fillmiss.drafts.length;
+    fmStatus('Rejected ' + charLabel(d.cp) + '. ' + (left ? left + (left === 1 ? ' draft' : ' drafts') + ' left.' : 'No drafts left. The font is unchanged.'));
+  }
+
+  /* Add every draft that fits, in one Undo step. */
+  function fmAcceptAll() {
+    if (!fillmiss.drafts.length) return;
+    const take = fillmiss.drafts.slice(0, freeSlots());
+    let added = 0;
+    if (take.length) {
+      mutate(function () {
+        take.forEach(function (d) { if (fmAddDraft(d)) added++; });
+      });
+    }
+    if (!added) {
+      fmStatus('No drafts added: ' + fmFull() + '.');
+      return;
+    }
+    fillmiss.drafts.splice(0, added);
+    fillmiss.added += added;
+    fmFillSets();
+    fmRender('No drafts left. Close the dialog to return to the font.');
+    afterChange();
+    const left = fillmiss.drafts.length;
+    fmStatus('Added ' + added.toLocaleString('en-US') + (added === 1 ? ' generated character' : ' generated characters') + ' to the font. Undo removes ' + (added === 1 ? 'it' : 'them') + '. ' +
+      (left ? left + ' left out: ' + fmFull() + '.' : 'No drafts left.'));
+  }
+
+  function fmRejectAll() {
+    if (!fillmiss.drafts.length) return;
+    fillmiss.drafts = [];
+    fmRender('No drafts left. The font is unchanged.');
+    fmStatus('Rejected all drafts. The font is unchanged.');
+  }
+
+  function openFillmiss() {
+    if (!$('fillmiss-dialog')) return;
+    fillmiss.drafts = [];
+    fillmiss.added = 0;
+    fmFillSets();
+    fmRender();
+    fmStatus('Pick the sets to fill and choose Make drafts. Nothing changes in the font until you accept a draft.');
+    openDialog('fillmiss-dialog');
+  }
+
+  if ($('fillmiss-dialog')) {
+    $('fm-sets').addEventListener('change', function (e) {
+      if (!e.target || !e.target.dataset || !e.target.dataset.fmSet) return;
+      fillmiss.drafts = [];
+      fmRender('Sets changed. Choose Make drafts to see drafts for the new choice.');
+      fmStatus('Sets changed. Choose Make drafts to see drafts for the new choice.');
+    });
+    $('fm-make').addEventListener('click', fmMake);
+    $('fm-accept-all').addEventListener('click', fmAcceptAll);
+    $('fm-reject-all').addEventListener('click', fmRejectAll);
+    $('fm-close').addEventListener('click', function () { $('fillmiss-dialog').close(); });
+    $('fm-list').addEventListener('click', function (e) {
+      if (!e.target || !e.target.closest) return;
+      const acc = e.target.closest('[data-fm-acc]');
+      if (acc) { fmAccept(Number(acc.dataset.fmAcc)); return; }
+      const rej = e.target.closest('[data-fm-rej]');
+      if (rej) fmReject(Number(rej.dataset.fmRej));
+    });
+    $('fillmiss-dialog').addEventListener('close', function () {
+      if (!fillmiss.added) return;
+      const n = fillmiss.added;
+      fillmiss.added = 0;
+      fillmiss.drafts = [];
+      flash('Added ' + n.toLocaleString('en-US') + (n === 1 ? ' generated character' : ' generated characters') + ' to the font. Undo removes ' + (n === 1 ? 'it.' : 'them.'), 6000);
+    });
   }
 
   // ---- start ----
