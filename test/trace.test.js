@@ -26,10 +26,11 @@ function ringArea(nodes) {
 const PLACE = { x: 0, y: 0, width: 1000, height: 1000 };
 
 test('the presets are the Black and White VectorCraft presets with their values', () => {
-  assert.equal(Trace.PRESETS.length, 6);
+  assert.equal(Trace.PRESETS.length, 7);
   assert.deepEqual(Trace.PRESETS.map((p) => p.name), [
-    'Default', 'Black and White Logo', 'Sketched Art', 'Silhouettes', 'Line Art', 'Technical Drawing'
+    'Default', 'Black and White Logo', 'Sketched Art', 'Silhouettes', 'Line Art', 'Technical Drawing', 'Ornate Initials'
   ]);
+  assert.deepEqual(Trace.presetSettings('ornate-initials'), { threshold: 150, paths: 88, corners: 35, noise: 2, snap: false });
   assert.deepEqual(Trace.presetSettings('default'), { threshold: 128, paths: 50, corners: 75, noise: 25, snap: false });
   assert.deepEqual(Trace.presetSettings('technical-drawing'), { threshold: 128, paths: 50, corners: 100, noise: 1, snap: true });
   assert.deepEqual(Trace.presetSettings('silhouettes'), { threshold: 200, paths: 50, corners: 50, noise: 90, snap: false });

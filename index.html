@@ -7,7 +7,7 @@
 <meta name="description" content="FontCraft is an offline font studio in the browser: import TTF and OTF fonts, edit vector outlines, and export real TrueType fonts.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c2185b'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='20' font-weight='700' text-anchor='middle' fill='%23fff'%3EA%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/fontcraft.css?v=32">
+<link rel="stylesheet" href="css/fontcraft.css?v=33">
 </head>
 <body>
 <div class="drop-overlay" id="drop-overlay" hidden aria-hidden="true"><div class="drop-box">Drop a font or a FontCraft project to open it</div></div>
@@ -35,7 +35,7 @@
         <kbd>Ctrl K</kbd>
       </button>
       <span class="pill" title="No internet link is needed. The project stays in this browser.">Works offline</span>
-      <span class="build-badge" title="The build number from build.json">FontCraft <b id="build-name">v1</b><span id="build-rev"> · Build 37</span></span>
+      <span class="build-badge" title="The build number from build.json">FontCraft <b id="build-name">v1</b><span id="build-rev"> · Build 38</span></span>
       <div class="win-controls" role="group" aria-label="Window">
         <button class="wctl" type="button" id="win-min" title="Minimize" aria-label="Minimize"><svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M0 5h10" stroke="currentColor" stroke-width="1"/></svg></button>
         <button class="wctl" type="button" id="win-max" title="Maximize" aria-label="Maximize"><svg class="ico-max" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1"/></svg><svg class="ico-restore" viewBox="0 0 10 10" aria-hidden="true" focusable="false" hidden><path d="M2.5 0.5h7v7" fill="none" stroke="currentColor" stroke-width="1"/><rect x="0.5" y="2.5" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1"/></svg></button>
@@ -155,6 +155,11 @@
           <button class="btn primary" type="button" id="layer-apply" data-ico="line" title="Put a copy of the center line in the art layer: a layer separate from the outlines">Apply line</button>
           <button class="btn" type="button" id="layer-refresh" data-ico="refresh" title="Copy the center line into the art layer again, for example after the outlines change" hidden>Refresh</button>
           <button class="btn" type="button" id="layer-remove" data-ico="trash" title="Delete the art layer of this letter; the outlines stay" hidden>Remove</button>
+        </div>
+        <div class="layer-color-row" id="layer-color-row" hidden>
+          <span class="layer-name">Art colour</span>
+          <input id="layer-color" type="color" value="#2f6fed" aria-label="Art layer colour">
+          <button class="btn" type="button" id="layer-color-theme" title="Use the theme accent colour again">Theme colour</button>
         </div>
         <div class="brush-block">
           <div class="brush-head"><span class="layer-name">Brush</span><span class="layer-info">Follow line to ribbon</span></div>
@@ -290,7 +295,7 @@
       <button class="zbtn" type="button" id="zoom-in" title="Zoom in (Ctrl++)" aria-label="Zoom in">+</button>
       <button class="zbtn zfit" type="button" id="zoom-fit" title="Fit the glyph box on screen (F)" aria-label="Fit the glyph box on screen">Fit</button>
     </div>
-    <span id="status-build">Build 37</span>
+    <span id="status-build">Build 38</span>
   </footer>
 </div>
 
@@ -336,7 +341,7 @@
   <form method="dialog">
     <h2 id="about-title">FontCraft</h2>
     <p class="hint">An offline font studio and creation tool. Import <code>.ttf</code>, <code>.otf</code>, <code>.ttc</code> and <code>.otc</code> collections, <code>.woff</code> and <code>.woff2</code> fonts, draw outlines with the Pen, Curve and point tools, trace a picture into outlines, set spacing and kerning by eye (with auto-spacing help), preview the font in words and at sizes, export <code>.ttf</code>, <code>.woff</code> and <code>.woff2</code> fonts with OpenType <code>GPOS</code> kerning, and send it to the Craft Fonts store. Like ZFontManager, it has a command palette (<kbd>Ctrl</kbd>+<kbd>K</kbd>), a specimen sheet PNG export, a character map, and an accent colour and interface font for the chosen theme; it also keeps <b>tags</b>, a <b>favorite</b> star and <b>notes</b> on each font family with Export and Import of that data, compares two to four fonts side by side, and copies a font name from Font properties. Like Font Manager, it sorts this font into <b>Categories</b> (Weight, Width, Slant, Spacing), lists its metadata in <b>Font properties</b>, names the <b>licence type</b>, shows the extra facts of an imported font (copyright, description, vendor, URLs, embedding, family kind), and filters and searches the character map by language, character, code point or glyph name. Like Typestash, it has <b>preview presets</b> with script samples, a <b>Scripts</b> coverage list, and glyph details in the character map. It looks and works like a Windows 11 app: a title bar with window controls (minimize to the desktop and taskbar, maximize in full screen, close and reopen from the desktop icon), a collapsible ribbon and a zoom slider. Every character can show a <b>center stroke line</b>: a smooth line through the middle of its strokes (View › Center stroke line, <kbd>S</kbd>), as a <b>true shape</b> line that stops where lines meet, or as a <b>follow line</b> that is the pen path to follow for calligraphy and other styles. Every letter can also hold an <b>art layer</b> apart from the outlines: a copy of the line, a brush ribbon, or a card behind the letter with a frame and a pattern. The art layer is saved with the project and font export never reads it. Like FontWizard, it keeps <b>Backups</b> of the project, runs preflight <b>Checks</b> before export, and copies characters from the source font into the project. The <b>Library…</b> dialog lists the fonts and emoji packs of the FontLib library (used by the FontCraft app for Android) with previews and downloads; a font opens for editing. Every button has an icon; the ribbon is one compact row of icons, and a hover shows the name and what the button does. A right-click on the canvas opens a menu for the point, handle, anchor, outline or empty space under the pointer, with a ring that shows what it will act on. Like GeoCraft (VectorCraft), it can <b>distort outlines</b> with Pucker &amp; Bloat, Roughen, Tweak, Twist, Zig Zag and 15 Warp styles (Arc, Bulge, Wave, Flag, Fisheye and more), one Undo step each. The project stays in this browser.</p>
-    <p class="about-build" id="about-build">Build 37</p>
+    <p class="about-build" id="about-build">Build 38</p>
     <p class="hint">Fonts for the Craft apps live in <code>xoxide101/craft-fonts</code>. The plan is in <code>docs/SPEC.md</code>.</p>
     <menu><button class="btn" value="close">Close</button></menu>
   </form>
@@ -551,12 +556,56 @@
   </div>
   <div class="imgfont-options">
     <label class="field"><span>Trace preset</span><select id="imgfont-preset" class="field-select" aria-label="Trace preset for the conversion"><option value="current">Picture panel settings (current)</option></select></label>
+    <label class="field" title="100 % traces the picture at its own pixels. Up to 255 % makes a small picture larger before tracing, for smoother curves. Values under 5 still work. The long side stops at 2048 pixels."><span>Resolution (%)</span><input id="imgfont-res" type="number" min="1" max="255" step="1" value="100" inputmode="numeric"></label>
     <label class="check"><input id="imgfont-replace" type="checkbox"><span>Replace outlines of characters that already have one</span></label>
+    <label class="check"><input id="imgfont-svg" type="checkbox"><span>Save an SVG file for each letter (in a ZIP)</span></label>
+    <label class="field" title="Fill colour of the letters in the SVG files"><span>SVG letter colour</span><input id="imgfont-color" type="color" value="#111111"></label>
   </div>
+  <p class="hint">Resolution: 100 % traces the picture at its own pixels; up to 255 % enlarges a small picture before tracing, which rounds and smooths fine curls. Values under 5 still work. For ornate initials, pick the <strong>Ornate Initials preset</strong>. The SVG files hold vector outlines only: outline them or scale them in any other app.</p>
   <p class="hint" id="imgfont-status" aria-live="polite">Choose pictures to convert.</p>
   <menu>
     <button class="btn" type="button" id="imgfont-close">Close</button>
     <button class="btn primary" type="button" id="imgfont-go" data-ico="check" disabled>Convert to glyphs</button>
+  </menu>
+</dialog>
+
+<dialog class="dialog dialog-wide" id="previews-dialog" aria-labelledby="previews-title">
+  <h2 id="previews-title">Previews and archive</h2>
+  <p class="hint">Make preview pages for any font FontCraft lists: this project, its source font, backups, the default fonts and My fonts. Preview pages show sample text at the sizes you pick (4 to 255 pt) and the character map. Export them as PNG pages, as a PDF, or as a clean ZIP archive with the font files.</p>
+  <div class="pf-grid">
+    <label class="field"><span>Font</span><select id="pf-font" class="field-select"></select></label>
+    <label class="field"><span>Sample text</span><input id="pf-sample" type="text" maxlength="80" value="Handgloves 0123" autocomplete="off" spellcheck="false"></label>
+    <label class="field field-wide"><span>Sizes (pt, 4 to 255, comma or space between)</span><input id="pf-sizes" type="text" value="4, 5, 6, 8, 10, 12, 16, 24, 36, 48, 72, 96, 120, 144, 180, 216, 255" autocomplete="off" spellcheck="false"></label>
+    <label class="field"><span>DPI</span><select id="pf-dpi" class="field-select"><option value="72">72</option><option value="96">96</option><option value="150" selected>150</option><option value="300">300</option><option value="600">600</option><option value="custom">Custom…</option></select></label>
+    <label class="field"><span>Custom DPI (36 to 1200)</span><input id="pf-dpi-custom" type="number" min="36" max="1200" step="1" value="150" disabled inputmode="numeric"></label>
+    <label class="field"><span>Preview resolution (px/em, 4 to 255)</span><input id="pf-res" type="range" min="4" max="255" step="1" value="96"><output id="pf-res-out">96 px/em</output></label>
+  </div>
+  <div class="pf-pages">
+    <label class="check"><input id="pf-page-sizes" type="checkbox" checked><span>Size sheet pages</span></label>
+    <label class="check"><input id="pf-page-map" type="checkbox" checked><span>Character map pages (64 per page)</span></label>
+  </div>
+  <div class="pf-proof-head">
+    <span class="layer-name">Resolution proof</span>
+    <span class="hint" id="pf-proof-note"></span>
+    <label class="field"><span>View scale</span><select id="pf-scale" class="field-select"><option value="auto">Fit, enlarge small proofs</option><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></label>
+  </div>
+  <div class="pf-proof-wrap"><canvas id="pf-proof" class="pf-proof" width="600" height="60" aria-label="Resolution proof"></canvas></div>
+  <span class="hint" id="pf-scale-note"></span>
+  <p class="hint" id="pf-status" role="status">Open Previews and archive to pick a font.</p>
+  <fieldset class="pf-archive">
+    <legend>Archive (.zip) contents</legend>
+    <label class="check"><input id="pf-inc-ttf" type="checkbox" checked><span>Font: TTF or OTF</span></label>
+    <label class="check"><input id="pf-inc-woff" type="checkbox" checked><span>WOFF</span></label>
+    <label class="check"><input id="pf-inc-woff2" type="checkbox" checked><span>WOFF2</span></label>
+    <label class="check"><input id="pf-inc-png" type="checkbox" checked><span>PNG preview pages</span></label>
+    <label class="check"><input id="pf-inc-pdf" type="checkbox" checked><span>PDF preview</span></label>
+    <label class="check"><input id="pf-inc-docs" type="checkbox" checked><span>README, fonts.css, LICENCE</span></label>
+  </fieldset>
+  <menu>
+    <button class="btn" type="button" id="pf-png">Export PNG pages</button>
+    <button class="btn" type="button" id="pf-pdf">Export PDF</button>
+    <button class="btn primary" type="button" id="pf-zip">Export archive (.zip)</button>
+    <button class="btn" type="button" id="pf-close">Close</button>
   </menu>
 </dialog>
 
@@ -887,13 +936,13 @@
 <input type="file" id="picture-file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/bmp" hidden>
 <input type="file" id="imgfont-files" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/bmp" multiple hidden>
 <input type="file" id="imgfont-sheet-file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/bmp" hidden>
-<script src="js/model.js?v=8"></script>
+<script src="js/model.js?v=9"></script>
 <script src="js/sfnt.js?v=5"></script>
 <script src="js/ttf.js?v=8"></script>
 <script src="js/vendor/craft-polyclip.js?v=3"></script>
 <script src="js/vector.js?v=5"></script>
 <script src="js/curve.js?v=12"></script>
-<script src="js/trace.js?v=5"></script>
+<script src="js/trace.js?v=6"></script>
 <script src="js/craft-fonts.js?v=3"></script>
 <script src="js/view.js?v=5"></script>
 <script src="js/vendor/brotli-encode.js?v=8"></script>
@@ -934,6 +983,9 @@
 <script src="js/icons.js?v=2"></script>
 <script src="js/pointmenu.js?v=1"></script>
 <script src="js/myfonts.js?v=1"></script>
-<script src="js/app.js?v=40"></script>
+<script src="js/pdf.js?v=1"></script>
+<script src="js/sheets.js?v=1"></script>
+<script src="js/glyphsvg.js?v=1"></script>
+<script src="js/app.js?v=41"></script>
 </body>
 </html>

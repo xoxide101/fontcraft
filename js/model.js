@@ -334,6 +334,9 @@
       art.style = 'card';
       art.card = cleanCard(raw.card);
     }
+    // Build 38: optional colour of the art layer (#rrggbb). No colour means
+    // the theme accent, as before. It never touches the outlines or the font.
+    if (/^#[0-9a-fA-F]{6}$/.test(String(raw.color || ''))) art.color = String(raw.color).toLowerCase();
     return art;
   }
 

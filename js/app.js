@@ -95,6 +95,10 @@
   const WOFF = window.FontCraftWOFF;
   const Spacing = window.FontCraftSpacing;
   const Zip = window.FontCraftZip;
+  // Build 38: preview pages for every font (js/sheets.js, js/pdf.js) and SVG letters (js/glyphsvg.js).
+  const Sheets = window.FontCraftSheets;
+  const PDF = window.FontCraftPDF;
+  const GlyphSVG = window.FontCraftGlyphSVG;
   const Starter = window.FontCraftStarter;
   const Send = window.FontCraftSend;
   const Library = window.FontCraftLibrary;
@@ -137,6 +141,8 @@
   /* The Waterfall sizes, in points, from ABDCraft's Test tab. */
   const LADDER = [8, 9, 10, 11, 12, 14, 16, 18, 21, 24, 28, 32, 36, 48, 60, 72, 96, 120];
   const PICTURE_MAX = 512;
+  const PICTURE_TRACE_MAX = 2048; // Build 38: Image to font working long side (with the resolution percent, up to 255%)
+  const IMG_TRACE_RES = { min: 1, max: 255, value: 100 };
   /* HTML character references: the named ones ABDCraft uses, else hex. */
   const NAMED_ENTITIES = {
     38: 'amp', 60: 'lt', 62: 'gt', 34: 'quot', 160: 'nbsp', 169: 'copy', 174: 'reg', 8482: 'trade',
@@ -517,6 +523,8 @@
         { label: 'Font library…', cmd: 'library', hint: 'Fonts and emoji packs from FontLib (RipperHybrid/FontCraft): previews, downloads and import' },
         { sep: true },
         { label: 'Export specimen…', cmd: 'specimen', hint: 'Save a specimen sheet PNG: the alphabet, sizes and sample text in this font (ZFontManager Export specimen)' },
+        { label: 'Previews & archive…', cmd: 'previews', hint: 'Preview pages (PNG, PDF) and a clean ZIP archive of any font FontCraft lists: this project, source font, backups, default fonts or My fonts' },
+        { label: 'Export letter as SVG…', cmd: 'export-svg', hint: 'Save the picked letter as an SVG file: vector outlines and the art layer colour, for other apps' },
         { label: 'Export TTF', cmd: 'export-ttf', hint: 'Write a TrueType (.ttf) font and check that the browser loads it' },
         { label: 'Export WOFF', cmd: 'export-woff', hint: 'Write a WOFF web font (.woff) and check that the browser loads it' },
         { label: 'Export WOFF2', cmd: 'export-woff2', hint: 'Write a WOFF2 web font (.woff2) and check that the browser loads it' },
@@ -725,6 +733,8 @@
     switch (cmd) {
       case 'start': openStartScreen(); break;
       case 'send': openSend(); break;
+      case 'previews': openPreviews(); break;
+      case 'export-svg': exportGlyphSVG(); break;
       case 'new': newFont(); break;
       case 'open': $('open-file').click(); break;
       case 'save': saveFile(); break;
@@ -1612,7 +1622,7 @@
 
   /* Build 32/34: filled art paths (brush ribbons, cards) in the accent colour,
    * nonzero fill with a paper keyline. */
-  function drawArtFills(ctx, map, paths, col) {
+  function drawArtFills(ctx, map, paths, col, colour) {
     const fills = paths.filter(function (p) { return p.fill && p.closed && p.points.length >= 3; });
     if (!fills.length) return;
     ctx.save();
@@ -1627,7 +1637,7 @@
       }
       ctx.closePath();
     }
-    ctx.fillStyle = col.accent;
+    ctx.fillStyle = colour || col.accent;
     ctx.globalAlpha = 0.86;
     ctx.fill('nonzero');
     ctx.globalAlpha = 0.9;
@@ -1864,6 +1874,53 @@
     flash(show ? 'Art layer shown: ' + artFlash(art) + '.' : 'Art layer hidden. The outlines are unchanged.');
   }
 
+  /* Build 38: colour of the art layer. It styles the art layer only: the
+   * outlines and the exported font file never change. */
+  function artTintChanged() {
+    const glyph = currentGlyph();
+    const art = glyphArt(glyph);
+    const input = $('layer-color');
+    if (!art || !input) return;
+    const colour = GlyphSVG.cleanColor(input.value, '');
+    if (!colour || art.color === colour) return;
+    mutate(function () { art.color = colour; });
+    afterChange();
+    flash('Art colour set to ' + colour + '. It colours the art layer on the canvas and in SVG letters; the outlines and the font file do not change.');
+  }
+
+  function artTintTheme() {
+    const glyph = currentGlyph();
+    const art = glyphArt(glyph);
+    if (!art || !art.color) return;
+    mutate(function () { delete art.color; });
+    afterChange();
+    flash('Art colour follows the theme again. The outlines and the font file do not change.');
+  }
+
+  /* Build 38: save the picked letter as an SVG file for other apps. The
+   * outlines stay vector paths; the art layer keeps its colour. */
+  function exportGlyphSVG() {
+    const glyph = currentGlyph();
+    if (!glyph) { flash('Pick a character first.'); return; }
+    const art = glyphArt(glyph);
+    const artUse = art && art.visible ? art : null;
+    const artColour = (art && art.color) || GlyphSVG.ART;
+    const label = glyph.cp === null ? glyph.name : Unicode.label(glyph.cp);
+    const text = GlyphSVG.svg({
+      contours: glyph.contours,
+      art: artUse,
+      color: GlyphSVG.INK,
+      artColor: artColour,
+      padding: 40,
+      title: (state.font.family || 'FontCraft') + ' ' + (state.font.style || 'Regular') + ' \u00b7 ' + label
+    });
+    if (!text) { flash('This letter has nothing to draw yet: it needs outlines or an art layer to export as SVG.'); return; }
+    const name = GlyphSVG.letterName(glyph.cp);
+    downloadBlob(new Blob([text], { type: 'image/svg+xml' }), name);
+    const bytes = new Blob([text]).size;
+    flash('Saved ' + name + ' (' + bytes.toLocaleString('en-US') + ' bytes): ' + glyph.contours.length + ' outline' + (glyph.contours.length === 1 ? '' : 's') + (artUse ? ' and the art layer in ' + artColour : '') + '. It is a vector SVG file for other apps.');
+  }
+
   function toggleOutlines() {
     state.showOutlines = !state.showOutlines;
     syncMenuChecks();
@@ -1910,6 +1967,14 @@
     $('layer-apply-btn').hidden = !!art;
     $('layer-refresh').hidden = !art;
     $('layer-remove').hidden = !art;
+    if ($('layer-color-row')) {
+      $('layer-color-row').hidden = !art;
+      if (art) {
+        $('layer-color').value = art.color || GlyphSVG.ART;
+        $('layer-color').title = 'Colour of the art layer on the canvas and in SVG letters. It never changes the outlines or the exported font.';
+        $('layer-color-theme').disabled = !art.color;
+      }
+    }
     const brush = brushOptions();
     if ($('brush-nib')) {
       $('brush-nib').value = String(brush.nib);
@@ -3846,7 +3911,7 @@
   /* Read a picture file into a working canvas: black ink on white paper,
    * never bigger than `max` pixels on its long side. Resolves to null when
    * the file is not a picture the browser can read. */
-  function pictureCanvas(file, max) {
+  function pictureCanvas(file, max, scalePct) {
     return new Promise(function (resolve) {
       const url = URL.createObjectURL(file);
       const img = new Image();
@@ -3855,13 +3920,18 @@
         const h = img.naturalHeight || img.height;
         URL.revokeObjectURL(url);
         if (!w || !h) { resolve(null); return; }
-        const k = Math.min(1, max / Math.max(w, h));
+        // Build 38: with scalePct (1..255 %) the picture can grow before it is
+        // traced, so small ornate pictures keep smoother curves. The long side
+        // never passes `max`; without scalePct it only ever shrinks.
+        const size = Sheets.workSize(w, h, scalePct, max);
         const work = document.createElement('canvas');
-        work.width = Math.max(1, Math.round(w * k));
-        work.height = Math.max(1, Math.round(h * k));
+        work.width = size.width;
+        work.height = size.height;
         const cctx = work.getContext('2d', { willReadFrequently: true });
         cctx.fillStyle = '#ffffff';
         cctx.fillRect(0, 0, work.width, work.height);
+        cctx.imageSmoothingEnabled = true;
+        cctx.imageSmoothingQuality = 'high';
         cctx.drawImage(img, 0, 0, work.width, work.height);
         resolve(work);
       };
@@ -5222,7 +5292,7 @@
     // are drawn first, then the outlines on top.
     const cardArt = glyph ? glyphArt(glyph) : null;
     const cardShown = !!(cardArt && cardArt.style === 'card' && cardArt.visible && state.showStroke);
-    if (cardShown) drawArtFills(ctx, map, cardArt.strokes, col);
+    if (cardShown) drawArtFills(ctx, map, cardArt.strokes, col, cardArt.color || col.accent);
 
     // The outlines of the glyph.
     if (state.showOutlines && glyph && glyph.contours.length) {
@@ -5274,7 +5344,9 @@
       // Build 34: a card layer was already drawn behind the letter.
       const fillPaths = linePaths.filter(function (p) { return p.fill && p.closed && p.points.length >= 3; });
       const paths = linePaths.filter(function (p) { return !p.fill; });
-      if (fillPaths.length) drawArtFills(ctx, map, fillPaths, col);
+      // Build 38: an art layer can have its own colour (art.color); without one it keeps the theme accent.
+      const artTint = art && art.color && art.visible ? art.color : col.accent;
+      if (fillPaths.length) drawArtFills(ctx, map, fillPaths, col, artTint);
       if (paths.length) {
         const traceStrokePath = function (path) {
           const pts = path.points;
@@ -5321,12 +5393,12 @@
         for (const path of paths) traceStrokePath(path);
         ctx.stroke();
         ctx.globalAlpha = 1;
-        ctx.strokeStyle = col.accent;
+        ctx.strokeStyle = artTint;
         ctx.lineWidth = 2.2;
         ctx.beginPath();
         for (const path of paths) traceStrokePath(path);
         ctx.stroke();
-        ctx.fillStyle = col.accent;
+        ctx.fillStyle = artTint;
         for (const path of paths) {
           if (path.points.length !== 1) continue;
           const p = map(path.points[0].x, path.points[0].y);
@@ -5349,7 +5421,7 @@
           ctx.globalAlpha = 1;
           ctx.beginPath();
           ctx.arc(p.x, p.y, 5.6, 0, Math.PI * 2);
-          ctx.fillStyle = col.accent;
+          ctx.fillStyle = artTint;
           ctx.fill();
           ctx.fillStyle = col.paper;
           ctx.font = '700 9px system-ui, -apple-system, "Segoe UI", sans-serif';
@@ -6644,6 +6716,11 @@
     if (mode === 'sheet' && !sheetFile) { updateImgFontPlan(); return; }
     const options = imgfontSettings();
     const what = imgfontSettingsText();
+    // Build 38: working resolution (1..255 %, 100 % = original pixels), and
+    // optional SVG files for each letter in a ZIP.
+    const resPct = Sheets.clampInt($('imgfont-res') ? $('imgfont-res').value : IMG_TRACE_RES.value, IMG_TRACE_RES.min, IMG_TRACE_RES.max, IMG_TRACE_RES.value);
+    const svgOn = !!($('imgfont-svg') && $('imgfont-svg').checked);
+    const svgInk = GlyphSVG.cleanColor($('imgfont-color') ? $('imgfont-color').value : '', GlyphSVG.INK);
     const pause = function () { return new Promise(function (r) { setTimeout(r, 0); }); };
     imgfont.busy = true;
     if (go) go.disabled = true;
@@ -6657,7 +6734,7 @@
           const nm = f && f.file ? (f.file.name || 'picture') : 'picture';
           if (status) status.textContent = 'Converting picture ' + (i + 1) + ' of ' + jobs.length + ' (' + nm + ')…';
           await pause();
-          const canvas = f ? await pictureCanvas(f.file, PICTURE_MAX) : null;
+          const canvas = f ? await pictureCanvas(f.file, PICTURE_TRACE_MAX, resPct) : null;
           if (!canvas) { failed.push({ name: nm, why: 'not a readable picture' }); continue; }
           let result = null;
           try { result = tracePixels(imageDataOf(canvas), canvas.width, canvas.height, job.cp, options); } catch (err) { result = null; }
@@ -6666,7 +6743,7 @@
           made.push({ cp: job.cp, contours: result.contours, name: nm });
         }
       } else {
-        const sheetCanvas = await pictureCanvas(sheetFile, SHEET_PIXELS);
+        const sheetCanvas = await pictureCanvas(sheetFile, SHEET_PIXELS, resPct);
         if (!sheetCanvas) {
           if (status) status.textContent = 'Could not read that sheet picture.';
           return;
@@ -6715,6 +6792,7 @@
         } else if (g.contours.length) replaced++;
         else filled++;
         g.contours = m.contours;
+        m.stored = true;
         if (first === null) first = m.cp;
       }
     });
@@ -6739,6 +6817,27 @@
     const kept = rows.length - jobs.length;
     if (kept > 0) text += ' ' + kept + ' left out (kept, without a character, or the same one twice).';
     if (failed.length) text += ' No outline from: ' + failed.map(function (f) { return f.name + ' (' + f.why + ')'; }).join(', ') + '.';
+    if (svgOn) {
+      const svgFiles = [];
+      const used = {};
+      made.forEach(function (m) {
+        if (!m.stored) return;
+        const svgText = GlyphSVG.svg({
+          contours: m.contours, color: svgInk, padding: 40,
+          title: (state.font.family || 'FontCraft') + ' ' + (state.font.style || 'Regular') + ' \u00b7 ' + Unicode.label(m.cp)
+        });
+        const name = GlyphSVG.letterName(m.cp);
+        if (!svgText || used[name]) return;
+        used[name] = true;
+        svgFiles.push({ name: name, data: svgText });
+      });
+      if (svgFiles.length) {
+        const svgZip = Zip.buildZip(svgFiles, { now: Date.now() });
+        const svgName = pfSlug({ family: state.font.family, style: state.font.style }) + '-letters-svg.zip';
+        downloadBlob(new Blob([svgZip], { type: 'application/zip' }), svgName);
+        text += ' Saved ' + svgFiles.length + ' SVG letter' + (svgFiles.length === 1 ? '' : 's') + ' (' + svgInk + ') in ' + svgName + ': ' + svgZip.length.toLocaleString('en-US') + ' bytes.';
+      }
+    }
     flash(text, 10000);
   }
 
@@ -10325,6 +10424,559 @@
       const text = (btn.textContent || '').trim();
       if (text) btn.setAttribute('aria-label', text);
     });
+  }
+
+  // ---- Build 38: previews and archive (any font in FontCraft), SVG letters ----
+
+  const pf = { lanes: [], info: null, face: null, faceName: '', seq: 0, loadSeq: 0, scale: 'auto', busy: false, cache: null };
+
+  function pfStatus(text) {
+    const el = $('pf-status');
+    if (el) el.textContent = text || '';
+  }
+
+  function pfPause() { return new Promise(function (r) { setTimeout(r, 0); }); }
+
+  function pfButtons() {
+    const off = pf.busy || !pf.info;
+    ['pf-png', 'pf-pdf', 'pf-zip'].forEach(function (id) { if ($(id)) $(id).disabled = off; });
+  }
+
+  function pfSlug(lane) {
+    let s = ((lane && lane.family ? lane.family : '') + ' ' + (lane && lane.style ? lane.style : '')).toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    if (s.length > 48) s = s.slice(0, 48).replace(/-+$/, '');
+    return s || 'font';
+  }
+
+  function pfDpi() {
+    const sel = $('pf-dpi');
+    if (!sel) return Sheets.DEFAULT_DPI;
+    return sel.value === 'custom' ? Sheets.cleanDpi($('pf-dpi-custom').value) : Sheets.cleanDpi(sel.value);
+  }
+
+  function pfRes() {
+    return Sheets.cleanRes($('pf-res') ? $('pf-res').value : Sheets.DEFAULT_RES);
+  }
+
+  function pfPlan() {
+    const sel = $('pf-font');
+    const lane = pf.info ? pf.info.lane : (pf.lanes.find(function (l) { return l.id === (sel ? sel.value : ''); }) || { family: 'Font', style: 'Regular' });
+    return Sheets.plan({
+      family: lane.family, style: lane.style,
+      sample: $('pf-sample') ? $('pf-sample').value : '',
+      sizes: $('pf-sizes') ? $('pf-sizes').value : '',
+      dpi: pfDpi(), res: pfRes(),
+      cps: pf.info ? pf.info.cps : [],
+      include: { sizes: $('pf-page-sizes') ? $('pf-page-sizes').checked : true, map: $('pf-page-map') ? $('pf-page-map').checked : true }
+    });
+  }
+
+  function pfFillFonts() {
+    const sel = $('pf-font');
+    if (!sel) return;
+    const old = sel.value || 'project';
+    pf.lanes = fontLanes(true);
+    sel.textContent = '';
+    pf.lanes.forEach(function (lane) {
+      const o = document.createElement('option');
+      o.value = lane.id;
+      o.textContent = lane.label;
+      sel.appendChild(o);
+    });
+    sel.value = pf.lanes.some(function (l) { return l.id === old; }) ? old : (pf.lanes[0] ? pf.lanes[0].id : '');
+  }
+
+  async function pfLoadLane() {
+    const seq = ++pf.loadSeq;
+    pf.info = null;
+    pf.cache = null;
+    pfButtons();
+    if (pf.face) { try { document.fonts.delete(pf.face); } catch (err) { /* old face */ } pf.face = null; }
+    const lane = pf.lanes.find(function (l) { return l.id === $('pf-font').value; });
+    if (!lane) { pfStatus('Pick a font to preview.'); pfUpdateSummary(); pfDrawProof(); return; }
+    pfStatus('Reading ' + lane.short + '…');
+    try {
+      const data = await laneBytes(lane);
+      if (seq !== pf.loadSeq) return;
+      const name = 'FontCraftPreview' + (++pf.seq);
+      const copy = data.bytes.buffer.slice(data.bytes.byteOffset, data.bytes.byteOffset + data.bytes.byteLength);
+      const face = new FontFace(name, copy);
+      await face.load();
+      if (seq !== pf.loadSeq) { try { document.fonts.delete(face); } catch (err) { /* late face */ } return; }
+      document.fonts.add(face);
+      pf.face = face;
+      pf.faceName = name;
+      pf.info = { lane: lane, bytes: data.bytes, cps: data.cps || new Set(), upm: data.upm || 1000, metrics: data.metrics || null };
+      pfStatus('Ready. Export PNG pages, a PDF or an archive, or change the settings.');
+      pfUpdateSummary();
+      pfDrawProof();
+      pfButtons();
+    } catch (err) {
+      if (seq !== pf.loadSeq) return;
+      pfStatus('This font could not be read: ' + (err && err.message ? err.message : 'unknown error') + '.');
+      pfUpdateSummary();
+      pfDrawProof();
+      pfButtons();
+    }
+  }
+
+  function pfUpdateSummary() {
+    const note = $('pf-proof-note');
+    const res = pfRes();
+    if ($('pf-res-out')) $('pf-res-out').textContent = res + ' px/em';
+    if ($('pf-dpi-custom')) $('pf-dpi-custom').disabled = $('pf-dpi').value !== 'custom';
+    if (!note) return;
+    if (!pf.info) { note.textContent = 'Pick a font that FontCraft can read.'; return; }
+    note.textContent = Sheets.summary(pfPlan(), pf.info.cps.size, pf.info.upm);
+  }
+
+  /* The resolution proof: the sample text drawn at the chosen px/em (4..255)
+   * as real pixels, then shown at a view scale so low values stay viewable. */
+  function pfDrawProof() {
+    const canvas = $('pf-proof');
+    if (!canvas) return;
+    const scaleNote = $('pf-scale-note');
+    const res = pfRes();
+    const text = Sheets.cleanSample($('pf-sample') ? $('pf-sample').value : '');
+    if (!pf.info || !pf.faceName) {
+      canvas.width = 600;
+      canvas.height = 60;
+      const c0 = canvas.getContext('2d');
+      c0.fillStyle = '#ffffff';
+      c0.fillRect(0, 0, 600, 60);
+      c0.fillStyle = '#666666';
+      c0.font = '13px system-ui, sans-serif';
+      c0.fillText('Choose a font to see the resolution proof.', 12, 34);
+      canvas.style.width = '600px';
+      canvas.style.height = '60px';
+      canvas.style.imageRendering = 'auto';
+      if (scaleNote) scaleNote.textContent = '';
+      return;
+    }
+    const proof = document.createElement('canvas');
+    const pctx = proof.getContext('2d');
+    const fontCss = res + 'px "' + pf.faceName + '", sans-serif';
+    pctx.font = fontCss;
+    const tw = Math.max(1, Math.ceil(pctx.measureText(text).width));
+    const mtr = pf.info.metrics || {};
+    const asc = mtr.ascender > 0 ? mtr.ascender : 0.8;
+    const desc = mtr.descender > 0 ? mtr.descender : 0.2;
+    const ascPx = Math.max(1, Math.ceil(res * asc));
+    const descPx = Math.max(1, Math.ceil(res * desc));
+    const pad = Math.max(2, Math.round(res * 0.12));
+    const wpx = tw + pad * 2;
+    const hpx = ascPx + descPx + pad * 2;
+    proof.width = wpx;
+    proof.height = hpx;
+    pctx.fillStyle = '#ffffff';
+    pctx.fillRect(0, 0, wpx, hpx);
+    pctx.fillStyle = '#111111';
+    pctx.textBaseline = 'alphabetic';
+    pctx.font = fontCss;
+    pctx.fillText(text, pad, pad + ascPx);
+    canvas.width = wpx;
+    canvas.height = hpx;
+    canvas.getContext('2d').drawImage(proof, 0, 0);
+    const wrap = canvas.parentElement;
+    const avail = Math.max(160, (wrap && wrap.clientWidth ? wrap.clientWidth : 700) - 6);
+    let scale;
+    if (pf.scale === 'auto') scale = Math.min(12, avail / wpx, 190 / hpx);
+    else scale = Number(pf.scale) || 1;
+    scale = Math.max(0.05, scale);
+    canvas.style.width = Math.max(1, Math.round(wpx * scale)) + 'px';
+    canvas.style.height = Math.max(1, Math.round(hpx * scale)) + 'px';
+    canvas.style.imageRendering = scale >= 1.5 ? 'pixelated' : 'auto';
+    canvas.setAttribute('aria-label', 'Resolution proof of ' + text + ' at ' + res + ' pixels per em');
+    if (scaleNote) {
+      scaleNote.textContent = wpx.toLocaleString('en-US') + ' × ' + hpx.toLocaleString('en-US') + ' px at ' + res + ' px/em, shown at ' +
+        (Math.round(scale * 100) / 100) + '×' + (scale >= 1.5 ? ' (pixels enlarged)' : '') + '.';
+    }
+  }
+
+  function pfControlsChanged() {
+    pfUpdateSummary();
+    pfDrawProof();
+  }
+
+  function pfSizesCommitted() {
+    const el = $('pf-sizes');
+    if (!el) return;
+    el.value = Sheets.cleanSizes(el.value).join(', ');
+    pfControlsChanged();
+  }
+
+  function pfDpiCommitted() {
+    const sel = $('pf-dpi');
+    const el = $('pf-dpi-custom');
+    if (!sel || !el) return;
+    el.disabled = sel.value !== 'custom';
+    if (sel.value === 'custom') el.value = String(Sheets.cleanDpi(el.value));
+    pfControlsChanged();
+  }
+
+  function pfProofScale() {
+    pf.scale = $('pf-scale') ? $('pf-scale').value : 'auto';
+    pfDrawProof();
+  }
+
+  function pfCacheKey(plan, info) {
+    return JSON.stringify({
+      font: info.lane.id, face: pf.faceName, dpi: plan.dpi, sample: plan.sample,
+      pages: plan.pages.map(function (p) {
+        return p.kind === 'sizes'
+          ? ['s', p.rows.map(function (r) { return r.size + ':' + r.top; })]
+          : ['m', p.cells.map(function (c) { return c.cp; })];
+      })
+    });
+  }
+
+  /* Draw every preview page at the DPI pixel size: white page, header with the
+   * font name and style, size rows or the character map. Each page gives a PNG
+   * for the archive and a JPEG for the PDF. Pages are kept while the settings
+   * stay the same, so a PDF export after a PNG export does not render twice. */
+  async function pfPages(plan, info) {
+    const key = pfCacheKey(plan, info);
+    if (pf.cache && pf.cache.key === key) return pf.cache.out;
+    const px = Sheets.pagePx(plan.dpi);
+    const k = plan.dpi / 72;
+    const sans = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+    const familyCss = '"' + pf.faceName + '", serif';
+    const out = [];
+    for (let i = 0; i < plan.pages.length; i++) {
+      const page = plan.pages[i];
+      pfStatus('Rendering page ' + (i + 1) + ' of ' + plan.pages.length + ' at ' + plan.dpi + ' DPI…');
+      await pfPause();
+      const canvas = document.createElement('canvas');
+      canvas.width = px.w;
+      canvas.height = px.h;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, px.w, px.h);
+      const left = Sheets.MARGIN * k;
+      const right = (Sheets.PAGE_PT.w - Sheets.MARGIN) * k;
+      ctx.textBaseline = 'alphabetic';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#111111';
+      ctx.font = '700 ' + (14 * k) + 'px ' + sans;
+      ctx.fillText(plan.title, left, (Sheets.MARGIN + 12) * k, right - left - 70 * k);
+      ctx.fillStyle = '#555555';
+      ctx.font = (7.5 * k) + 'px ' + sans;
+      let sub;
+      if (page.kind === 'sizes') sub = 'Size sheet \u00b7 ' + plan.sample + ' \u00b7 ' + plan.dpi + ' DPI';
+      else sub = 'Character map \u00b7 ' + plan.mapShown + (plan.mapTotal > plan.mapShown ? ' of ' + plan.mapTotal : '') + ' characters \u00b7 ' + plan.dpi + ' DPI';
+      ctx.fillText(sub, left, (Sheets.MARGIN + 24) * k, right - left - 70 * k);
+      ctx.textAlign = 'right';
+      ctx.fillText('Page ' + page.number + ' of ' + page.count, right, (Sheets.MARGIN + 24) * k);
+      ctx.strokeStyle = '#c8c8c8';
+      ctx.lineWidth = Math.max(1, 0.75 * k);
+      ctx.beginPath();
+      ctx.moveTo(left, (Sheets.MARGIN + Sheets.HEADER - 8) * k);
+      ctx.lineTo(right, (Sheets.MARGIN + Sheets.HEADER - 8) * k);
+      ctx.stroke();
+      if (page.kind === 'sizes') {
+        page.rows.forEach(function (row) {
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#666666';
+          ctx.font = (7.5 * k) + 'px ' + sans;
+          ctx.fillText(Sheets.labelOf(row.size), left, row.labelY * k);
+          ctx.fillStyle = '#111111';
+          ctx.font = Math.max(1, row.size * k) + 'px ' + familyCss;
+          ctx.fillText(row.text, left, row.baseline * k);
+        });
+      } else {
+        page.cells.forEach(function (cell) {
+          ctx.strokeStyle = '#e4e4e4';
+          ctx.lineWidth = Math.max(1, 0.5 * k);
+          ctx.strokeRect(Math.round(cell.x * k) + 0.5, Math.round(cell.y * k) + 0.5, Math.round(cell.w * k) - 1, Math.round(cell.h * k) - 1);
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#111111';
+          ctx.font = Math.max(1, cell.glyphSize * k) + 'px ' + familyCss;
+          ctx.fillText(cell.ch, cell.cx * k, cell.base * k);
+          ctx.fillStyle = '#666666';
+          ctx.font = (cell.labelSize * k) + 'px ' + sans;
+          ctx.fillText(Sheets.mapLabel(cell.cp), cell.cx * k, cell.labelY * k);
+        });
+      }
+      const png = await new Promise(function (resolve) { canvas.toBlob(resolve, 'image/png'); });
+      const jpegBlob = await new Promise(function (resolve) { canvas.toBlob(resolve, 'image/jpeg', 0.92); });
+      if (!png || !jpegBlob) throw new Error('the browser could not make page ' + (i + 1));
+      const jpeg = new Uint8Array(await jpegBlob.arrayBuffer());
+      out.push({ page: page, png: png, jpeg: jpeg, width: px.w, height: px.h, dpi: plan.dpi });
+      canvas.width = 1;
+      canvas.height = 1;
+    }
+    pf.cache = { key: key, out: out };
+    return out;
+  }
+
+  function pfTable(inc) {
+    const names = [];
+    if (inc.ttf) names.push('TTF/OTF');
+    if (inc.woff) names.push('WOFF');
+    if (inc.woff2) names.push('WOFF2');
+    if (inc.png) names.push('PNG pages');
+    if (inc.pdf) names.push('PDF');
+    if (inc.docs) names.push('README, fonts.css, licence');
+    return names.join(', ');
+  }
+
+  function pfLicenceText(lane) {
+    const lines = ['Font: ' + lane.family + ' ' + lane.style, ''];
+    if (lane.kind === 'builtin') {
+      const entry = Builtin.FONTS.find(function (f) { return f.id === lane.builtinId; });
+      if (entry) { lines.push(Builtin.sourceText(entry)); lines.push(''); }
+      lines.push(Builtin.licenceOf(entry) || 'See the source above for the licence of this font.');
+    } else if (lane.kind === 'myfont') {
+      lines.push('Source: My fonts. A font file added in FontCraft by the user and kept in this browser.');
+      lines.push('');
+      lines.push('Licence: as supplied with the original file. Check the terms of that font before you share it.');
+    } else if (lane.kind === 'source') {
+      lines.push('Source: the source font of this FontCraft project.');
+      lines.push('');
+      lines.push('Licence: as supplied with the original font file. Check its terms before you share it.');
+    } else if (lane.kind === 'backup') {
+      lines.push('Source: a backup of a FontCraft project, saved in this browser.');
+      lines.push('');
+      lines.push('Licence: see the licence of the original font or the font owner.');
+    } else {
+      lines.push('Source: this FontCraft project.');
+      lines.push('');
+      lines.push('Licence: see the licence of the original font or the font owner.');
+    }
+    return lines.join('\n') + '\n';
+  }
+
+  function pfReadmeText(plan, lane, info, fileList) {
+    const lines = [];
+    lines.push(lane.family + ' ' + lane.style);
+    lines.push('A clean font archive made with FontCraft.');
+    lines.push('');
+    lines.push('Font: ' + lane.family + ' ' + lane.style);
+    lines.push('Source: ' + ({ project: 'this FontCraft project', source: 'source font', backup: 'backup in this browser', builtin: 'built-in default font', myfont: 'My fonts' }[lane.kind] || 'FontCraft'));
+    lines.push('Glyphs: ' + (info.cps ? info.cps.size : 0));
+    lines.push('Units per em: ' + info.upm);
+    lines.push('Sizes in the preview: ' + plan.sizes.join(', ') + ' pt');
+    lines.push('Preview: ' + plan.dpi + ' DPI \u00b7 ' + (plan.pages.length ? plan.pages.length + ' page' + (plan.pages.length === 1 ? '' : 's') : 'no preview pages') + ' \u00b7 sample text: ' + plan.sample);
+    lines.push('Preview resolution proof: ' + plan.res + ' pixels per em');
+    lines.push('');
+    lines.push('Files:');
+    fileList.forEach(function (f) { lines.push('  ' + f); });
+    lines.push('  README.txt');
+    lines.push('');
+    lines.push('font-family in fonts.css: "' + lane.family + ' ' + lane.style + '"');
+    lines.push('Use fonts.css to load the web fonts in a web page. Use the TTF or OTF file in desktop apps.');
+    lines.push('See LICENCE.txt for the licence of this font.');
+    return lines.join('\n') + '\n';
+  }
+
+  function pfFontsCss(lane, base, have) {
+    const fam = (lane.family + ' ' + lane.style).replace(/["\\]/g, '');
+    const src = [];
+    if (have.woff2) src.push('url("' + base + '.woff2") format("woff2")');
+    if (have.woff) src.push('url("' + base + '.woff") format("woff")');
+    if (have.ttf) src.push('url("' + base + (have.otf ? '.otf' : '.ttf') + '") format("' + (have.otf ? 'opentype' : 'truetype') + '")');
+    if (!src.length) return '';
+    return '@font-face {\n  font-family: "' + fam + '";\n  src: ' + src.join(',\n       ') + ';\n  font-weight: normal;\n  font-style: normal;\n}\n';
+  }
+
+  async function pfReady() {
+    if (pf.busy) return null;
+    if (!pf.info) { pfStatus('Pick a font that FontCraft can read first.'); return null; }
+    return pf.info;
+  }
+
+  async function pfExportPng() {
+    const info = await pfReady();
+    if (!info) return;
+    const plan = pfPlan();
+    if (!plan.pages.length) { pfStatus('Pick at least one page: size sheet pages, character map pages, or both.'); return; }
+    pf.busy = true;
+    pfButtons();
+    try {
+      const out = await pfPages(plan, info);
+      const slug = pfSlug(info.lane);
+      const files = [];
+      for (let i = 0; i < out.length; i++) {
+        const num = ('0' + (i + 1)).slice(-2);
+        files.push({ name: slug + '-preview-' + num + '.png', data: new Uint8Array(await out[i].png.arrayBuffer()) });
+      }
+      const zip = Zip.buildZip(files, { now: Date.now() });
+      downloadBlob(new Blob([zip], { type: 'application/zip' }), slug + '-previews-png.zip');
+      pfStatus('Exported ' + files.length + ' PNG page' + (files.length === 1 ? '' : 's') + ' at ' + plan.dpi + ' DPI in ' + slug + '-previews-png.zip (' + zip.length.toLocaleString('en-US') + ' bytes).');
+    } catch (err) {
+      pfStatus('The PNG pages could not be made: ' + (err && err.message ? err.message : 'unknown error') + '.');
+    } finally {
+      pf.busy = false;
+      pfButtons();
+    }
+  }
+
+  async function pfExportPdf() {
+    const info = await pfReady();
+    if (!info) return;
+    const plan = pfPlan();
+    if (!plan.pages.length) { pfStatus('Pick at least one page: size sheet pages, character map pages, or both.'); return; }
+    pf.busy = true;
+    pfButtons();
+    try {
+      const out = await pfPages(plan, info);
+      const pdf = PDF.build(out.map(function (pg) { return { jpeg: pg.jpeg, width: pg.width, height: pg.height, dpi: pg.dpi }; }), {
+        title: plan.family + ' ' + plan.style + ' preview',
+        subject: plan.sample,
+        creator: 'FontCraft'
+      });
+      const slug = pfSlug(info.lane);
+      downloadBlob(new Blob([pdf], { type: 'application/pdf' }), slug + '-preview.pdf');
+      pfStatus('Exported ' + slug + '-preview.pdf: ' + out.length + ' page' + (out.length === 1 ? '' : 's') + ' at ' + plan.dpi + ' DPI (' + pdf.length.toLocaleString('en-US') + ' bytes).');
+    } catch (err) {
+      pfStatus('The PDF could not be made: ' + (err && err.message ? err.message : 'unknown error') + '.');
+    } finally {
+      pf.busy = false;
+      pfButtons();
+    }
+  }
+
+  async function pfExportZip() {
+    const info = await pfReady();
+    if (!info) return;
+    const lane = info.lane;
+    const inc = {
+      ttf: $('pf-inc-ttf').checked, woff: $('pf-inc-woff').checked, woff2: $('pf-inc-woff2').checked,
+      png: $('pf-inc-png').checked, pdf: $('pf-inc-pdf').checked, docs: $('pf-inc-docs').checked
+    };
+    if (!inc.ttf && !inc.woff && !inc.woff2 && !inc.png && !inc.pdf && !inc.docs) { pfStatus('Pick at least one item for the archive.'); return; }
+    const plan = pfPlan();
+    if ((inc.png || inc.pdf) && !plan.pages.length) { pfStatus('The archive needs a preview page: turn on size sheet pages or character map pages.'); return; }
+    pf.busy = true;
+    pfButtons();
+    const slug = pfSlug(lane);
+    const folder = slug + '/';
+    const notes = [];
+    try {
+      const files = [];
+      const list = [];
+      const sfnt = info.bytes;
+      const sig = sfnt && sfnt.length >= 4 ? String.fromCharCode(sfnt[0], sfnt[1], sfnt[2], sfnt[3]) : '';
+      const sfntOk = sig === '\u0000\u0001\u0000\u0000' || sig === 'OTTO' || sig === 'true';
+      const have = { ttf: false, woff: false, woff2: false, otf: false };
+      const base = folder + slug;
+      if (inc.ttf) {
+        if (sfntOk) {
+          have.ttf = true;
+          have.otf = sig === 'OTTO';
+          files.push({ name: base + (have.otf ? '.otf' : '.ttf'), data: sfnt });
+          list.push(slug + (have.otf ? '.otf' : '.ttf'));
+        } else {
+          notes.push('TTF/OTF left out: the font bytes are not an SFNT font');
+        }
+      }
+      if (inc.woff || inc.woff2) {
+        if (!sfntOk) {
+          notes.push('WOFF and WOFF2 left out: the font bytes are not an SFNT font');
+        } else {
+          if (inc.woff) {
+            pfStatus('Making the WOFF font…');
+            await pfPause();
+            try {
+              const woff = await WOFF.buildWOFF(null, { sfnt: sfnt });
+              have.woff = true;
+              files.push({ name: base + '.woff', data: woff });
+              list.push(slug + '.woff');
+            } catch (err) {
+              notes.push('WOFF left out (' + (err && err.message ? err.message : 'error') + ')');
+            }
+          }
+          if (inc.woff2) {
+            pfStatus('Making the WOFF2 font…');
+            await pfPause();
+            try {
+              const woff2 = await WOFF.buildWOFF2(null, { sfnt: sfnt });
+              have.woff2 = true;
+              files.push({ name: base + '.woff2', data: woff2 });
+              list.push(slug + '.woff2');
+            } catch (err) {
+              notes.push('WOFF2 left out (' + (err && err.message ? err.message : 'error') + ')');
+            }
+          }
+        }
+      }
+      if (inc.png || inc.pdf) {
+        const out = await pfPages(plan, info);
+        for (let i = 0; i < out.length; i++) {
+          const num = ('0' + (i + 1)).slice(-2);
+          const pngName = 'previews/' + slug + '-preview-' + num + '.png';
+          if (inc.png) {
+            files.push({ name: folder + pngName, data: new Uint8Array(await out[i].png.arrayBuffer()) });
+            list.push(pngName);
+          }
+        }
+        if (inc.pdf) {
+          pfStatus('Making the PDF preview…');
+          await pfPause();
+          const pdf = PDF.build(out.map(function (pg) { return { jpeg: pg.jpeg, width: pg.width, height: pg.height, dpi: pg.dpi }; }), {
+            title: plan.family + ' ' + plan.style + ' preview',
+            subject: plan.sample,
+            creator: 'FontCraft'
+          });
+          const pdfName = 'previews/' + slug + '-preview.pdf';
+          files.push({ name: folder + pdfName, data: pdf });
+          list.push(pdfName);
+        }
+      }
+      if (inc.docs) {
+        const css = pfFontsCss(lane, slug, have);
+        if (css) { files.push({ name: folder + 'fonts.css', data: css }); list.push('fonts.css'); }
+        else notes.push('fonts.css left out: the archive has no font files');
+        files.push({ name: folder + 'LICENCE.txt', data: pfLicenceText(lane) });
+        list.push('LICENCE.txt');
+        list.push('README.txt');
+        files.push({ name: folder + 'README.txt', data: pfReadmeText(plan, lane, info, list) });
+      }
+      if (!files.length) {
+        pfStatus('Nothing to put in the archive: pick a font file, a preview, or the README and licence.');
+        return;
+      }
+      const zip = Zip.buildZip(files, { now: Date.now() });
+      downloadBlob(new Blob([zip], { type: 'application/zip' }), slug + '-archive.zip');
+      pfStatus('Exported ' + slug + '-archive.zip: ' + files.length + ' file' + (files.length === 1 ? '' : 's') + ' (' + pfTable(inc) + ') at ' + plan.dpi + ' DPI, ' + zip.length.toLocaleString('en-US') + ' bytes.' +
+        (notes.length ? ' Note: ' + notes.join('; ') + '.' : ''));
+    } catch (err) {
+      pfStatus('The archive could not be made: ' + (err && err.message ? err.message : 'unknown error') + '.');
+    } finally {
+      pf.busy = false;
+      pfButtons();
+    }
+  }
+
+  function openPreviews() {
+    if (!$('previews-dialog')) return;
+    pfFillFonts();
+    openDialog('previews-dialog');
+    pfLoadLane();
+  }
+
+  if ($('pf-font')) {
+    $('pf-font').addEventListener('change', pfLoadLane);
+    $('pf-sample').addEventListener('input', pfControlsChanged);
+    $('pf-sample').addEventListener('change', function () { $('pf-sample').value = Sheets.cleanSample($('pf-sample').value); pfControlsChanged(); });
+    $('pf-sizes').addEventListener('input', pfControlsChanged);
+    $('pf-sizes').addEventListener('change', pfSizesCommitted);
+    $('pf-dpi').addEventListener('change', pfDpiCommitted);
+    $('pf-dpi-custom').addEventListener('input', pfControlsChanged);
+    $('pf-dpi-custom').addEventListener('change', pfDpiCommitted);
+    $('pf-res').addEventListener('input', pfControlsChanged);
+    $('pf-page-sizes').addEventListener('change', pfControlsChanged);
+    $('pf-page-map').addEventListener('change', pfControlsChanged);
+    $('pf-scale').addEventListener('change', pfProofScale);
+    $('pf-png').addEventListener('click', pfExportPng);
+    $('pf-pdf').addEventListener('click', pfExportPdf);
+    $('pf-zip').addEventListener('click', pfExportZip);
+    $('pf-close').addEventListener('click', function () { $('previews-dialog').close(); });
+  }
+  if ($('layer-color')) {
+    $('layer-color').addEventListener('change', artTintChanged);
+    $('layer-color-theme').addEventListener('click', artTintTheme);
   }
 
   // ---- start ----

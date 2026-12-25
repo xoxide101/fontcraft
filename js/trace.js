@@ -29,7 +29,8 @@
     { id: 'sketched-art', name: 'Sketched Art', threshold: 150, paths: 50, corners: 50, noise: 20, snap: false },
     { id: 'silhouettes', name: 'Silhouettes', threshold: 200, paths: 50, corners: 50, noise: 90, snap: false },
     { id: 'line-art', name: 'Line Art', threshold: 128, paths: 50, corners: 75, noise: 20, snap: false },
-    { id: 'technical-drawing', name: 'Technical Drawing', threshold: 128, paths: 50, corners: 100, noise: 1, snap: true }
+    { id: 'technical-drawing', name: 'Technical Drawing', threshold: 128, paths: 50, corners: 100, noise: 1, snap: true },
+    { id: 'ornate-initials', name: 'Ornate Initials', threshold: 150, paths: 88, corners: 35, noise: 2, snap: false }
   ];
 
   const DEFAULTS = { threshold: 128, paths: 50, corners: 75, noise: 25, snap: false };

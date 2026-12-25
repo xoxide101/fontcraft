@@ -362,6 +362,23 @@ test('the art layer does not change the outlines or the bounds, and bad art is d
   assert.equal('art' in Model.cleanFont(raw).glyphs.A, false);
 });
 
+test('the art layer keeps an optional colour and drops a bad one', () => {
+  const make = (color) => {
+    const font = Model.createFont({ family: 'Art colour' });
+    const glyph = Model.glyphFor(font, 65);
+    glyph.contours.push(Model.rectangleContour(50, 0, 350, 700));
+    const raw = JSON.parse(Model.serializeFont(font));
+    raw.glyphs.A.art = { strokes: [{ points: [{ x: 10, y: 20 }, { x: 30, y: 40 }] }], color: color };
+    const clean = Model.cleanFont(raw);
+    assert.deepEqual(clean.glyphs.A.contours, glyph.contours);
+    return clean.glyphs.A.art;
+  };
+  assert.equal(make('#B03A2E').color, '#b03a2e');
+  assert.equal('color' in make('red'), false);
+  assert.equal('color' in make('#12345'), false);
+  assert.equal('color' in make(undefined), false);
+});
+
 test('font export never reads the art layer', () => {
   const TTF = require('../js/ttf.js');
   const Ufo = require('../js/ufo.js');
