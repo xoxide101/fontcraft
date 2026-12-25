@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 25, 2026 (Build 40).
+Last update: December 25, 2026 (Build 41).
 
 FontCraft keeps the font project in one plain object and loads its scripts as
 classic UMD-style files: in the browser each sets a `window.FontCraft*`
@@ -21,6 +21,7 @@ global; in Node `require('./js/…')` returns the same API.
 | `js/pdf.js` | `window.FontCraftPDF` | `require('./js/pdf.js')` |
 | `js/sheets.js` | `window.FontCraftSheets` | `require('./js/sheets.js')` |
 | `js/glyphsvg.js` | `window.FontCraftGlyphSVG` | `require('./js/glyphsvg.js')` |
+| `js/fillmiss.js` | `window.FontCraftFillMiss` | `require('./js/fillmiss.js')` |
 | `js/phrase.js` | `window.FontCraftPhrase` | `require('./js/phrase.js')` |
 | `js/trace.js` | `window.FontCraftTrace` | `require('./js/trace.js')` |
 | `js/vendor/craft-polyclip.js` | `window.polygonClipping` | `require('./js/vendor/craft-polyclip.js')` |
@@ -811,6 +812,57 @@ One letter as an SVG file (Build 38). Browser global
   `<path>` in `color`.
 - `letterName(cp)` → `'A.svg'` for `A-Z a-z 0-9`, else `'U+XXXX.svg'`;
   `'letter.svg'` without a code point.
+
+## `js/fillmiss.js`
+
+Drafts of missing characters for the Generate missing dialog (Build 41).
+Browser global `window.FontCraftFillMiss`; Node `require('./js/fillmiss.js')`.
+Pure, no DOM; reads the font model only (and `Model.glyphName` for the draft
+names). A font is a FontCraft project model (`unitsPerEm`, `glyphs` as an
+object or an array of `{ name, cp, advance, contours }`).
+
+- Constants: `SETS` `[{ id: 'latin1', label: 'Latin-1 Supplement', ranges:
+  [[0xa0, 0xff]] }, { id: 'latinExtA', label: 'Latin Extended-A', ranges:
+  [[0x100, 0x17f]] }]`; `MARKS` (combining mark → spacing characters of a
+  font that can stand for it: `0x300: [0x60, 0x2cb]`, `0x301: [0xb4, 0x2ca]`,
+  `0x302: [0x2c6, 0x5e]`, `0x303: [0x2dc, 0x7e]`, `0x304: [0xaf]`,
+  `0x306: [0x2d8]`, `0x307: [0x2d9]`, `0x308: [0xa8]`, `0x30a: [0x2da]`,
+  `0x30b: [0x2dd]`, `0x30c: [0x2c7]`, `0x327: [0xb8]`, `0x328: [0x2db]`);
+  `BELOW` `[0x327, 0x328]`; `SIMILAR` (Ø 0xd8 → O, ø 0xf8 → o, Œ 0x152 → O,
+  œ 0x153 → o, Ł 0x141 → L, ł 0x142 → l, Đ 0x110 → D, đ 0x111 → d, Ħ 0x126 →
+  H, ħ 0x127 → h, Ŧ 0x166 → T, ŧ 0x167 → t, Ð 0xd0 → D, Æ 0xc6 → A, æ 0xe6 →
+  a); `MAX_DRAFTS` 256; `SOURCE_CPS` (sorted code points that matter: both
+  sets, the base letters, the spacing marks and the similar letters).
+- `nameFor(cp)` → `Model.glyphName(cp)` (`uni00E9`), else `uniXXXX`.
+- `coverage(font, setIds)` → `[{ id, label, total, missing }]` for the chosen
+  set ids (all sets when `setIds` is not an array; unknown ids are ignored).
+  A glyph for the code point counts as present with or without an outline.
+- `missing(font, setIds)` → sorted code points of the chosen sets that have
+  no glyph.
+- `draft(font, cp)` → one draft or `null` when no rule applies (it does not
+  check whether the font already has the character).
+- `plan(font, setIds, opts)` → `{ drafts, missing, made, leftOut }`: `drafts`
+  for the missing characters where a rule applies, at most `opts.limit`
+  (whole number clamped to 0…256; 256 by default), `missing` the number of
+  missing characters, `made` the number with a draft, `leftOut` the drafts
+  beyond the limit.
+- A draft: `{ cp, ch, name, method, note, advance, contours }`; `method` is
+  `'composed'`, `'dotless'` or `'similar'`; `contours` are FontCraft contours
+  (arrays of `{ x, y, on }`, whole units inside ±16384, at most 128 outlines
+  of 2048 nodes; outer outlines clockwise, holes counter-clockwise). `note`
+  examples: `Built from e and a drawn acute mark. Check the mark position.`,
+  `Built from e and the mark ´ (U+00B4) in this font. Check the mark
+  position.`, `Made from i by removing its dot.`, `Copied from O, a similar
+  letter. Check the shape.`
+- Rules in order: dotless i (0x131) = the outlines of i without the outline
+  that holds its dot (i needs two outlines or more); composed letter = the
+  NFD base letter plus the mark (the font's mark outline or a drawn mark:
+  `synthMark(cp, w, s)` for the 13 marks, sized from the base width × 0.45
+  and the stem width of l or I, gap `max(1, round(upm × 0.03))`, centred,
+  above the base or under its lowest point; advance = the base advance);
+  similar letter = a copy of the source outline (a clockwise slash outline
+  for Ø and ø).
+- Tests: `fillmiss` 13 (`test/fillmiss.test.js`).
 
 ## `js/phrase.js`
 
@@ -1943,5 +1995,21 @@ status count; `ph.info.cps.size` stays the glyph count. Previews & archive:
 `pfDrawProof` and `pfPages` (size rows); `#pf-sample-line`,
 `#pf-sample-note`, `#pf-sample-fill`; `pfButtons` disables the fill when
 nothing can be drawn. `index.html`: `#ph-fill`, `.pf-sample-line` with
-`#pf-sample-note` and `#pf-sample-fill`, hints. Tests: `phrase` 10 (446
-total).
+`#pf-sample-note` and `#pf-sample-fill`, hints. Tests: `phrase` 10.
+
+Build 41 adds no storage key and no change to the project format:
+`js/fillmiss.js` (`?v=1`, 53rd script, loaded after `js/glyphsvg.js` and
+before `js/phrase.js`) adds `SETS`, `MARKS`, `BELOW`, `SIMILAR`,
+`MAX_DRAFTS`, `SOURCE_CPS`, `nameFor`, `coverage`, `missing`, `draft`,
+`plan`; `js/app.js` (`?v=45`, 53 classic scripts); the CSS is `?v=36`
+(`.fm-*`). `index.html`: Edit menu `Generate missing…` (command `fillmiss`),
+`#fillmiss-dialog` (`#fm-sets`, `#fm-make`, `#fm-status`, `#fm-list`,
+`#fm-reject-all`, `#fm-accept-all`, `#fm-close`). In `js/app.js`: `FillMiss`,
+`fillmiss` `{ drafts, added }`, `fmEsc`, `fmThumb`, `fmRender`, `fmStatus`,
+`fmFull`, `fmSourceFont` (project glyphs for `FillMiss.SOURCE_CPS` plus
+untouched source glyphs read with `sourceHas`, `gidForCp`, `hasOutline`,
+`contours`, `advance`), `fmFillSets`, `fmMake`, `fmAddDraft`, `fmAccept`,
+`fmReject`, `fmAcceptAll`, `fmRejectAll`, `openFillmiss`; the dialog `change`
+on `#fm-sets` drops the drafts, the `click` on `#fm-list` routes
+`[data-fm-acc]` and `[data-fm-rej]` by row number, the `close` event flashes
+the added count. Tests: `fillmiss` 13 (459 total).

@@ -1318,6 +1318,57 @@ Built in Builds 2–10 (marked ✓); the rest come in later builds.
       QuickLook, Pair and the Fonts dialog samples; the art layer is never
       part of a preview or an exported font.
 
+56. ✓ **Generate missing characters (Build 41):**
+    - Edit › Generate missing… (`#fillmiss-dialog`, command `fillmiss`) makes
+      drafts of the missing characters of two sets: Latin-1 Supplement
+      (U+00A0–U+00FF, 96 characters) and Latin Extended-A (U+0100–U+017F, 128
+      characters). Nothing changes in the project until a draft is accepted.
+    - Rules, in order: dotless i (U+0131) is the outlines of i without the
+      outline that holds its dot (when i has two outlines or more); an
+      accented letter is built from its base letter (NFD) and the matching
+      mark — the font's own outline of a spacing mark when it has one
+      (`´` U+00B4 for acute, ``` ` ``` U+0060 for grave, `^`, `~`, `¨` and so
+      on, `¸` U+00B8 for cedilla), else a simple drawn mark sized from the
+      base width and the stem width of l or I: 13 marks (grave, acute,
+      circumflex, tilde, macron, breve, dot above, diaeresis, ring above,
+      double acute, caron, cedilla, ogonek). The mark is centred over the
+      base and set 0.03 em above its top; cedilla and ogonek go under its
+      lowest point. The advance width is the base letter's. A few letters are
+      copied from a similar letter: Ø and ø from O and o with a slash across
+      the letter, Æ and æ from A and a, Ð and đ from D and d, Ħ and ħ from H
+      and h, Ł and ł from L and l, Œ and œ from O and o, Ŧ and ŧ from T and t.
+    - Drafts are drawn from the project glyphs and from the untouched glyphs
+      of an imported source font (read, not copied). A character the font
+      lists without an outline counts as present and is not drafted.
+    - The dialog: the two sets with their missing counts (the boxes start
+      checked when the set has missing characters; an empty set is off and
+      disabled), **Make drafts**, and one row for each draft: a small SVG
+      preview of the outline, the character, `U+XXXX · uniXXXX`, a note that
+      says how it was made (`Built from e and a drawn acute mark. Check the
+      mark position.`, `Built from e and the mark ´ (U+00B4) in this font.
+      Check the mark position.`, `Made from i by removing its dot.`, `Copied
+      from O, a similar letter. Check the shape.`), **Accept** and **Reject**.
+      At most 128 rows at a time; the rest wait for the next **Make drafts**.
+      Drafts stop at the free glyph slots (`Model.LIMITS.glyphs` 4,096).
+    - **Accept** adds that glyph (`Model.addGlyph`, the outline copy and the
+      advance width) in one Undo step and removes its row; **Reject** removes
+      the row; **Accept all** adds every draft that fits in one Undo step;
+      **Reject all** drops the list; **Close** leaves the font as it is.
+      After accepts the status names the character or the count and says that
+      Undo removes it; closing the dialog flashes `Added N generated
+      characters to the font. Undo removes them.` A change of a set drops the
+      old drafts. The status tells when nothing is missing, when no rule
+      applies to the missing characters, or when the font is full.
+    - A draft has whole font units inside ±16384, at most 128 outlines and
+      2048 nodes in an outline; outer outlines go clockwise and holes go
+      counter-clockwise, as FontCraft expects; the glyph name follows
+      `Model.glyphName` (`uni00E2`). No new storage key and no project
+      format change: accepted drafts are ordinary project glyphs.
+    - Not in this build: accented letters outside the two sets (Latin
+      Extended-B, Latin Extended Additional, Vietnamese, Greek, Cyrillic and
+      so on), marks other than the 13, editing a draft before it is added and
+      automatic fixing of a mark that sits too low or too high.
+
 ## 6. Export
 
 - **UFO package (Build 22, built):** `js/ufo.js` writes the plists and
