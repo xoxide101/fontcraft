@@ -74,6 +74,8 @@
   const UFO = window.FontCraftUFO;
   // Build 23: built-in default fonts (real font files inside the app).
   const Builtin = window.FontCraftBuiltin;
+  // Build 37: My fonts, the font files the user adds (kept in this browser only).
+  const MyFonts = window.FontCraftMyFonts;
   // Build 24: the whole Unicode range (codes, ranges, blocks) and pictures to glyphs.
   const Unicode = window.FontCraftUnicode;
   const ImgFont = window.FontCraftImgFont;
@@ -332,6 +334,46 @@
     return { xMin: -100 * k, xMax: upm + 100 * k, yMin: bottom - 150 * k, yMax: top + 150 * k };
   }
 
+  /* Build 37: the bounds of one glyph's outlines, in font units. Control
+   * points count too, so a curve never leaves the result. */
+  function glyphBox(glyph) {
+    if (!glyph || !glyph.contours || !glyph.contours.length) return null;
+    let xMin = Infinity;
+    let yMin = Infinity;
+    let xMax = -Infinity;
+    let yMax = -Infinity;
+    glyph.contours.forEach(function (nodes) {
+      nodes.forEach(function (n) {
+        if (n.x < xMin) xMin = n.x;
+        if (n.x > xMax) xMax = n.x;
+        if (n.y < yMin) yMin = n.y;
+        if (n.y > yMax) yMax = n.y;
+      });
+    });
+    if (!isFinite(xMin)) return null;
+    return { xMin: xMin, yMin: yMin, xMax: xMax, yMax: yMax };
+  }
+
+  /* Build 37: the box the canvas shows and clips to. It is the font box,
+   * grown to hold the picked glyph's outlines and advance when they reach
+   * past it (swashes, long overhangs), so Fit (zoom 1) shows the whole
+   * glyph. A glyph inside the font box leaves the box unchanged. */
+  function fitBox(glyph) {
+    const base = viewBox();
+    const k = Math.max(0.25, (state.font.unitsPerEm || 1000) / 1000);
+    const margin = 60 * k;
+    const box = { xMin: base.xMin, yMin: base.yMin, xMax: base.xMax, yMax: base.yMax };
+    const b = glyphBox(glyph);
+    if (b) {
+      box.xMin = Math.min(box.xMin, b.xMin - margin);
+      box.xMax = Math.max(box.xMax, b.xMax + margin);
+      box.yMin = Math.min(box.yMin, b.yMin - margin);
+      box.yMax = Math.max(box.yMax, b.yMax + margin);
+    }
+    if (glyph && isFinite(glyph.advance) && glyph.advance > 0) box.xMax = Math.max(box.xMax, glyph.advance + margin);
+    return box;
+  }
+
   // ---- status line ----
 
   function toolHint() {
@@ -471,6 +513,7 @@
         { label: 'Image to font…', cmd: 'image-font', hint: 'Turn pictures into glyph outlines: one picture for each character, or one sheet split into cells (any Unicode character)' },
         { label: 'Craft Fonts', cmd: 'craft-fonts', hint: 'Fonts used by the other Craft apps' },
         { label: 'Default fonts…', cmd: 'defaults', hint: 'Built-in fonts that work offline: load one as a project, use it as a drawing reference, or open it in QuickLook' },
+        { label: 'My fonts…', cmd: 'myfonts', hint: 'Fonts you add, kept in this browser only: load one as a project, use it as a drawing reference, or open it in QuickLook' },
         { label: 'Font library…', cmd: 'library', hint: 'Fonts and emoji packs from FontLib (RipperHybrid/FontCraft): previews, downloads and import' },
         { sep: true },
         { label: 'Export specimen…', cmd: 'specimen', hint: 'Save a specimen sheet PNG: the alphabet, sizes and sample text in this font (ZFontManager Export specimen)' },
@@ -690,6 +733,7 @@
       case 'import-picture': $('picture-file').click(); break;
       case 'craft-fonts': setTab('craft'); break;
       case 'defaults': openDefaults(); break;
+      case 'myfonts': openDefaults('myfonts'); break;
       case 'library': openLibrary(); break;
       case 'transform': openTransform(); break;
       case 'effects': openEffects(fxUi.kind); break;
@@ -978,7 +1022,7 @@
           state.card = { pad: cd.pad, radius: cd.radius, border: cd.border, pattern: cd.pattern };
         }
         if (typeof ui.ribbon === 'boolean') state.ribbonOpen = ui.ribbon;
-        if (typeof ui.ref === 'string' && typeof Builtin !== 'undefined' && Builtin.find(ui.ref)) state.refFont = ui.ref;
+        if (typeof ui.ref === 'string' && typeof Builtin !== 'undefined' && (Builtin.find(ui.ref) || (MyFonts && MyFonts.isId(ui.ref)))) state.refFont = ui.ref;
         if (ui.trace && typeof ui.trace === 'object') {
           const s = Trace.settings(ui.trace);
           const ids = Trace.PRESETS.map(function (p) { return p.id; }).concat(['custom']);
@@ -1426,11 +1470,19 @@
 
   const ref = { id: '', entry: null, sfnt: null, token: 0 };
   const builtinCache = {}; // parsed SfntFont by built-in id
-  const defaultFaces = {}; // FontFace family names for the dialog samples
+  const samplePromises = {}; // dialog samples: FontFace css family, by cache key
+  const defaultFaceObjs = {}; // the FontFace objects of the dialog samples
+  const myFontCache = {}; // parsed SfntFont by My fonts key
+  const myShelf = { list: [], loaded: false }; // My fonts records, for QuickLook lanes
 
   function builtinParsed(id, bytes) {
     if (!builtinCache[id]) builtinCache[id] = Sfnt.parse(bytes || Builtin.loadSync(id));
     return builtinCache[id];
+  }
+
+  function myParsed(key, bytes) {
+    if (!myFontCache[key]) myFontCache[key] = Sfnt.parse(bytes);
+    return myFontCache[key];
   }
 
   /* Show or hide the font-unit grid reference on the canvas. */
@@ -1975,24 +2027,42 @@
     }
   }
 
-  /* Use a built-in font as the drawing reference: a faint ghost of the
-   * picked character behind the outlines. '' turns the reference off. */
+  /* Use a font as the drawing reference: a faint ghost of the picked
+   * character behind the outlines. '' turns the reference off. Build 37:
+   * the id is a built-in font id or a My fonts id ('myfont:<key>'). */
   async function setReference(id) {
-    const entry = id ? Builtin.find(id) : null;
     const token = ++ref.token;
+    let entry = null;
+    let bytes = null;
+    if (id && MyFonts.isId(id)) {
+      try {
+        const rec = await MyFonts.get(MyFonts.keyOf(id));
+        if (token !== ref.token) return;
+        if (rec) {
+          entry = { id: MyFonts.idOf(rec.key), family: rec.family, style: rec.style, myKey: rec.key };
+          bytes = new Uint8Array(rec.bytes);
+        }
+      } catch (err) { entry = null; }
+    } else if (id) {
+      const built = Builtin.find(id);
+      if (built) {
+        entry = built;
+        try { bytes = await Builtin.load(built.id); } catch (err) { bytes = null; }
+        if (token !== ref.token) return;
+        if (!bytes) entry = null;
+      }
+    }
     ref.id = entry ? entry.id : '';
     ref.entry = entry;
     ref.sfnt = null;
     state.refFont = ref.id;
     if (entry) {
       try {
-        const bytes = await Builtin.load(entry.id);
-        if (token !== ref.token) return;
-        ref.sfnt = builtinParsed(entry.id, bytes);
+        ref.sfnt = entry.myKey ? myParsed(entry.myKey, bytes) : builtinParsed(entry.id, bytes);
       } catch (err) {
-        if (token !== ref.token) return;
         ref.id = '';
         ref.entry = null;
+        ref.sfnt = null;
         state.refFont = '';
         flash('Cannot load the reference font ' + Builtin.label(entry) + '.');
       }
@@ -2027,96 +2097,275 @@
     }
   }
 
-  function openDefaults() {
+  /* Open the Fonts dialog (Default fonts and My fonts). With section
+   * 'myfonts' (File › My fonts…) it scrolls to My fonts and focuses Add. */
+  function openDefaults(section) {
     renderDefaults();
+    const status = $('myfonts-status');
+    if (status) status.textContent = '';
     openDialog('defaults-dialog');
+    renderMyFonts();
+    if (section === 'myfonts') {
+      setTimeout(function () {
+        const title = $('myfonts-title');
+        if (title && typeof title.scrollIntoView === 'function') title.scrollIntoView({ block: 'start' });
+        const add = $('myfonts-add');
+        if (add) add.focus();
+      }, 0);
+    }
   }
 
-  /* One row per built-in font: a live sample (the real font), the facts and
-   * the three actions: Load, Reference, Try (QuickLook). */
+  /* One row of the Fonts dialog (Default fonts or My fonts): name, facts,
+   * live sample and buttons. Returns the row and its sample element. */
+  function fontRow(cfg) {
+    const row = document.createElement('div');
+    row.className = 'default-row';
+    row.dataset.id = cfg.id;
+    const head = document.createElement('div');
+    head.className = 'default-head';
+    const name = document.createElement('b');
+    name.className = 'default-name';
+    name.textContent = cfg.name;
+    const meta = document.createElement('span');
+    meta.className = 'default-meta';
+    meta.textContent = cfg.meta;
+    head.appendChild(name);
+    head.appendChild(meta);
+    const sample = document.createElement('div');
+    sample.className = 'default-sample';
+    sample.textContent = cfg.sample || MyFonts.SAMPLE;
+    const btns = document.createElement('div');
+    btns.className = 'default-btns';
+    cfg.buttons.forEach(function (b) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn' + (b.primary ? ' primary' : '');
+      btn.dataset.act = b.act;
+      btn.textContent = b.text;
+      btn.title = b.title;
+      if (b.pressed !== undefined) btn.setAttribute('aria-pressed', b.pressed ? 'true' : 'false');
+      btn.addEventListener('click', b.onClick);
+      btns.appendChild(btn);
+    });
+    row.appendChild(head);
+    row.appendChild(sample);
+    row.appendChild(btns);
+    if (cfg.note) {
+      const note = document.createElement('div');
+      note.className = 'default-source';
+      note.textContent = cfg.note;
+      row.appendChild(note);
+    }
+    return { row: row, sample: sample };
+  }
+
+  /* Show the sample text of a row in the real font. The face is cached under
+   * faceKey, so the dialog does not load the same font again. */
+  function showSampleFont(sample, faceKey, family, bytesPromise) {
+    if (typeof FontFace === 'undefined' || !document.fonts) return;
+    if (!samplePromises[faceKey]) {
+      samplePromises[faceKey] = Promise.resolve(bytesPromise).then(function (bytes) {
+        const copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+        const face = new FontFace(family, copy);
+        return face.load().then(function () {
+          document.fonts.add(face);
+          defaultFaceObjs[faceKey] = face;
+          return '"' + face.family + '", monospace';
+        });
+      });
+    }
+    samplePromises[faceKey].then(function (css) {
+      sample.style.fontFamily = css;
+    }).catch(function () { /* the sample stays in the interface font */ });
+  }
+
+  /* Open QuickLook on one lane (the Try button of the Fonts dialog). */
+  function tryInQuickLook(laneId) {
+    const dlg = $('defaults-dialog');
+    if (dlg && dlg.open) dlg.close();
+    ql.cur = laneId;
+    openQuickLook();
+  }
+
+  /* One row per built-in font: a live sample (the real font), the facts, its
+   * own source and licence line, and the actions Load, Reference and Try. */
   function renderDefaults() {
     const host = $('defaults-list');
     if (!host) return;
     host.textContent = '';
     const src = $('defaults-source');
-    if (src) {
-      src.textContent = 'Source: github.com/' + Builtin.SOURCE.repo + ' at commit ' + Builtin.SOURCE.commit.slice(0, 7) +
-        ' · ' + Builtin.SOURCE.licence + ' licence (' + Builtin.SOURCE.copyright + '). The bytes are inside this app (js/builtin/); nothing is downloaded.';
-    }
+    if (src) src.textContent = 'The font files are inside this app (js/builtin/); nothing is downloaded. Each font keeps its own licence.';
     Builtin.FONTS.forEach(function (entry) {
-      const row = document.createElement('div');
-      row.className = 'default-row';
-      row.dataset.id = entry.id;
-      const head = document.createElement('div');
-      head.className = 'default-head';
-      const name = document.createElement('b');
-      name.className = 'default-name';
-      name.textContent = Builtin.label(entry);
-      const meta = document.createElement('span');
-      meta.className = 'default-meta';
-      meta.textContent = Math.round(entry.bytes / 1024) + ' KB · ' + Builtin.SOURCE.licence + ' · TrueType';
-      head.appendChild(name);
-      head.appendChild(meta);
-      const sample = document.createElement('div');
-      sample.className = 'default-sample';
-      sample.textContent = 'Handgloves 0123 {} <> //';
-      const btns = document.createElement('div');
-      btns.className = 'default-btns';
-      const load = document.createElement('button');
-      load.type = 'button';
-      load.className = 'btn primary';
-      load.dataset.act = 'load';
-      load.textContent = 'Load';
-      load.title = 'Load ' + Builtin.label(entry) + ' as an editable project';
-      load.addEventListener('click', function () { loadBuiltin(entry.id); });
-      const refBtn = document.createElement('button');
-      refBtn.type = 'button';
-      refBtn.className = 'btn';
-      refBtn.dataset.act = 'ref';
-      refBtn.textContent = 'Reference';
-      refBtn.title = 'Use ' + Builtin.label(entry) + ' as a ghost outline behind the canvas glyph';
-      refBtn.setAttribute('aria-pressed', state.refFont === entry.id ? 'true' : 'false');
-      refBtn.addEventListener('click', function () {
-        setReference(state.refFont === entry.id ? '' : entry.id);
+      const label = Builtin.label(entry);
+      const built = fontRow({
+        id: entry.id,
+        name: label,
+        meta: Math.round(entry.bytes / 1024) + ' KB · ' + Builtin.licenceOf(entry) + ' · TrueType',
+        note: Builtin.sourceText(entry),
+        buttons: [
+          { act: 'load', text: 'Load', primary: true, title: 'Load ' + label + ' as an editable project', onClick: function () { loadBuiltin(entry.id); } },
+          { act: 'ref', text: 'Reference', title: 'Use ' + label + ' as a ghost outline behind the canvas glyph', pressed: state.refFont === entry.id, onClick: function () { setReference(state.refFont === entry.id ? '' : entry.id); } },
+          { act: 'try', text: 'Try', title: 'Open QuickLook with ' + label + ' and your sample text', onClick: function () { tryInQuickLook('builtin:' + entry.id); } }
+        ]
       });
-      const tryBtn = document.createElement('button');
-      tryBtn.type = 'button';
-      tryBtn.className = 'btn';
-      tryBtn.dataset.act = 'try';
-      tryBtn.textContent = 'Try';
-      tryBtn.title = 'Open QuickLook with ' + Builtin.label(entry) + ' and your sample text';
-      tryBtn.addEventListener('click', function () {
-        const dlg = $('defaults-dialog');
-        if (dlg && dlg.open) dlg.close();
-        openQuickLook();
-        ql.cur = 'builtin:' + entry.id;
-        renderQuickLook();
-      });
-      btns.appendChild(load);
-      btns.appendChild(refBtn);
-      btns.appendChild(tryBtn);
-      row.appendChild(head);
-      row.appendChild(sample);
-      row.appendChild(btns);
-      host.appendChild(row);
-      // The sample in the real font: loaded from the app, no network link.
-      if (typeof FontFace !== 'undefined' && document.fonts) {
-        Builtin.load(entry.id).then(function (bytes) {
-          if (defaultFaces[entry.id]) { sample.style.fontFamily = defaultFaces[entry.id]; return; }
-          const copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-          const face = new FontFace('FontCraftBuiltin_' + entry.id.replace(/-/g, '_'), copy);
-          return face.load().then(function () {
-            document.fonts.add(face);
-            defaultFaces[entry.id] = '"' + face.family + '", monospace';
-            sample.style.fontFamily = defaultFaces[entry.id];
-          });
-        }).catch(function () { /* the sample stays in the interface font */ });
-      }
+      host.appendChild(built.row);
+      showSampleFont(built.sample, 'builtin:' + entry.id, 'FontCraftBuiltin_' + entry.id.replace(/-/g, '_'), Builtin.load(entry.id));
     });
   }
 
+  // ---- Build 37: My fonts, the font files the user adds (kept in this browser) ----
+
+  /* Read the shelf from the browser database; fills myShelf for QuickLook. */
+  async function refreshMyShelf() {
+    try {
+      myShelf.list = await MyFonts.list();
+      myShelf.loaded = true;
+    } catch (err) {
+      myShelf.list = [];
+      myShelf.loaded = false;
+    }
+    return myShelf.list;
+  }
+
+  /* One row per font in the browser database: sample, facts, file name and
+   * the actions Load, Reference, Try and Remove. */
+  async function renderMyFonts() {
+    const host = $('myfonts-list');
+    if (!host) return;
+    host.textContent = '';
+    const reading = document.createElement('p');
+    reading.className = 'hint';
+    reading.textContent = 'Reading My fonts…';
+    host.appendChild(reading);
+    const list = await refreshMyShelf();
+    host.textContent = '';
+    if (!myShelf.loaded) {
+      const err = document.createElement('p');
+      err.className = 'hint';
+      err.textContent = 'This browser cannot open My fonts here. Turn on storage for this page, or open FontCraft as a local file in a browser that keeps files.';
+      host.appendChild(err);
+      return;
+    }
+    list.forEach(function (rec) {
+      const name = MyFonts.label(rec);
+      const id = MyFonts.idOf(rec.key);
+      const ext = MyFonts.extension(rec.name);
+      const fromWeb = ext === 'woff' || ext === 'woff2' ? ' · unpacked from ' + ext.toUpperCase() + ' to ' + MyFonts.kindName(rec.format) : '';
+      const built = fontRow({
+        id: id,
+        name: name,
+        meta: MyFonts.meta(rec),
+        note: 'File: ' + rec.name + fromWeb + ' · kept in this browser only.',
+        buttons: [
+          { act: 'load', text: 'Load', primary: true, title: 'Load ' + name + ' as an editable project', onClick: function () { loadMyFont(rec.key); } },
+          { act: 'ref', text: 'Reference', title: 'Use ' + name + ' as a ghost outline behind the canvas glyph', pressed: state.refFont === id, onClick: function () { setReference(state.refFont === id ? '' : id); } },
+          { act: 'try', text: 'Try', title: 'Open QuickLook with ' + name + ' and your sample text', onClick: function () { tryInQuickLook(id); } },
+          { act: 'remove', text: 'Remove', title: 'Delete ' + name + ' from My fonts in this browser', onClick: function () { removeMyFont(rec.key); } }
+        ]
+      });
+      host.appendChild(built.row);
+      showSampleFont(built.sample, 'my:' + rec.key, 'FontCraftMy_' + rec.key.replace(/[^a-z0-9]/gi, '_'), Promise.resolve(new Uint8Array(rec.bytes)));
+    });
+  }
+
+  /* Add font files to My fonts: check the type, unpack WOFF and WOFF2 to
+   * plain sfnt (the outlines stay vector nodes), read the font and keep the
+   * whole sfnt file in the browser database. */
+  async function addMyFontFiles(fileList) {
+    const status = $('myfonts-status');
+    const files = Array.prototype.slice.call(fileList || []);
+    if (!files.length) return;
+    const notes = [];
+    let added = 0;
+    let lastAdded = '';
+    for (const file of files) {
+      const fileName = file.name || 'font';
+      if (!MyFonts.accepts(fileName)) { notes.push(fileName + ': not a .ttf, .otf, .woff or .woff2 file'); continue; }
+      if (file.size > MyFonts.MAX_BYTES) { notes.push(fileName + ': larger than ' + (MyFonts.MAX_BYTES / (1024 * 1024)) + ' MB'); continue; }
+      let bytes;
+      try { bytes = new Uint8Array(await file.arrayBuffer()); } catch (err) { notes.push(fileName + ': the file could not be read'); continue; }
+      let sfntBytes = bytes;
+      const sig = bytes.length >= 4 ? tag4(bytes) : '';
+      if (sig === 'wOFF' || sig === 'wOF2') {
+        try {
+          const web = await WOFF.toSfnt(bytes);
+          sfntBytes = web.sfnt;
+        } catch (err) { notes.push(fileName + ': ' + (err && err.message ? err.message : 'not a font')); continue; }
+      }
+      let sfnt;
+      try { sfnt = Sfnt.parse(sfntBytes); } catch (err) { notes.push(fileName + ': ' + (err && err.message ? err.message : 'not a font')); continue; }
+      let rec;
+      try { rec = MyFonts.makeRecord(fileName, sfntBytes, sfnt); } catch (err) { notes.push(fileName + ': ' + (err && err.message ? err.message : 'not a font')); continue; }
+      try {
+        if (await MyFonts.get(rec.key)) { notes.push(fileName + ': already in My fonts'); continue; }
+        await MyFonts.put(rec);
+      } catch (err) {
+        notes.push(fileName + ': this browser cannot store it (' + (err && err.message ? err.message : 'storage failed') + ')');
+        continue;
+      }
+      added++;
+      lastAdded = MyFonts.label(rec);
+    }
+    let text = '';
+    if (added === 1) text = 'Added ' + lastAdded + ' to My fonts. It stays in this browser.';
+    else if (added > 1) text = 'Added ' + added + ' fonts to My fonts. They stay in this browser.';
+    if (notes.length) text += (text ? ' ' : '') + 'Skipped: ' + notes.join('; ') + '.';
+    if (status) status.textContent = text;
+    await renderMyFonts();
+  }
+
+  /* Load a My fonts record as an editable project: the same path as Import
+   * font, so its glyphs stay in this browser and merge on export. */
+  async function loadMyFont(key) {
+    let rec = null;
+    try { rec = await MyFonts.get(key); } catch (err) { rec = null; }
+    if (!rec) {
+      const status = $('myfonts-status');
+      if (status) status.textContent = 'That font is no longer in My fonts.';
+      await renderMyFonts();
+      return;
+    }
+    if (state.busy) return;
+    const name = MyFonts.label(rec);
+    if (!projectPristine()) {
+      const ok = window.confirm('Load ' + name + '? This replaces the project kept in this browser. Other fonts in My fonts and imported source fonts stay in this browser.');
+      if (!ok) return;
+    }
+    state.busy = true;
+    setStatus('Loading ' + name + '…');
+    state.busy = false;
+    const dlg = $('defaults-dialog');
+    if (dlg && dlg.open) dlg.close();
+    await importFontBytes(new Uint8Array(rec.bytes), rec.name);
+  }
+
+  /* Delete one font from My fonts; a reference to it is turned off too. */
+  async function removeMyFont(key) {
+    let name = 'This font';
+    try {
+      const rec = await MyFonts.get(key);
+      if (rec) name = MyFonts.label(rec);
+      await MyFonts.remove(key);
+    } catch (err) {
+      const status = $('myfonts-status');
+      if (status) status.textContent = 'Cannot remove ' + name + ': ' + (err && err.message ? err.message : 'storage failed') + '.';
+      return;
+    }
+    if (state.refFont === MyFonts.idOf(key)) await setReference('');
+    const faceKey = 'my:' + key;
+    const face = defaultFaceObjs[faceKey];
+    if (face) {
+      try { document.fonts.delete(face); } catch (err) { /* old face */ }
+      delete defaultFaceObjs[faceKey];
+      delete samplePromises[faceKey];
+    }
+    const status = $('myfonts-status');
+    if (status) status.textContent = 'Removed ' + name + ' from My fonts.';
+    await renderMyFonts();
+  }
+
   function updateDefaultsUI() {
-    document.querySelectorAll('#defaults-list .default-row').forEach(function (row) {
+    document.querySelectorAll('#defaults-dialog .default-row').forEach(function (row) {
       const btn = row.querySelector('[data-act="ref"]');
       if (btn) btn.setAttribute('aria-pressed', state.refFont === row.dataset.id ? 'true' : 'false');
     });
@@ -4778,8 +5027,9 @@
 
     const col = theme();
     const font = state.font;
-    const VIEW = viewBox();
     const glyph = currentGlyph();
+    // Build 37: the view box grows for a glyph that reaches past the font box.
+    const VIEW = fitBox(glyph);
     const ch = String.fromCodePoint(state.picked);
 
     const pad = 22;
@@ -7225,6 +7475,16 @@
       cps = new Set(parsed.codepoints());
       metrics = sourceMetrics(parsed);
       upm = parsed.unitsPerEm || 1000;
+    } else if (lane.kind === 'myfont') {
+      // Build 37: a font from My fonts; its bytes are in this browser's database.
+      let rec = null;
+      try { rec = await MyFonts.get(lane.myKey); } catch (err) { rec = null; }
+      if (!rec) throw new Error('the font is no longer in My fonts; add the file again');
+      bytes = new Uint8Array(rec.bytes);
+      const parsed = myParsed(rec.key, bytes);
+      cps = new Set(parsed.codepoints());
+      metrics = sourceMetrics(parsed);
+      upm = parsed.unitsPerEm || 1000;
     } else {
       const parsed = Model.parseFont(lane.entry.text);
       if (!parsed) throw new Error('the backup ' + Backup.label(lane.entry) + ' could not be read');
@@ -7520,6 +7780,17 @@
           family: entry.family, style: entry.style,
           label: Builtin.label(entry) + ' \u00b7 default font (built in)',
           short: Builtin.label(entry)
+        });
+      });
+    }
+    // Build 37: My fonts (the font files the user added, kept in this browser).
+    if (includeBuiltin && MyFonts && myShelf.list.length) {
+      myShelf.list.forEach(function (rec) {
+        lanes.push({
+          id: MyFonts.idOf(rec.key), kind: 'myfont', myKey: rec.key, cat: '',
+          family: rec.family || rec.name, style: rec.style || 'Regular',
+          label: MyFonts.label(rec) + ' \u00b7 My font (this browser)',
+          short: MyFonts.label(rec)
         });
       });
     }
@@ -9433,11 +9704,22 @@
     closeStartScreen();
     openDefaults();
   });
+  $('start-myfonts').addEventListener('click', function () {
+    closeStartScreen();
+    openDefaults('myfonts');
+  });
   $('start-imgfont').addEventListener('click', function () {
     closeStartScreen();
     openImgFont();
   });
   $('defaults-close').addEventListener('click', function () { $('defaults-dialog').close(); });
+  // Build 37: My fonts — Add font file opens the file picker; new files go to the browser database.
+  $('myfonts-add').addEventListener('click', function () { $('myfonts-file').click(); });
+  $('myfonts-file').addEventListener('change', function () {
+    const input = $('myfonts-file');
+    const files = input.files;
+    addMyFontFiles(files).then(function () { input.value = ''; }, function () { input.value = ''; });
+  });
   $('start-close').addEventListener('click', closeStartScreen);
   $('send-close').addEventListener('click', closeSend);
   $('send-copy-path').addEventListener('click', function () { copyText($('send-store-path').textContent, 'store path'); });
@@ -10054,6 +10336,7 @@
   updateClock();
   updateMaxButton();
   loadLibraryPrefs();
+  refreshMyShelf(); // Build 37: My fonts for QuickLook lanes (silent when storage is off)
   loadBackups();
   loadOrganize();
   loadAppFont();

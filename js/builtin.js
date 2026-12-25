@@ -5,12 +5,17 @@
  * and loaded only when it is used: Load (an editable project), Reference (a
  * ghost outline behind the canvas glyph) or QuickLook trials.
  *
- * FONTS: [{ id, family, style, file, fileBase, bytes, sha256 }] in display
- * order. `file` is the data script, `fileBase` is the name of the font file
- * (the source link name after Load), `bytes` is the TrueType file size.
- * SOURCE: where the files come from (repo, commit, licence, copyright).
+ * FONTS: [{ id, family, style, file, fileBase, bytes, sha256, source? }] in
+ * display order. `file` is the data script, `fileBase` is the name of the
+ * font file (the source link name after Load), `bytes` is the TrueType file
+ * size. `source` is the origin and licence of that font (Build 37); a font
+ * without one uses SOURCE.
+ * SOURCE: where the Hack files come from (repo, commit, licence, copyright).
  * find(id) -> the font entry, or null for an unknown id.
  * label(entry) -> 'Hack Regular'.
+ * sourceOf(entry) -> the source record of one font (its own, else SOURCE).
+ * licenceOf(entry) -> the licence name ('MIT', 'Personal use only').
+ * sourceText(entry) -> the one-line source note of the dialog.
  * decode(base64) -> Uint8Array of the font file.
  * load(id) -> Promise<Uint8Array>: the font bytes. A script tag loads the
  *   data script in the browser; Node requires it.
@@ -69,6 +74,26 @@
       fileBase: 'Hack-BoldItalic.ttf',
       bytes: 322288,
       sha256: '64f74a079700b7dfe128551a1e28875d5ba980971e55f5e0f0596e37bdc6a6bc'
+    },
+    // Build 37: a font from outside the app, with its own licence. The file
+    // is kept intact (bytes and sha256 are the original download).
+    {
+      id: 'vegan-style',
+      family: 'Vegan Style Personal Use',
+      style: 'Regular',
+      file: 'js/builtin/vegan-style.js',
+      fileBase: 'VeganStylePersonalUse-5Y58.ttf',
+      bytes: 196432,
+      sha256: '2085c78f711ee2ffe8efe16a766b34bdedbe5d01c492a6f7460f42947f511ed9',
+      source: {
+        name: 'Billy Argel Fonts',
+        site: 'billyargel.com',
+        page: 'https://www.fontspace.com/vegan-style-font-f29878',
+        url: 'https://www.billyargel.com',
+        licence: 'Personal use only',
+        copyright: 'Copyright (c) 2018 by Billy Argel. All rights reserved.',
+        note: 'Free for personal use only; commercial use needs a licence from Billy Argel. The font file stays intact; terms in js/builtin/licenses/vegan-style-terms.txt.'
+      }
     }
   ];
 
@@ -81,6 +106,28 @@
 
   function label(entry) {
     return entry ? entry.family + ' ' + entry.style : '';
+  }
+
+  function sourceOf(entry) {
+    return (entry && entry.source) || SOURCE;
+  }
+
+  function licenceOf(entry) {
+    return sourceOf(entry).licence || '';
+  }
+
+  /* One line for the Default fonts dialog: where the font comes from and
+   * under which licence (Build 37: each font has its own). */
+  function sourceText(entry) {
+    const s = sourceOf(entry);
+    if (s.repo) {
+      return 'Source: github.com/' + s.repo + ' at commit ' + String(s.commit).slice(0, 7) +
+        ' \u00b7 ' + s.licence + ' licence (' + s.copyright + ').';
+    }
+    let text = 'Source: ' + s.name + ' \u00b7 ' + s.site + ' \u00b7 ' + s.licence + ' (' + s.copyright + ').';
+    if (s.note) text += ' ' + s.note;
+    if (s.page) text += ' Page: ' + s.page + '.';
+    return text;
   }
 
   function decode(base64) {
@@ -137,6 +184,9 @@
     FONTS: FONTS,
     find: find,
     label: label,
+    sourceOf: sourceOf,
+    licenceOf: licenceOf,
+    sourceText: sourceText,
     decode: decode,
     load: load,
     loadSync: loadSync

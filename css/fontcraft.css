@@ -1284,6 +1284,12 @@ select.btn { padding: 4px 6px; }
 .default-btns { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 .default-btns .btn { padding: 4px 10px; font-size: 12px; }
 .default-btns .btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+/* Build 37: the source and licence line of a default font, and the My fonts shelf. */
+.default-source { grid-column: 1 / -1; font-size: 11px; line-height: 1.45; color: var(--muted); overflow-wrap: anywhere; }
+.myfonts-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0 2px; }
+.myfonts-status { min-width: 0; flex: 1 1 220px; }
+.defaults-list:empty::after { content: 'No fonts yet. Use Add font file… to keep one in this browser.'; font-size: 12px; color: var(--muted); }
+#defaults-list:empty::after { content: none; }
 @media (max-width: 640px) {
   .default-row { grid-template-columns: minmax(0, 1fr); }
   .default-btns { grid-column: 1; grid-row: auto; justify-content: flex-start; }

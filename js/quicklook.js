@@ -30,7 +30,8 @@
     { id: 'kana', name: 'Japanese kana', text: '\u3044\u308d\u306f\u306b\u307b\u3078\u3068 \u3061\u308a\u306c\u308b\u3092' }
   ];
 
-  const KINDS = { project: 'This project', source: 'Source font', backup: 'Backup', builtin: 'Default font (built in)' };
+  // Build 37: 'myfont' is a font the user added to My fonts (kept in this browser).
+  const KINDS = { project: 'This project', source: 'Source font', backup: 'Backup', builtin: 'Default font (built in)', myfont: 'My font (this browser)' };
 
   function clampSize(value) {
     if (value === null || value === undefined || value === '' || typeof value === 'boolean') return SIZE;
