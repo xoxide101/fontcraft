@@ -1473,6 +1473,40 @@ Built in Builds 2–10 (marked ✓); the rest come in later builds.
     - Not in this build: sorting or filtering the font list, a search box,
       changing a font from the previewer, and writing the preview to a file.
 
+59. ✓ **Generate missing punctuation and symbols (Build 45):**
+    - **Generate missing…** has a thirteenth set, **Punctuation and symbols**
+      (`punct`, 69 characters, code point order, in the places where the
+      signs live): 31 signs of Basic Latin without `&` (everything from `!` to
+      `~` that is not a letter or a digit, the backtick included: ! " # $ % '
+      ( ) * + , - . / : ; < = > ? @ [ \ ] ^ _ { | } ~), 17 of Latin-1 (¡ ¢ ¥ ¦ ¨ «
+      ¬ ¯ ° ± ´ · ¸ » ¿ × ÷) and 21 of General Punctuation and math (`‐ ‑ ‒ –
+      — ― ‘ ’ ‚ “ ” „ • … ′ ″ ‹ › ‾ ⁄ −`). The 17 Latin-1 signs are also in
+      the Latin-1 Supplement set and count once there; the 13 sets hold 1,845
+      entries and 1,828 different characters.
+    - Each mark is drawn from the font's own parts: the thickness of its stem
+      (the total outline width across `l`, else `I`, on a horizontal line at
+      45 % of the x-height, else 30, 60 or 75 %; the default 8 % of the em
+      when there is no stem), the dot of `i` or `j` (the top outline above
+      55 % of the x-height; else a drawn circle the size of the stem), rings
+      and `@` from `o`, `a` inside `@`, `S` in `$`, `c` in `¢`, `Y` in `¥`,
+      and the heights (x-height, cap height, ascender, descender). 63 marks
+      need no letter; `$`, `@`, `¢` and `¥` have no draft when the font lacks
+      `S`, `o` and `a`, `c` or `Y` and the dialog names the letter. `&` has no
+      automatic rule.
+    - `!` and `¡`, `?` and `¿`, `‘` and `’`, `(` and `)`, `[` and `]`, `{` and
+      `}`, `<` and `>`, `‹` and `›`, `«` and `»` are turns or mirrors of one
+      shape; `:` is two dots, `,` a dot with a tail, `;` both. **Mark size**
+      (`scalePct`) also sizes the drawn punctuation.
+    - **Make or redo a character…** (or a right-click on a character) with the
+      Auto template builds one punctuation mark or symbol the same way; a
+      direction mirrors or turns the drawn shape, and notes read `Built from
+      … [turned 180°|mirrored left-right|mirrored top-bottom]. Check the
+      shape.` A Template letter copies that letter's shape instead.
+    - Drafts show in the list like other drafts: a preview, the base letter
+      (the dot of i, the stem of l, the letter S and so on) and the note.
+      Nothing changes in the font until Accept or Accept all. No new storage
+      key.
+
 ## 6. Export
 
 - **UFO package (Build 22, built):** `js/ufo.js` writes the plists and

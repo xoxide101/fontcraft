@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 25, 2026 (Build 44).
+Last update: December 25, 2026 (Build 45).
 
 FontCraft keeps the font project in one plain object and loads its scripts as
 classic UMD-style files: in the browser each sets a `window.FontCraft*`
@@ -903,7 +903,7 @@ object or an array of `{ name, cp, advance, contours }`).
   `Built from E (template) and …`, `Built from A and a macron mark copied
   from - (template). Check the mark position.`, `Copied from L (template)
   mirrored left-right. Check the shape.`
-- Tests: `fillmiss` 20 (`test/fillmiss.test.js`).
+- Tests: `fillmiss` 20 (`test/fillmiss.test.js`) and `punct` 7 (`test/punct.test.js`).
 
 Build 42 also updates the end paragraph: `js/fillmiss.js` is `?v=2` and
 `js/app.js` `?v=46`, CSS `?v=37`. In `js/app.js`: `fmEdit(i)` adds the draft
@@ -964,6 +964,35 @@ Build 44 (font previewer, View menu `Preview all fonts…`, command
 `ql.text = fb.text`, closes the dialog and calls `tryInQuickLook(id)`. The
 grid uses `--fb-cols` and `data-view` (`tiles`/`columns`). Tests: `fontbrowse`
 9 (475 total).
+
+Build 45 (punctuation and symbols in `js/fillmiss.js`, Edit menu `Generate
+missing…` and `Make or redo a character…`, no new command): `js/fillmiss.js`
+`?v=4`; `js/app.js` `?v=49`; CSS stays `?v=39`. Module exports add `PUNCT`
+(69 code points, sorted), `isPunct(cp)`, and `MAX_DRAFTS` is 2000 (the 13
+sets hold 1,845 entries and 1,828 different characters). `SETS[0]` is
+`{ id: 'punct', label: 'Punctuation and symbols', cps: PUNCT }`; `cpsOf(set)`
+(`set.cps` or its ranges) is used by `coverage`, `missing` (a `Set`, so ¬ in
+latin1 and punct counts once) and `sourceCps` (adds the marks and `j, o, O,
+a, S, s, c, C, Y, y`). New rule `punct()`/`punctRule()` after `similar()`:
+`stemThickness(font, map)` (scanline `spanAt` across `l` or `I` at 45 % of
+the x-height, else 30/60/75 %, else `stemWidth`), `dotOf(map, xh)` (top
+outline of `i` or `j` above 55 % of the x-height), `fitLetter`, `arcPts`,
+`strokePts`/`stroke`, `barPts`, `rectPts`, `crossLineX`/`crossQuadX`; every
+mark is built from the stem `s` (clamped to 30 % of the em), the dot, the
+letters above and the heights; `draft()` gives method `'punct'`, notes
+`Built from … Check the shape.` (with ` turned 180°`, ` mirrored left-right`,
+` mirrored top-bottom` for a direction), `base` = the first letter used;
+`custom()` with no template and a punctuation code point calls `punctRule()`
+with the direction; `%` and `°` fall back to drawn rings, other marks draw
+when the font has no stem or dot. In `js/app.js`: `PUNCT_NEEDS` (0x24 S, 0x40
+o and a, 0xA2 c, 0xA5 Y), the `#fo-template` Auto option reads `Auto: the
+base letter, or the font's stem for punctuation`, `foUpdate()` names the
+missing letter for a mark with no draft, `fmMake()` says `No drafts from N
+missing characters: none can be built from the letters in this font.`; CSS
+not changed. New set text in `#fillmiss-dialog` and the `#fillone-dialog`
+hint. Tests: `punct` 7 (`test/punct.test.js`); `fillmiss` 20 updated (13 sets,
+1,845 / 1,828 counts, Latin-1 signs ¡ ¿ × ÷ drafted, an empty font drafts 15
+Latin-1 signs). 482 total.
 
 ## `js/fontbrowse.js`
 

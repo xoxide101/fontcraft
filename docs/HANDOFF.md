@@ -1,6 +1,6 @@
 # FontCraft — handoff and project map
 
-Last update: December 25, 2026 (Build 44).
+Last update: December 25, 2026 (Build 45).
 
 This page is the short way into the project. It says where the work lives, what
 the app does now, how to check a change, how to ship it, and what comes next.
@@ -32,13 +32,13 @@ GitHub Pages serves the same folder that holds the code. There is no build
 output and no second copy to keep in step. A push to `main` changes the live
 site. `index.html` must stay at the repo root for Pages to find it.
 
-## State of the work (Build 44)
+## State of the work (Build 45)
 
-- `build.json`: app `fontcraft`, version 1, revision 45, build 44. The bottom
-  bar reads `Build <build>` (44); the badge reads `v1 · Build 44`. `#build-rev`
-  has a static fallback (` · Build 44`), so the build number also shows on
+- `build.json`: app `fontcraft`, version 1, revision 46, build 45. The bottom
+  bar reads `Build <build>` (45); the badge reads `v1 · Build 45`. `#build-rev`
+  has a static fallback (` · Build 45`), so the build number also shows on
   `file://`; both numbers are the build number.
-- Tests: 475, all pass (`npm test` in this folder): `model` 28, `sfnt` 7,
+- Tests: 482, all pass (`npm test` in this folder): `model` 28, `sfnt` 7,
   `ttf` 14, `vector` 8, `curve` 15, `trace` 7, `woff` 9, `spacing` 12,
   `zip` 7, `starter` 5, `send` 6, `fontlib` 20, `clean` 23, `snap` 7,
   `langs` 5, `palette` 5, `specimen` 6, `style` 5, `classify` 8, `scripts` 8,
@@ -46,14 +46,14 @@ site. `index.html` must stay at the repo root for Pages to find it.
   `organize` 9, `compare` 12, `category` 9, `collection` 7, `features` 4,
   `pairing` 9, `appfont` 10, `quicklook` 11, `ufo` 11, `builtin` 6, `myfonts` 7, `view` 8,
   `unicode` 14, `imgfont` 7, `stroke` 18, `brush` 9, `card` 6, `effects` 9,
-  `icons` 4, `pointmenu` 7, `pdf` 5, `sheets` 9, `glyphsvg` 6, `fillmiss` 20, `fontbrowse` 9, `phrase` 10.
+  `icons` 4, `pointmenu` 7, `pdf` 5, `sheets` 9, `glyphsvg` 6, `fillmiss` 20, `punct` 7, `fontbrowse` 9, `phrase` 10.
 - No build step, no backend, no API keys. Static HTML, CSS and classic JS.
   `AGENTS.md` at the repo root tells coding agents the layout, rules and ship
   steps.
 - The page still opens offline by double-click on `index.html` (classic
   scripts, no ES modules; no network calls on load). The first download of a
   Craft Fonts entry and the **Library…** dialog need a network link.
-- Module `?v=` marks: `js/app.js` at `?v=48`; `js/fontbrowse.js` at `?v=1`; `js/fillmiss.js` at `?v=3`; `js/phrase.js` at `?v=3`; `js/pdf.js`, `js/sheets.js`, `js/glyphsvg.js`, `js/myfonts.js` at `?v=1`; `js/effects.js`, `js/icons.js` at `?v=2`; `js/pointmenu.js` at `?v=1`; `js/stroke.js` at `?v=31`; `js/brush.js` at `?v=2`; `js/card.js` at `?v=1`;
+- Module `?v=` marks: `js/app.js` at `?v=49`; `js/fontbrowse.js` at `?v=1`; `js/fillmiss.js` at `?v=4`; `js/phrase.js` at `?v=3`; `js/pdf.js`, `js/sheets.js`, `js/glyphsvg.js`, `js/myfonts.js` at `?v=1`; `js/effects.js`, `js/icons.js` at `?v=2`; `js/pointmenu.js` at `?v=1`; `js/stroke.js` at `?v=31`; `js/brush.js` at `?v=2`; `js/card.js` at `?v=1`;
   `css/fontcraft.css` at `?v=39`; `js/unicode.js`, `js/imgfont.js` at `?v=24`; `js/builtin.js` at `?v=24`;
   `js/quicklook.js` at `?v=23`; `js/ufo.js`, `js/zip.js` at
   `?v=22`; `js/appfont.js` at `?v=20`; `js/compare.js`, `js/pairing.js` at
@@ -203,6 +203,69 @@ site. `index.html` must stay at the repo root for Pages to find it.
   except the `build.json` fetch which `loadBuild()` skips on `file:`); the
   live check ran in the VM browser that holds the Riviera project, not on
   another device.
+- Build 45 check (generate missing punctuation and symbols; 482 tests pass =
+  475 + 7 more `punct` tests): `npm test` 482 pass, 0 fail; `node --check` OK
+  on every script. `test/punct.test.js` 7: the punct set (69 code points,
+  sorted; `isPunct` on signs, not on A, 0 or &; coverage and plan 69 of 69 on a
+  font with no punctuation; a font that already has `.`, `^` and an empty `:`
+  glyph → 66 missing, no drafts for them), the dot marks (period = the dot of
+  i moved to the baseline, x 77..147, advance 224, base i, note `Built from the
+  dot of i. Check the shape.`; colon two dots 0..100 and 400..500; comma and
+  semicolon a tail under the baseline; middot between 100 and 500; ellipsis 3
+  dots; a font without a dotted i → one 24-point drawn circle, `Built from a
+  drawn dot`, base null), `^` (U+005E: from cap height down, wider than 300),
+  `!`/`¡` and `?`/`¿` (2 outlines; the 180° turn keeps the box), `$` (S and
+  bar, advance 600), `¢`, `¥`, `@` (o around a), `°` (o scaled down), a font
+  without S, o, a, c, Y → 65 drafts, `%` and `°` drawn rings (5 outlines for
+  %), bars (hyphen 64 thick = 0.8 × the 80 stem, en dash 500 wide, em dash
+  advance 1000), `_` under the baseline, macron at 700, brackets and braces (1
+  outline), `(` left of `)`, quotes (’ at the cap, ‘ its turn), `custom` (Auto
+  → the punct rule; rot180 notes; template A copies A's outline and advance;
+  α null; `$` null without S; Mark size 200 % → dot 200 tall, 50 % → 50).
+  `test/fillmiss.test.js`: 13 sets, `punct` 69, totals 1,845 entries / 1,828
+  different characters, ¬ counted once in latin1 + punct (95 + 68 − 16),
+  Latin-1 signs ¡ ¿ × ÷ drafted, an empty font drafts 15 Latin-1 signs
+  (`punct`), wider font 1,822 missing. Dev preview host (`?b45=…`, the
+  built-in Vegan Style loaded as the project: 284 glyphs, 1000 upm): Edit ›
+  Generate missing… → `Punctuation and symbols (69 characters · 63 missing)`;
+  punct only → `Made 63 drafts from the letters in this font.`, 63 rows;
+  contact sheet of all 63 drafts viewed (`build45-sheet1`, `build45-sheet2`):
+  `!` tapered bar with the diamond dot of i, `?` hook and dot, `$` S and bar,
+  `%` and `°` from the o, `@` o around a, `^` caret, `#` `+` `*` `÷` `±` from
+  the measured stem (the first run used the l box, 435 wide → square blobs;
+  fixed with the scanline stem thickness); Accept all → `Added 63 generated
+  characters to the font. Undo removes them. No drafts left.`; ^ picked:
+  `Character ^ · U+005E · asciicircum · advance 794 · 1 shape · 6 points`,
+  caret drawn on the canvas; the Punctuation grid in the Characters panel
+  shows the new marks, `&` stays empty; Undo → `Undone.`; Make or redo a
+  character… on U+005E → `Builds ^ (U+005E). Nothing changes in the font until
+  you choose Add.`, draft `^` beside template letter `l`, note `Built from the
+  stem of l, twice. Check the shape.`, Add → `Added ^ (U+005E) to the font.
+  Undo removes it.`; U+0026 `&` → `Nothing builds & (U+0026) by itself (no
+  base letter here). …`, Add disabled. Screenshots viewed
+  (`build45-punct-drafts`, `build45-sheet1`, `build45-sheet2`, `build45-grid`,
+  `build45-fillone`, `build45-main`). Live (`index.html?b45=1`, VM browser on
+  the Riviera project): `Riviera — FontCraft`, badge ` · Build 45`, status
+  `Build 45`, about `FontCraft v1 · Build 45`, 54 script tags, 0 modules; Edit
+  › Generate missing… → `Punctuation and symbols (69 characters · 69
+  missing)`, punct only → `Made 65 drafts from the letters in this font.`
+  (Riviera has no l, i, S, o, a, c or Y in the font view: a drawn dot and the
+  stem width of the font; `$ @ ¢ ¥` have no draft), preview `!` drawn round dot
+  and bar, base letter none; Reject all → `Rejected all drafts. The font is
+  unchanged.`; Make or redo a character on `^` → `Builds ^ (U+005E). …`, note
+  `Built from the stem width of the font, twice. Check the shape.`, closed
+  without Add. Riviera unchanged: before and after all reads equal — 11
+  localStorage keys, project 26,831 chars sha256 `6b31fd70896e`, ui 446 chars
+  sha256 `1828f7cf676b`. Live hashes: `index.html` `b107d70d2c8c`, `js/app.js`
+  `1c454099d363`, `js/fillmiss.js` `3a2424590aff`, `build.json`
+  `811b52c454bb`; all match the workspace. Live `build.json` revision 46, build
+  45. Shipped: Build 45 code `a34c345` on `main`. Not checked: `&` has no
+  automatic rule (by design: pick a Template letter to copy a shape); My fonts
+  and backup fonts as the project for punctuation (the rule reads the project
+  glyphs and the source font); export after accepting punctuation (TTF/WOFF);
+  the `file://` double-click not re-run in this VM (classic scripts only, 54
+  scripts, 0 modules); the live check ran in the VM browser that holds the
+  Riviera project, not on another device.
 - Build 44 check (font previewer to browse all fonts; 475 tests pass = 466 + 9
   more `fontbrowse` tests): `npm test` 475 pass, 0 fail. `node --check` OK on
   every script. `test/fontbrowse.test.js` 9: defaults (SIZE 28, 12–72,
@@ -3235,7 +3298,7 @@ saved in the project file.
     js/pdf.js               preview PDF writer (Build 38): multi-page PDF 1.4, one JPEG DCTDecode picture per page at pixels x 72 / dpi
     js/sheets.js            preview page layout for any font (Build 38): sizes 4-255 pt, DPI, resolution, workSize, plan, summary
     js/glyphsvg.js          one letter as an SVG file (Build 38): vector M/L/Q/Z outlines, art layer colour, viewBox, letterName
-    js/fillmiss.js          generate missing characters (Build 41; twelve sets, up to three marks and mark gap/size in Build 43): drafts of Latin, Greek and Cyrillic letters from the base letter and marks, dotless i or a similar letter; templates, defaultTemplate, custom() for one character from a template and a direction (plain data, no DOM)
+    js/fillmiss.js          generate missing characters (Build 41; thirteen sets with punctuation and symbols in Build 45, up to three marks and mark gap/size in Build 43): drafts of Latin, Greek and Cyrillic letters from the base letter and marks, dotless i or a similar letter; templates, defaultTemplate, custom() for one character from a template and a direction (plain data, no DOM)
     js/phrase.js            phrase preview rules (Build 39) and font coverage (Build 40): DEFAULT_PHRASE, SIZES 4-255 pt, cleanPhrase, cleanSizes, kerning on/off, letter/word/line spacing, alignment, spacing, plan, summary, charsOf, coverage, runs, usable, sampleFor, outlined
     js/unicode.js           Unicode code points, codes, ranges and the block list for Add characters (Build 24)
     js/imgfont.js           picture file names to characters, plans and sheet cells for Image to font (Build 24)
@@ -3308,6 +3371,7 @@ saved in the project file.
     test/pairing.test.js    9 tests for js/pairing.js
     test/appfont.test.js    10 tests for js/appfont.js
     test/quicklook.test.js  11 tests for js/quicklook.js
+    test/punct.test.js      7 tests for js/fillmiss.js: punctuation and symbols (set, dot marks, caret, ! ? ¡ ¿, $ ¢ ¥ @ °, bars, brackets, quotes, make or redo one mark, Mark size)
     test/fontbrowse.test.js 9 tests for js/fontbrowse.js
     test/ufo.test.js        11 tests for js/ufo.js (plist, contours, GLIF, cubic to quadratic, files, zip)
     test/category.test.js   9 tests for js/category.js
@@ -3411,7 +3475,7 @@ stroke cache (`strokeCache`, `strokeVersion`) stay in memory.
     open index.html                  # double-click works offline
     python3 -m http.server 8000      # or open http://localhost:8000/
     for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/builtin.js js/unicode.js js/imgfont.js js/fontlib.js js/clean.js js/snap.js js/langs.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/category.js js/collection.js js/compare.js js/pairing.js js/appfont.js js/quicklook.js js/ufo.js js/stroke.js js/brush.js js/card.js js/effects.js js/icons.js js/pointmenu.js js/myfonts.js js/pdf.js js/sheets.js js/glyphsvg.js js/fillmiss.js js/phrase.js js/app.js; do node --check "$f"; done
-    npm test                         # node --test: 475 tests
+    npm test                         # node --test: 482 tests
 
 Optional external check of an exported file (fontTools):
 
@@ -3540,6 +3604,8 @@ root git is a different repo: never stage or commit FontCraft there.
 | docs | `cd943af` | Build 43 row, the Build 43 checks (Node tests, dev preview host, live check with the Riviera state unchanged) and the docs for more sets, larger previews, mark settings and Make or redo a character (VERSION, README, AGENTS, SPEC items 56 and 57, API-MAP, HANDOFF, STATE) |
 | 44 | `f5016ac` | Font previewer to browse all fonts: new `js/fontbrowse.js` (`?v=1`, `FontCraftFontBrowse`, 54th script) — `SIZE` 28 (12–72), `VIEWS` tiles/columns, `COLS` 1–4 (default 2), `samples(size)` (half, three quarters, one and a half and twice the font test size), `kb`, `titleOf`, `kindOf`, `rows(lane, info)` (Family, Style, From, Glyphs, Format and File size when known, Units per em, Ascender, Cap height, x-height, Descender, Average width), `summary`, `status`; `js/app.js` (`?v=48`) — `fb` state, `fbView`/`fbCols`/`fbSize` in `fontcraft.ui.v1`, `fillFontBrowsePresets`, `fontBrowseSync`, `applyFontBrowseText`, `fontBrowseFile`, `fontBrowseCard`, `fillFontBrowseCard`, `renderFontBrowse`, `openFontBrowse`, View menu Preview all fonts… (command `fontbrowse`), `#fontbrowse-dialog` (`#fb-sample`, `#fb-preset`, `#fb-size`, `#fb-size-out`, `#fb-view`, `#fb-cols`, `#fb-grid`, `#fb-status`, `#fb-close`), `[data-fb-open]` QuickLook button on each card (opens QuickLook on that lane with the same sample text); CSS `?v=39` (`#fontbrowse-dialog` width 1180 px, `.fb-bar`, `#fb-grid` `--fb-cols`/`data-view`, `.fb-card*`, `.fb-facts`, `.fb-note`, `.fb-foot`, columns view, one column at 640 px, sticky menu); static `Build 44` ×3; `build.json` revision 45 build 44; `docs/SPEC.md` new item 58; 475 tests (`fontbrowse` 9) |
 | docs | `8b2b06c` | Build 44 row, the Build 44 checks (Node tests, dev preview host, live check with the Riviera state unchanged) and the docs for the font previewer (VERSION, README, AGENTS, SPEC item 58, API-MAP, HANDOFF, STATE) |
+| 45 | `a34c345` | Generate missing punctuation and symbols: `js/fillmiss.js` (`?v=4`, `FontCraftFillMiss`) — `PUNCT` 69 code points (31 signs of Basic Latin without &, 17 of Latin-1, 20 of General Punctuation and U+2212 minus); `SETS` thirteen with `punct` first (`{ id, label, cps }`; `coverage()`/`missing()` count `cps` sets and count a shared code point once; 1,845 entries, 1,828 different characters); `isPunct(cp)`; `MAX_DRAFTS` 2000; rule `punct()`/`punctRule()` after `similar()`: drawn from the stem thickness across `l` or `I` (`stemThickness`: scanline `spanAt` at 45 % of the x-height, else 30/60/75 %, else the old box width), the dot of `i` or `j` (`dotOf`, else a drawn circle), rings from `o`, `@` from `o` and `a`, `$` from `S`, `¢` from `c`, `¥` from `Y`, the heights and the stem width; `custom()` with no template and a punctuation code point applies the rule and the direction; `SOURCE_CPS` adds the marks and `j, o, O, a, S, s, c, C, Y, y`; notes `Built from … Check the shape.`; `js/app.js` (`?v=49`): `PUNCT_NEEDS`, Auto template label, `fmMake`/`foUpdate` messages; `js/fillmiss.js?v=4`, `js/app.js?v=49`; `build.json` revision 46, build 45, `Build 45` three times. `test/punct.test.js` 7, `test/fillmiss.test.js` expectations for 13 sets. Tests: 482 pass = 475 + 7. |
+| docs | `docs-45` | Build 45 row, the Build 45 checks (Node tests, dev preview host with the built-in Vegan Style, live check with the Riviera state unchanged) and the docs for punctuation and symbols (VERSION, README, AGENTS, SPEC item 59, API-MAP, HANDOFF, STATE) |
 
 ## Docs index
 
