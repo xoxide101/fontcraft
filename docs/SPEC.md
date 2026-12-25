@@ -1318,41 +1318,60 @@ Built in Builds 2–10 (marked ✓); the rest come in later builds.
       QuickLook, Pair and the Fonts dialog samples; the art layer is never
       part of a preview or an exported font.
 
-56. ✓ **Generate missing characters (Build 41):**
+56. ✓ **Generate missing characters (Build 41, Build 42):**
     - Edit › Generate missing… (`#fillmiss-dialog`, command `fillmiss`) makes
-      drafts of the missing characters of two sets: Latin-1 Supplement
-      (U+00A0–U+00FF, 96 characters) and Latin Extended-A (U+0100–U+017F, 128
-      characters). Nothing changes in the project until a draft is accepted.
+      drafts of the missing characters of six sets: Latin-1 Supplement
+      (U+00A0–U+00FF, 96 characters), Latin Extended-A (U+0100–U+017F, 128),
+      Latin Extended-B (U+0180–U+024F, 208), Latin Extended Additional
+      (U+1E00–U+1EFF, 256), Greek and Coptic (U+0370–U+03FF, 144) and
+      Cyrillic (U+0400–U+04FF, 256) — 1,088 characters (the last four sets are
+      Build 42). Nothing changes in the project until a draft is accepted or
+      edited.
     - Rules, in order: dotless i (U+0131) is the outlines of i without the
       outline that holds its dot (when i has two outlines or more); an
       accented letter is built from its base letter (NFD) and the matching
       mark — the font's own outline of a spacing mark when it has one
-      (`´` U+00B4 for acute, ``` ` ``` U+0060 for grave, `^`, `~`, `¨` and so
-      on, `¸` U+00B8 for cedilla), else a simple drawn mark sized from the
-      base width and the stem width of l or I: 13 marks (grave, acute,
-      circumflex, tilde, macron, breve, dot above, diaeresis, ring above,
-      double acute, caron, cedilla, ogonek). The mark is centred over the
-      base and set 0.03 em above its top; cedilla and ogonek go under its
-      lowest point. The advance width is the base letter's. A few letters are
+      (      `´` U+00B4 or `΅` U+0384 for acute, ``` ` ``` U+0060 for grave, `^`, `~`,
+      `¨` and so on, `¸` U+00B8 for cedilla), else a simple drawn mark sized
+      from the base width and the stem width of l or I: 22 marks (grave,
+      acute, circumflex, tilde, macron, breve, dot above, diaeresis, ring
+      above, double acute, caron, cedilla, ogonek; Build 42 adds hook above,
+      double grave, inverted breve, dot below, ring below, comma below,
+      macron below, low line and horn). A letter whose NFD form has two
+      marks (Build 42) takes both: above marks stack in NFD order (the second
+      over the first), a mark below (dot below, ring below, comma below,
+      cedilla, ogonek, macron below, low line) goes under the lowest point of
+      the base, and the horn sits at the right side near the top (82 % of the
+      base height), past the right edge. A single mark is centred over the
+      base and set 0.03 em above its top. The advance width is the base
+      letter's. A few letters are
       copied from a similar letter: Ø and ø from O and o with a slash across
       the letter, Æ and æ from A and a, Ð and đ from D and d, Ħ and ħ from H
       and h, Ł and ł from L and l, Œ and œ from O and o, Ŧ and ŧ from T and t.
     - Drafts are drawn from the project glyphs and from the untouched glyphs
       of an imported source font (read, not copied). A character the font
       lists without an outline counts as present and is not drafted.
-    - The dialog: the two sets with their missing counts (the boxes start
-      checked when the set has missing characters; an empty set is off and
-      disabled), **Make drafts**, and one row for each draft: a small SVG
+    - The dialog: the six sets in a grid of checkboxes with their missing
+      counts (the boxes start checked when the set has missing characters; an
+      empty set is off and disabled), **Make drafts**, and one row for each
+      draft: a small SVG
       preview of the outline, the character, `U+XXXX · uniXXXX`, a note that
       says how it was made (`Built from e and a drawn acute mark. Check the
       mark position.`, `Built from e and the mark ´ (U+00B4) in this font.
       Check the mark position.`, `Made from i by removing its dot.`, `Copied
-      from O, a similar letter. Check the shape.`), **Accept** and **Reject**.
-      At most 128 rows at a time; the rest wait for the next **Make drafts**.
-      Drafts stop at the free glyph slots (`Model.LIMITS.glyphs` 4,096).
+      from O, a similar letter. Check the shape.`, and for two marks `Built
+      from A and a drawn dot below mark and a drawn breve mark. Check the
+      mark positions.`, the marks in NFD order). Each row has **Accept**,
+      **Edit** and **Reject** (**Edit** is Build 42). At most 1,200 drafts at
+      a time (`MAX_DRAFTS`); the sets hold 1,088 characters in all, so no
+      draft is held back. Drafts stop at the free glyph slots
+      (`Model.LIMITS.glyphs` 4,096).
     - **Accept** adds that glyph (`Model.addGlyph`, the outline copy and the
-      advance width) in one Undo step and removes its row; **Reject** removes
-      the row; **Accept all** adds every draft that fits in one Undo step;
+      advance width) in one Undo step and removes its row; **Edit** (Build
+      42) adds the draft in one Undo step, closes the dialog, picks the new
+      glyph and pans to it in the editor, and flashes `Added Ấ (U+1EA4) to
+      the font and opened it. Undo removes it.`; **Reject** removes the row;
+      **Accept all** adds every draft that fits in one Undo step;
       **Reject all** drops the list; **Close** leaves the font as it is.
       After accepts the status names the character or the count and says that
       Undo removes it; closing the dialog flashes `Added N generated
@@ -1364,10 +1383,11 @@ Built in Builds 2–10 (marked ✓); the rest come in later builds.
       counter-clockwise, as FontCraft expects; the glyph name follows
       `Model.glyphName` (`uni00E2`). No new storage key and no project
       format change: accepted drafts are ordinary project glyphs.
-    - Not in this build: accented letters outside the two sets (Latin
-      Extended-B, Latin Extended Additional, Vietnamese, Greek, Cyrillic and
-      so on), marks other than the 13, editing a draft before it is added and
-      automatic fixing of a mark that sits too low or too high.
+    - Not in this build (Build 42): characters outside the six sets (Latin
+      Extended-C, D and E, Greek Extended, Cyrillic Supplement and so on),
+      letters with three or more marks, marks other than the 22 drawn marks
+      and the font marks matched to them, editing a draft before it is added,
+      and automatic fixing of a mark that sits too low or too high.
 
 ## 6. Export
 

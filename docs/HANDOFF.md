@@ -1,6 +1,6 @@
 # FontCraft — handoff and project map
 
-Last update: December 25, 2026 (Build 41).
+Last update: December 25, 2026 (Build 42).
 
 This page is the short way into the project. It says where the work lives, what
 the app does now, how to check a change, how to ship it, and what comes next.
@@ -32,13 +32,13 @@ GitHub Pages serves the same folder that holds the code. There is no build
 output and no second copy to keep in step. A push to `main` changes the live
 site. `index.html` must stay at the repo root for Pages to find it.
 
-## State of the work (Build 41)
+## State of the work (Build 42)
 
-- `build.json`: app `fontcraft`, version 1, revision 42, build 41. The bottom
-  bar reads `Build <build>` (41); the badge reads `v1 · Build 41`. `#build-rev`
-  has a static fallback (` · Build 41`), so the build number also shows on
+- `build.json`: app `fontcraft`, version 1, revision 43, build 42. The bottom
+  bar reads `Build <build>` (42); the badge reads `v1 · Build 42`. `#build-rev`
+  has a static fallback (` · Build 42`), so the build number also shows on
   `file://`; both numbers are the build number.
-- Tests: 459, all pass (`npm test` in this folder): `model` 28, `sfnt` 7,
+- Tests: 463, all pass (`npm test` in this folder): `model` 28, `sfnt` 7,
   `ttf` 14, `vector` 8, `curve` 15, `trace` 7, `woff` 9, `spacing` 12,
   `zip` 7, `starter` 5, `send` 6, `fontlib` 20, `clean` 23, `snap` 7,
   `langs` 5, `palette` 5, `specimen` 6, `style` 5, `classify` 8, `scripts` 8,
@@ -46,15 +46,15 @@ site. `index.html` must stay at the repo root for Pages to find it.
   `organize` 9, `compare` 12, `category` 9, `collection` 7, `features` 4,
   `pairing` 9, `appfont` 10, `quicklook` 11, `ufo` 11, `builtin` 6, `myfonts` 7, `view` 8,
   `unicode` 14, `imgfont` 7, `stroke` 18, `brush` 9, `card` 6, `effects` 9,
-  `icons` 4, `pointmenu` 7, `pdf` 5, `sheets` 9, `glyphsvg` 6, `fillmiss` 13, `phrase` 10.
+  `icons` 4, `pointmenu` 7, `pdf` 5, `sheets` 9, `glyphsvg` 6, `fillmiss` 17, `phrase` 10.
 - No build step, no backend, no API keys. Static HTML, CSS and classic JS.
   `AGENTS.md` at the repo root tells coding agents the layout, rules and ship
   steps.
 - The page still opens offline by double-click on `index.html` (classic
   scripts, no ES modules; no network calls on load). The first download of a
   Craft Fonts entry and the **Library…** dialog need a network link.
-- Module `?v=` marks: `js/app.js` at `?v=45`; `js/fillmiss.js` at `?v=1`; `js/phrase.js` at `?v=3`; `js/pdf.js`, `js/sheets.js`, `js/glyphsvg.js`, `js/myfonts.js` at `?v=1`; `js/effects.js`, `js/icons.js` at `?v=2`; `js/pointmenu.js` at `?v=1`; `js/stroke.js` at `?v=31`; `js/brush.js` at `?v=2`; `js/card.js` at `?v=1`;
-  `css/fontcraft.css` at `?v=36`; `js/unicode.js`, `js/imgfont.js` at `?v=24`; `js/builtin.js` at `?v=24`;
+- Module `?v=` marks: `js/app.js` at `?v=46`; `js/fillmiss.js` at `?v=2`; `js/phrase.js` at `?v=3`; `js/pdf.js`, `js/sheets.js`, `js/glyphsvg.js`, `js/myfonts.js` at `?v=1`; `js/effects.js`, `js/icons.js` at `?v=2`; `js/pointmenu.js` at `?v=1`; `js/stroke.js` at `?v=31`; `js/brush.js` at `?v=2`; `js/card.js` at `?v=1`;
+  `css/fontcraft.css` at `?v=37`; `js/unicode.js`, `js/imgfont.js` at `?v=24`; `js/builtin.js` at `?v=24`;
   `js/quicklook.js` at `?v=23`; `js/ufo.js`, `js/zip.js` at
   `?v=22`; `js/appfont.js` at `?v=20`; `js/compare.js`, `js/pairing.js` at
   `?v=19`; `js/category.js`, `js/collection.js` at `?v=18`; `js/fontinfo.js`,
@@ -131,6 +131,77 @@ site. `index.html` must stay at the repo root for Pages to find it.
   only, 0 modules, no network on load, checked by grep and by script count);
   Spacing strip for unedited imported glyphs (existing behavior, not changed);
   the live check ran in the VM browser that holds the Riviera project, not on
+  another device.
+- Build 42 check (more character sets, two marks, Edit on drafts; 463 tests
+  pass = 459 + 4 more `fillmiss` tests): `npm test` 463 pass, 0 fail.
+  `test/fillmiss.test.js` 17 (the 13 Build 41 tests plus): the six sets and
+  1,088 characters (latin1 96, latinExtA 128, latinExtB 208, latinExtAdd 256,
+  greek 144, cyrillic 256; a glyph without an outline is present;
+  `F.missing(null)` 1,088; `F.plan(null).missing` 1,088); Ấ = A + circumflex
+  + acute (4 outlines, acute over circumflex, note `Built from A and a drawn
+  circumflex mark and a drawn acute mark. Check the mark positions.`), Ặ = A
+  + dot below + breve (5 outlines, dot under the base), Ǖ = U + diaeresis +
+  macron (4 outlines), Ǻ = A + ring (outer and hole) + acute (4 outlines);
+  Ǎ, Ș, Ȳ, Ά from Α, ΐ from ι + diaeresis + acute, Ϊ, Ё from Е, Й from И, Ў
+  from У, no draft for ё without е; the horn of Ơ and Ư at the right edge
+  (xMin at the base right edge minus the gap, yMin above 60 % of the height,
+  yMax at most 40 over the base top); the cap (1,200 ≥ 1,088, `plan` leftOut
+  0 on the test font, unique names, ẞ and µ have no rule, limit 3 on
+  latinExtAdd); the bad input, scale and clamp tests as before. `node --check`
+  OK on every script.
+  Dev preview host (`?b42=1`, Review Fixture; the saved dev project had no
+  source bytes at the start — 3 outlined cells, Latin-1 93 missing — so
+  `fixture.ttf` was imported again with Import font...: `Source font
+  connected: fixture.ttf. Your edits are kept.`, 97 outlined cells): Edit ›
+  Generate missing… opened, the six sets in a two-column grid — `Latin-1
+  Supplement (96 characters · 93 missing)`, `Latin Extended-A (128 · 128)`,
+  `Latin Extended-B (208 · 208)`, `Latin Extended Additional (256 · 256)`,
+  `Greek and Coptic (144 · 144)`, `Cyrillic (256 · 256)` — all checked;
+  **Make drafts** → `Made 478 drafts from the letters in this font. Accept
+  the ones you want, or close to leave the font as it is.`, 478 rows, each
+  with Accept, Edit and Reject; notes `Built from A and the mark ^ (U+005E)
+  in this font and a drawn acute mark. Check the mark positions.` (U+1EA4),
+  `Built from A and a drawn dot below mark and a drawn breve mark. Check the
+  mark positions.` (U+1EB6), `Built from A and a drawn caron mark. Check the
+  mark position.` (U+01CD), `Built from O and a drawn horn mark. Check the
+  mark position.` (U+01A0), `Copied from O, a similar letter. Check the
+  shape.` (Ø). **Edit** on Ấ (U+1EA4, row 393) → dialog closed, flash `Added
+  Ấ (U+1EA4) to the font and opened it. Undo removes it.`, bottom bar
+  `Character Ấ · U+1EA4 · uni1EA4 · advance 600 · 3 shapes · 12 points`, grid
+  cell `glyph-cell has-outline picked`, outlined cells 97 → 98, picked 7844,
+  Undo on. **Undo** → `Undone.`, bottom bar back to `Character A · U+0041 ·
+  A · advance 600 · 1 shape · 4 points`. Screenshots viewed
+  (`build42-fillmiss`, `build42-edit`, `build42-fillmiss-600`: at 1280×800 the
+  hint, six sets in two columns, Make drafts, rows with Accept, Edit and
+  Reject; the editor shows Ấ with the font's ^ mark and the drawn acute over
+  it; at 600×900 the dialog 16..574 × 53..847, `scrollWidth` = `clientWidth`,
+  no row overflow, buttons 60/41/54 px). No page errors.
+  Live (`index.html?b42=1`): `Riviera — FontCraft`, badge ` · Build 42`,
+  bottom `Build 42`, about `FontCraft v1 · Build 42`, 53 classic scripts, 0
+  modules, `js/app.js?v=46`, `js/fillmiss.js?v=2`, `css/fontcraft.css?v=37`,
+  picked 😁 U+1F601 unchanged. Edit › Generate missing… opened, the six sets
+  96/128/208/256/144/256 missing, all checked; **Make drafts** → `No drafts
+  from 1,088 missing characters: none has a base letter here, an i for
+  dotless i, or a similar letter to copy.`, rows 0, Accept all and Reject all
+  disabled; **Close**. No page errors. Screenshot viewed (`live-build42`).
+  Riviera unchanged: before and after all reads equal — 11 localStorage keys,
+  project 26,831 chars sha256 `6b31fd70896e`, ui 382 chars sha256
+  `1d5983111c3b`, picked 😁 U+1F601 (1 shape 32 points), IDB
+  `fontcraft/sources` 0 keys, `fontcraft.myfonts` 0 records. After the last
+  push the live `index.html` shows `css/fontcraft.css?v=37`,
+  `js/app.js?v=46`, `js/fillmiss.js?v=2` and `Build 42` three times (the badge
+  fallback included), checked with curl. Live hashes: `index.html`
+  `9387f1bb91c8`, `js/app.js` `c2f87df61339`, `js/fillmiss.js`
+  `67f451394bd9`, `css/fontcraft.css` `e91011b3f245`, `build.json`
+  `d1722114773e`; all match the workspace. Live `build.json` revision 43,
+  build 42. Shipped: Build 42 code `b4297c5` on `main`.
+  Not checked: a below mark taken from the font's own spacing mark outline
+  in the browser (tests cover the font's U+00B8; the browser drafts used the
+  font's ^ and drawn marks for the rest); exporting an accepted or edited
+  draft from the dev preview (TTF/WOFF); the `file://` double-click not re-run
+  in this VM (classic scripts only, 53 scripts, 0 modules, no network on load
+  except the `build.json` fetch which `loadBuild()` skips on `file:`); the
+  live check ran in the VM browser that holds the Riviera project, not on
   another device.
 - Build 41 check (generate missing characters; 459 tests pass = 446 + 13 more
   `fillmiss` tests): `npm test` 459 pass, 0 fail. `test/fillmiss.test.js` 13:
@@ -2999,7 +3070,7 @@ saved in the project file.
     js/pdf.js               preview PDF writer (Build 38): multi-page PDF 1.4, one JPEG DCTDecode picture per page at pixels x 72 / dpi
     js/sheets.js            preview page layout for any font (Build 38): sizes 4-255 pt, DPI, resolution, workSize, plan, summary
     js/glyphsvg.js          one letter as an SVG file (Build 38): vector M/L/Q/Z outlines, art layer colour, viewBox, letterName
-    js/fillmiss.js          generate missing characters (Build 41): drafts of Latin-1 and Latin Extended-A letters from the base letter and a mark, dotless i or a similar letter (plain data, no DOM)
+    js/fillmiss.js          generate missing characters (Build 41; six sets, two marks, horn in Build 42): drafts of Latin-1, Extended-A, Extended-B, Extended Additional, Greek and Cyrillic letters from the base letter and a mark (or two), dotless i or a similar letter (plain data, no DOM)
     js/phrase.js            phrase preview rules (Build 39) and font coverage (Build 40): DEFAULT_PHRASE, SIZES 4-255 pt, cleanPhrase, cleanSizes, kerning on/off, letter/word/line spacing, alignment, spacing, plan, summary, charsOf, coverage, runs, usable, sampleFor, outlined
     js/unicode.js           Unicode code points, codes, ranges and the block list for Add characters (Build 24)
     js/imgfont.js           picture file names to characters, plans and sheet cells for Image to font (Build 24)
@@ -3173,7 +3244,7 @@ stroke cache (`strokeCache`, `strokeVersion`) stay in memory.
     open index.html                  # double-click works offline
     python3 -m http.server 8000      # or open http://localhost:8000/
     for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/builtin.js js/unicode.js js/imgfont.js js/fontlib.js js/clean.js js/snap.js js/langs.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/category.js js/collection.js js/compare.js js/pairing.js js/appfont.js js/quicklook.js js/ufo.js js/stroke.js js/brush.js js/card.js js/effects.js js/icons.js js/pointmenu.js js/myfonts.js js/pdf.js js/sheets.js js/glyphsvg.js js/fillmiss.js js/phrase.js js/app.js; do node --check "$f"; done
-    npm test                         # node --test: 459 tests
+    npm test                         # node --test: 463 tests
 
 Optional external check of an exported file (fontTools):
 
@@ -3296,6 +3367,8 @@ root git is a different repo: never stage or commit FontCraft there.
 | docs | `9ea3115` | Build 40 row, the Build 40 checks (Node tests, dev preview host, live check with the Riviera restore) and the docs for previews for speciality fonts and fonts with few characters |
 | docs | `96f7808` | Build 41 row, the Build 41 checks (Node tests, dev preview host, live check with the Riviera state unchanged) and the docs for Generate missing characters (VERSION, README, AGENTS, SPEC item 56, API-MAP) |
 | 41 | `887ddcb` `ad1fb9d` `2e2e6ce` | Generate missing characters: new `js/fillmiss.js` (`?v=1`, `FontCraftFillMiss`, 53rd script) — `SETS` (Latin-1 Supplement 96, Latin Extended-A 128), `MARKS`, `BELOW`, `SIMILAR`, `MAX_DRAFTS` 256, `SOURCE_CPS`, `nameFor`, `coverage`, `missing`, `draft`, `plan` → `{ drafts, missing, made, leftOut }`; a draft `{ cp, ch, name, method, note, advance, contours }` in the FontCraft node shape (whole units, outer clockwise, holes counter-clockwise; accented letter = NFD base + the font's spacing mark or a drawn mark; dotless i = i without its dot outline; Ø/ø with a slash, Æ/æ, Ð/đ, Ħ/ħ, Ł/ł, Œ/œ, Ŧ/ŧ copied); Edit › Generate missing… (`#fillmiss-dialog`, command `fillmiss`): set counts, Make drafts, rows with an SVG preview, character, code, note, Accept, Reject; Accept all, Reject all, Close; a single Accept is one Undo step, Accept all is one Undo step; close flash; `fmSourceFont` reads untouched source glyphs for the rules without copying them; `js/app.js` `?v=45`; CSS `?v=36` (`.fm-*`); static `Build 41` ×3; `build.json` revision 42 build 41; 459 tests (`fillmiss` 13) |
+| 42 | `b4297c5` | More character sets and Edit on drafts: `js/fillmiss.js` (`?v=2`) — `SETS` six (Latin-1 96, Extended-A 128, Extended-B U+0180–U+024F 208, Extended Additional U+1E00–U+1EFF 256, Greek and Coptic U+0370–U+03FF 144, Cyrillic U+0400–U+04FF 256; 1,088 characters), `MAX_DRAFTS` 1200, `MARKS` acute adds U+0384, `MARK_NAMES` 22 marks, 9 drawn marks (hook above, double grave, inverted breve, horn, dot below, ring below, comma below, macron below, low line), `BELOW` 7 marks, `HORN` 0x31b, `synthMark` new cases, `compose` for one or two NFD marks (above marks stack, below under the base, horn at the right side at 82 % of the height), two-mark note; `js/app.js` (`?v=46`) — `fmEdit(i)` and `data-fm-edit` **Edit** on each row (adds the draft in one Undo step, closes the dialog, picks the glyph, pans, flashes `Added <char> (U+XXXX) to the font and opened it. Undo removes it.`), hint text; CSS `?v=37` (`.fm-sets` checkbox grid, `.fm-btns` wrap); static `Build 42` ×3; `build.json` revision 43 build 42; `docs/SPEC.md` item 56 draft-limit sentence fixed and the six sets, 22 marks, two-mark stacking and Edit added; 463 tests (`fillmiss` 17) |
+| docs | docs-42 | Build 42 row, the Build 42 checks (Node tests, dev preview host, live check with the Riviera state unchanged) and the docs for more character sets, two marks and Edit on drafts (VERSION, README, AGENTS, SPEC item 56, API-MAP, HANDOFF, STATE) |
 
 ## Docs index
 

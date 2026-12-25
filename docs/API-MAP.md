@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 25, 2026 (Build 41).
+Last update: December 25, 2026 (Build 42).
 
 FontCraft keeps the font project in one plain object and loads its scripts as
 classic UMD-style files: in the browser each sets a `window.FontCraft*`
@@ -815,23 +815,31 @@ One letter as an SVG file (Build 38). Browser global
 
 ## `js/fillmiss.js`
 
-Drafts of missing characters for the Generate missing dialog (Build 41).
+Drafts of missing characters for the Generate missing dialog (Build 41; more
+sets, two marks and the horn in Build 42).
 Browser global `window.FontCraftFillMiss`; Node `require('./js/fillmiss.js')`.
 Pure, no DOM; reads the font model only (and `Model.glyphName` for the draft
 names). A font is a FontCraft project model (`unitsPerEm`, `glyphs` as an
 object or an array of `{ name, cp, advance, contours }`).
 
-- Constants: `SETS` `[{ id: 'latin1', label: 'Latin-1 Supplement', ranges:
-  [[0xa0, 0xff]] }, { id: 'latinExtA', label: 'Latin Extended-A', ranges:
-  [[0x100, 0x17f]] }]`; `MARKS` (combining mark → spacing characters of a
-  font that can stand for it: `0x300: [0x60, 0x2cb]`, `0x301: [0xb4, 0x2ca]`,
-  `0x302: [0x2c6, 0x5e]`, `0x303: [0x2dc, 0x7e]`, `0x304: [0xaf]`,
-  `0x306: [0x2d8]`, `0x307: [0x2d9]`, `0x308: [0xa8]`, `0x30a: [0x2da]`,
-  `0x30b: [0x2dd]`, `0x30c: [0x2c7]`, `0x327: [0xb8]`, `0x328: [0x2db]`);
-  `BELOW` `[0x327, 0x328]`; `SIMILAR` (Ø 0xd8 → O, ø 0xf8 → o, Œ 0x152 → O,
-  œ 0x153 → o, Ł 0x141 → L, ł 0x142 → l, Đ 0x110 → D, đ 0x111 → d, Ħ 0x126 →
-  H, ħ 0x127 → h, Ŧ 0x166 → T, ŧ 0x167 → t, Ð 0xd0 → D, Æ 0xc6 → A, æ 0xe6 →
-  a); `MAX_DRAFTS` 256; `SOURCE_CPS` (sorted code points that matter: both
+- Constants: `SETS` six entries: `{ id: 'latin1', label: 'Latin-1 Supplement',
+  ranges: [[0xa0, 0xff]] }` (96), `latinExtA` (U+0100–U+017F, 128),
+  `latinExtB` (U+0180–U+024F, 208), `latinExtAdd` (U+1E00–U+1EFF, 256),
+  `greek` (U+0370–U+03FF, 144), `cyrillic` (U+0400–U+04FF, 256) — 1,088
+  characters; `MARKS` (combining mark → spacing characters of a font that can
+  stand for it: `0x300: [0x60, 0x2cb]`, `0x301: [0xb4, 0x2ca, 0x384]` (the
+  last is Build 42), `0x302: [0x2c6, 0x5e]`, `0x303: [0x2dc, 0x7e]`,
+  `0x304: [0xaf]`, `0x306: [0x2d8]`, `0x307: [0x2d9]`, `0x308: [0xa8]`,
+  `0x30a: [0x2da]`, `0x30b: [0x2dd]`, `0x30c: [0x2c7]`, `0x327: [0xb8]`,
+  `0x328: [0x2db]`); `MARK_NAMES` names 22 marks (the 13 of `MARKS` plus 9
+  drawn-only ones, Build 42: 0x309 hook above, 0x30f double grave, 0x311
+  inverted breve, 0x31b horn, 0x323 dot below, 0x325 ring below, 0x326 comma
+  below, 0x331 macron below, 0x332 low line); `BELOW` `[0x323, 0x325, 0x326,
+  0x327, 0x328, 0x331, 0x332]`;
+  `HORN` `0x31b`; `SIMILAR` (Ø 0xd8 → O, ø 0xf8 → o, Œ 0x152 → O, œ 0x153 →
+  o, Ł 0x141 → L, ł 0x142 → l, Đ 0x110 → D, đ 0x111 → d, Ħ 0x126 → H,
+  ħ 0x127 → h, Ŧ 0x166 → T, ŧ 0x167 → t, Ð 0xd0 → D, Æ 0xc6 → A, æ 0xe6 → a);
+  `MAX_DRAFTS` 1200; `SOURCE_CPS` (sorted code points that matter: the six
   sets, the base letters, the spacing marks and the similar letters).
 - `nameFor(cp)` → `Model.glyphName(cp)` (`uni00E9`), else `uniXXXX`.
 - `coverage(font, setIds)` → `[{ id, label, total, missing }]` for the chosen
@@ -843,7 +851,7 @@ object or an array of `{ name, cp, advance, contours }`).
   check whether the font already has the character).
 - `plan(font, setIds, opts)` → `{ drafts, missing, made, leftOut }`: `drafts`
   for the missing characters where a rule applies, at most `opts.limit`
-  (whole number clamped to 0…256; 256 by default), `missing` the number of
+  (whole number clamped to 0…`MAX_DRAFTS`; 1,200 by default), `missing` the number of
   missing characters, `made` the number with a draft, `leftOut` the drafts
   beyond the limit.
 - A draft: `{ cp, ch, name, method, note, advance, contours }`; `method` is
@@ -856,13 +864,30 @@ object or an array of `{ name, cp, advance, contours }`).
   letter. Check the shape.`
 - Rules in order: dotless i (0x131) = the outlines of i without the outline
   that holds its dot (i needs two outlines or more); composed letter = the
-  NFD base letter plus the mark (the font's mark outline or a drawn mark:
-  `synthMark(cp, w, s)` for the 13 marks, sized from the base width × 0.45
-  and the stem width of l or I, gap `max(1, round(upm × 0.03))`, centred,
-  above the base or under its lowest point; advance = the base advance);
-  similar letter = a copy of the source outline (a clockwise slash outline
-  for Ø and ø).
-- Tests: `fillmiss` 13 (`test/fillmiss.test.js`).
+  NFD base letter plus one or two marks (the font's mark outline or a drawn
+  mark: `synthMark(cp, w, s)` for the 22 marks, sized from the base width ×
+  0.45 and the stem width of l or I, gap `max(1, round(upm × 0.03))`); one
+  mark is centred over the base or under its lowest point (`BELOW`); with
+  two marks the above marks stack in NFD order (each one above the highest
+  point so far), each below mark goes under the lowest point so far, and the
+  horn (`HORN`) sits at the right side, its left end at the base right edge
+  minus the gap, centred near 82 % of the base height and clipped to the top;
+  the note for two marks is `Built from A and <mark1> and <mark2>. Check the
+  mark positions.` (NFD order); advance = the base advance; more than two
+  marks gives no draft; similar letter = a copy of the source outline (a
+  clockwise slash outline for Ø and ø).
+- Tests: `fillmiss` 17 (`test/fillmiss.test.js`).
+
+Build 42 also updates the end paragraph: `js/fillmiss.js` is `?v=2` and
+`js/app.js` `?v=46`, CSS `?v=37`. In `js/app.js`: `fmEdit(i)` adds the draft
+(`mutate` + `fmAddDraft`, one Undo step), clears `fillmiss.drafts`, sets
+`fillmiss.added = 0`, closes the dialog, calls `leavePen()`, sets
+`state.picked = d.cp`, clears `state.selected`, `state.selectedShape` and
+`state.tracePreview`, resets `pan`, calls `afterChange()` and flashes `Added
+<char> (U+XXXX) to the font and opened it. Undo removes it.`; each row has a
+`data-fm-edit` button (**Edit**) between **Accept** and **Reject** and the
+`#fm-list` click handler routes it. `#fm-sets` label text still comes from
+`FillMiss.coverage` (now six). Tests: `fillmiss` 17 (463 total).
 
 ## `js/phrase.js`
 
