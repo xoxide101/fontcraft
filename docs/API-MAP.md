@@ -16,6 +16,7 @@ global; in Node `require('./js/…')` returns the same API.
 | `js/stroke.js` | `window.FontCraftStroke` | `require('./js/stroke.js')` |
 | `js/brush.js` | `window.FontCraftBrush` | `require('./js/brush.js')` |
 | `js/card.js` | `window.FontCraftCard` | `require('./js/card.js')` |
+| `js/effects.js` | `window.FontCraftEffects` | `require('./js/effects.js')` |
 | `js/trace.js` | `window.FontCraftTrace` | `require('./js/trace.js')` |
 | `js/vendor/craft-polyclip.js` | `window.polygonClipping` | `require('./js/vendor/craft-polyclip.js')` |
 | `js/craft-fonts.js` | `window.FontCraftCatalog` | `require('./js/craft-fonts.js')` |
@@ -48,7 +49,7 @@ global; in Node `require('./js/…')` returns the same API.
 Script order in `index.html`: model, sfnt, ttf, vendor/craft-polyclip, vector,
 curve, trace, craft-fonts, view, vendor/brotli-encode, woff, spacing, zip,
 starter, send, fontlib, clean, snap, langs, palette, specimen, style,
-classify, scripts, backup, preflight, sourcecopy, fontinfo, cmfind, organize, compare, stroke (Build 27; pen strokes Build 28; lines trimmed where they meet Build 29; follow line Build 30; art layer Build 31; brush ribbon Build 32; swash ends Build 33; card Build 34), app.
+classify, scripts, backup, preflight, sourcecopy, fontinfo, cmfind, organize, compare, stroke (Build 27; pen strokes Build 28; lines trimmed where they meet Build 29; follow line Build 30; art layer Build 31; brush ribbon Build 32; swash ends Build 33; card Build 34), then icons and pointmenu (Build 35) and effects (Build 36), app.
 
 ## `js/model.js`
 
@@ -524,13 +525,14 @@ or changes the outlines.
 
 ## `js/icons.js`
 
-Button icons (Build 35).
+Button icons (Build 35; undo, redo and effect icons, Build 36).
 
 Node `require('./js/icons.js')` (no other module needed).
 
 - `ICONS`: map of name → inner SVG markup (paths, rects and circles on a
   16 × 16 grid, `currentColor` stroke 1.4; solid dots carry
-  `fill="currentColor" stroke="none"`); `NAMES`: the 47 names in order.
+  `fill="currentColor" stroke="none"`); `NAMES`: the 50 names in order
+  (Build 36 adds `undo`, `redo` and `effect`).
   `SIZE` is 16.
 - `svg(name, className)` returns the
   `<svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true"
@@ -541,6 +543,54 @@ Node `require('./js/icons.js')` (no other module needed).
   document by default) before its label with `insertAdjacentHTML('afterbegin')`
   and returns how many it added. An element that already has a `.btn-ico`
   child, or an unknown name, is skipped. With no DOM (Node) it returns 0.
+
+## `js/effects.js`
+
+Distort effects (Build 36, from GeoCraft / VectorCraft, `storytold/vectorcraft`).
+Pure math, no DOM. Node `require('./js/effects.js')` (loads `js/curve.js`).
+
+- `EFFECTS`: `[{ id, name }]` — `pucker` Pucker & Bloat, `roughen` Roughen,
+  `tweak` Tweak, `twist` Twist, `zigzag` Zig Zag, `warp` Warp.
+- `WARP_STYLES`: the 15 `[id, label]` pairs of Warp: `arc` Arc, `arcLower`
+  Arc Lower, `arcUpper` Arc Upper, `arch` Arch, `bulge` Bulge, `shellLower`
+  Shell Lower, `shellUpper` Shell Upper, `flag` Flag, `wave` Wave, `fish`
+  Fish, `rise` Rise, `fisheye` Fisheye, `inflate` Inflate, `squeeze`
+  Squeeze, `twist` Twist.
+- `PARAMETERS[kind]`: the dialog fields `{ key, label, min?, max?, step?,
+  options?, def }` — `pucker` amount −200..200 (def 40); `roughen` size
+  0..200 (20), detail 1..100 (20), points `corner` / `smooth`; `tweak`
+  moveH / moveV −300..300 (40); `twist` angle −360..360 (45); `zigzag`
+  size 0..200 (30), ridges 1..20 (4), points `corner` / `smooth`; `warp`
+  style, bend −100..100 (50), horizontal −100..100 (0), vertical
+  −100..100 (0), orientation `horizontal` / `vertical`.
+- `defaults(kind)` → the default options. `cleanOptions(kind, options)` →
+  defaults filled, numbers clamped to their range, unknown choices back to
+  the default; an unknown kind gives `{}`.
+- `bounds(contours)` → `{ x0, y0, x1, y1, w, h, cx, cy }` of the flattened
+  outlines, or `null` when there are none.
+- `puckerBloat`, `roughen`, `tweak`, `twist`, `zigZag`, `warp` and
+  `apply(contours, kind, options)` → a new contour list in whole font
+  units; the input is not changed, an unknown kind copies the contours,
+  `apply(null, …)` gives `[]`.
+  - `puckerBloat`: positive amount moves anchors toward the centre and
+    handles away (bloat); negative does the other way (pucker).
+  - `roughen`: fixed-seed jitter (seed 1), spacing `max(6, 1000 / detail)`
+    units, 6..240 points, corners at 20° (smooth at 150°).
+  - `tweak`: points about 60 units apart (4..160) move by up to moveH and
+    moveV (seed 7).
+  - `twist`: points turn around the centre by the full angle there and
+    none on the outer circle; curves refit with tolerance 1.2 and corners
+    at 60°.
+  - `zigZag`: `ridges` evenly spaced along each segment, pushed out along
+    the normal, alternately in and out.
+  - `warp`: the VectorCraft WarpNet Bézier patch from the bounds of the
+    outlines (`u` across, `v` down from the top); the 15 styles build the
+    net (`arcRow`, `arcRows`, `styleNet`, `bicubicNet`, `warpNetAt`);
+    curves refit with tolerance 1.2 and corners at 60°. No bend and no
+    distortion copies the contours.
+- `warpPoint(style, b, dh, dv, aspect, x, y)` — the GeoCraft warp map on
+  normalized coordinates (−1..1, y down); kept for the identity test, not
+  used by `warp`.
 
 ## `js/pointmenu.js`
 
@@ -1654,3 +1704,17 @@ line, inside of a shape), `sameHit`, `openPointMenu`, `closePointMenu`,
 `Curve.normalize` before `Curve.deletePoint`; the Delete point tool calls
 it too), `convertNodeAt`, `addPointAt`, `deleteShapeAt`, `nodeIsSmooth`.
 The hover ring is drawn in `drawGlyphCanvas` after the points.
+
+Build 36 adds no storage key and no change to the project format: the effects
+change only the outlines (one Undo step per apply); `js/effects.js` is `?v=2`
+(47th script, loaded after `js/card.js` and before `js/icons.js`),
+`js/icons.js` is `?v=2` (undo, redo and effect icons), `js/app.js` is `?v=39`
+and the CSS is `?v=31`. `js/app.js`: `Effects`, `fxUi`, the Effects dialog
+(`fxByName`, `fxFillKinds`, `renderEffectFields`, `fxStatusText`,
+`openEffects`, `fxReadOptions`, `fxSummary`, `fxOverflows`, `applyEffects`),
+the Element menu items `effects`, `fx-pucker`, `fx-roughen`, `fx-tweak`,
+`fx-twist`, `fx-zigzag`, `fx-warp`, `initRibbonTips()` (the hover and focus
+tip `#ribbon-tip`; moves the button `title` to `data-tip-title` while the
+tip shows and sets `aria-describedby`), the wheel scroll of `.ribbon`, and
+`paletteDisabled` reads `currentGlyph()` so `need: 'outline'` commands are
+enabled for source glyphs.

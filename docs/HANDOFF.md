@@ -1,6 +1,6 @@
 # FontCraft — handoff and project map
 
-Last update: December 24, 2026 (Build 35).
+Last update: December 24, 2026 (Build 36).
 
 This page is the short way into the project. It says where the work lives, what
 the app does now, how to check a change, how to ship it, and what comes next.
@@ -32,29 +32,29 @@ GitHub Pages serves the same folder that holds the code. There is no build
 output and no second copy to keep in step. A push to `main` changes the live
 site. `index.html` must stay at the repo root for Pages to find it.
 
-## State of the work (Build 35)
+## State of the work (Build 36)
 
-- `build.json`: app `fontcraft`, version 1, revision 36, build 35. The bottom
-  bar reads `Build <build>` (35); the badge reads `v1 · Build 35`. `#build-rev`
-  has a static fallback (` · Build 35`), so the build number also shows on
+- `build.json`: app `fontcraft`, version 1, revision 37, build 36. The bottom
+  bar reads `Build <build>` (36); the badge reads `v1 · Build 36`. `#build-rev`
+  has a static fallback (` · Build 36`), so the build number also shows on
   `file://`; both numbers are the build number.
-- Tests: 397, all pass (`npm test` in this folder): `model` 27, `sfnt` 7,
+- Tests: 406, all pass (`npm test` in this folder): `model` 27, `sfnt` 7,
   `ttf` 14, `vector` 8, `curve` 15, `trace` 7, `woff` 9, `spacing` 12,
   `zip` 7, `starter` 5, `send` 6, `fontlib` 20, `clean` 23, `snap` 7,
   `langs` 5, `palette` 5, `specimen` 6, `style` 5, `classify` 8, `scripts` 8,
   `backup` 6, `preflight` 6, `sourcecopy` 6, `fontinfo` 8, `cmfind` 8,
   `organize` 9, `compare` 12, `category` 9, `collection` 7, `features` 4,
   `pairing` 9, `appfont` 10, `quicklook` 11, `ufo` 11, `builtin` 4, `view` 8,
-  `unicode` 14, `imgfont` 7, `stroke` 18, `brush` 9, `card` 6, `icons` 4,
-  `pointmenu` 7.
+  `unicode` 14, `imgfont` 7, `stroke` 18, `brush` 9, `card` 6, `effects` 9,
+  `icons` 4, `pointmenu` 7.
 - No build step, no backend, no API keys. Static HTML, CSS and classic JS.
   `AGENTS.md` at the repo root tells coding agents the layout, rules and ship
   steps.
 - The page still opens offline by double-click on `index.html` (classic
   scripts, no ES modules; no network calls on load). The first download of a
   Craft Fonts entry and the **Library…** dialog need a network link.
-- Module `?v=` marks: `js/app.js` at `?v=38`; `js/icons.js`, `js/pointmenu.js` at `?v=1`; `js/stroke.js` at `?v=31`; `js/brush.js` at `?v=2`; `js/card.js` at `?v=1`;
-  `css/fontcraft.css` at `?v=30`; `js/unicode.js`, `js/imgfont.js` at `?v=24`; `js/builtin.js` at `?v=23`;
+- Module `?v=` marks: `js/app.js` at `?v=39`; `js/effects.js`, `js/icons.js` at `?v=2`; `js/pointmenu.js` at `?v=1`; `js/stroke.js` at `?v=31`; `js/brush.js` at `?v=2`; `js/card.js` at `?v=1`;
+  `css/fontcraft.css` at `?v=31`; `js/unicode.js`, `js/imgfont.js` at `?v=24`; `js/builtin.js` at `?v=23`;
   `js/quicklook.js`, `js/ufo.js`, `js/zip.js` at
   `?v=22`; `js/appfont.js` at `?v=20`; `js/compare.js`, `js/pairing.js` at
   `?v=19`; `js/category.js`, `js/collection.js` at `?v=18`; `js/fontinfo.js`,
@@ -66,7 +66,91 @@ site. `index.html` must stay at the repo root for Pages to find it.
   `js/woff.js`, `js/spacing.js`, `js/vendor/brotli-encode.js` at `?v=8`;
   `js/starter.js`, `js/send.js` at `?v=7`; `js/vector.js`, `js/trace.js`,
   `js/sfnt.js`, `js/view.js` at `?v=5`; `js/model.js` at `?v=8`; the rest at
-  `?v=3`. 46 classic scripts.
+  `?v=3`. 47 classic scripts.
+- Build 36 check (condensed icon ribbon, hover tips and GeoCraft distort
+  effects; 406 tests pass = 397 + `effects` 9): `npm test` 406 pass, 0 fail.
+  `test/effects.test.js` 9 new tests: every effect fills its defaults and
+  clamps its values; pucker pulls anchors in and control points out, bloat
+  the other way; twist turns the middle more than the outer edge; zig zag
+  adds evenly spaced ridges along each segment; roughen jitters the outline
+  the same way every time; tweak moves the points apart in H and V; warp
+  bends the sides of a shape with the 15 GeoCraft styles; the Hack letters
+  take every effect inside the model limits; index.html has the Effects
+  dialog and loads `js/effects.js?v=2` before `js/app.js`.
+  `test/icons.test.js` now expects `js/icons.js?v=2`. `node --check` OK on
+  `js/effects.js`, `js/icons.js`, `js/app.js`.
+  Dev preview host (Hack project, `@` = 2 shapes 76 points): Build 36, 34
+  ribbon buttons all with `.btn-ico` and `aria-label` (90 `data-ico` buttons
+  in the page), ribbon height 35 px, buttons 28 × 28 px, font-size 0, 6
+  groups, `FontCraftEffects` loaded; screenshots viewed
+  (`tmp/dev-b36-ribbon.png`, `tmp/dev-b36-tipfx.png`, `tmp/dev-b36-warp.png`,
+  `tmp/dev-b36-narrow.png`, deleted) — the single icon row with the
+  Characters tip, the Element › Effects tip, the warped `@` and the 600 px
+  view with the row scrolled sideways. Real hover on `#add-char-btn`: tip
+  `CHARACTERS / + Character / Add characters to the font: type them, or use
+  codes and ranges like U+2700–U+27BF`, button `title` moved away,
+  `aria-describedby="ribbon-tip"`; real hover on `#effects-btn`: `ELEMENT /
+  Effects / Distort outlines with GeoCraft effects: Pucker & Bloat,
+  Roughen, Tweak, Twist, Zig Zag, and 15 Warp styles` (also with the 1280 px
+  viewport; screenshot viewed, `tmp/dev-b36-tipfx.png` deleted); Esc hides
+  the tip. Real hover on `#redo-btn` after a change and Undo: `HISTORY /
+  Redo / Ctrl+Shift+Z` (key badge); Select tool button: `DRAW / Select / V /
+  Select and move points`. At 600 px wide the ribbon scrolls with the wheel
+  (scrollLeft 0 → 250, height stays 35, no page overflow) and the tip
+  closes. Element menu has Effects… and the six effect items, all on. The
+  command palette first showed `Warp…` disabled for `@` because
+  `paletteDisabled` read `state.font.glyphs[state.picked]` instead of
+  `currentGlyph()`; fixed to `currentGlyph()` and checked again: palette
+  `warp` shows `Warp…` on and `Effects…` on, `Warp…` opens the dialog on
+  Warp with 15 styles and the Bend / Distort H / Distort V / Bend across
+  fields. Dialog on `@`: empty amount → `Enter a number for every value.`;
+  0 → `Nothing changed: these values leave the outlines as they are.`;
+  every flow ends in Undo back to 76 points — Pucker 40 → 94 (`Applied
+  Pucker & Bloat to 1 glyph (94 points): Pucker & Bloat 40%. …`), Roughen
+  → 395, Tweak → 362, Twist 45 → 439, Zig Zag → 235, Warp Arc → 512
+  (`Applied Warp to 1 glyph (512 points): Warp Arc, bend 50%, distort 0% H
+  and 0% V, horizontal. Whole font units. Undo puts it back.`), Warp Wave
+  60 / 20 / −15 / vertical → 390, Warp Flag with target All → 2 glyphs 664
+  points. After the WarpNet rewrite the Hack Warp Arc counts are A 148 + 51,
+  e 238 + 102, O 182 + 132, 8 258 + 106 + 110, @ 406 + 106, and no style on
+  Hack O makes a bad outline. Live (signed-in tab, Riviera project, 195
+  glyphs, 0 art layers, picked 😁 U+1F601 = `u1F601`, 1 shape 32 points;
+  project and ui backed up under `b36.backup.*` first; live files fetched
+  with `cache: 'reload'` for `js/app.js?v=39`, `js/effects.js?v=2`,
+  `js/icons.js?v=2` and `css/fontcraft.css?v=31`): fresh
+  `index.html?b36=2` → `Riviera — FontCraft`, badge ` · Build 36`, bottom
+  `Build 36`, about `FontCraft v1 · Build 36`, 47 local scripts, 0 modules;
+  project and ui equal to the backup byte for byte on load. Ribbon 35 px
+  high, 34 buttons all with `.btn-ico` and `aria-label`, 28 × 28 px,
+  font-size 0; real hover on `#add-char-btn`: `CHARACTERS / + Character /
+  Add characters to the font: type them, or use codes and ranges like
+  U+2700–U+27BF`, `title` moved and `aria-describedby="ribbon-tip"`; hover
+  on `#effects-btn`: `ELEMENT / Effects / Distort outlines with GeoCraft
+  effects: Pucker & Bloat, Roughen, Tweak, Twist, Zig Zag, and 15 Warp
+  styles`. Screenshots viewed (`tmp/live-b36-ribbon.png`, deleted) — the
+  one-row ribbon with the Effects tip; (`tmp/live-b36-warp.png`, deleted) —
+  the warped 😁 with the flash `Applied Warp to 1 glyph (78 points): Warp
+  Wave, bend 60%, distort 20% H and -15% V, vertical. Whole font units.
+  Undo puts it back.`. Element menu: Effects…, Pucker & Bloat…, Roughen…,
+  Tweak…, Twist…, Zig Zag…, Warp…, all on; Warp… opened the dialog on Warp
+  with targets glyph / all and 15 styles. Pucker: empty → `Enter a number
+  for every value.`; 0 → `Nothing changed: these values leave the outlines
+  as they are.`; 40 → `Applied Pucker & Bloat to 1 glyph (32 points):
+  Pucker & Bloat 40%. …`; Roughen → 61 points (`Applied Roughen to 1 glyph
+  (61 points): Roughen, size 20 units, detail 20, corner. …`); Twist 45 →
+  80 points (`Applied Twist to 1 glyph (80 points): Twist 45°. …`); Warp
+  Wave 60 / 20 / −15 / vertical → 78 points; Undo after each → 32 points.
+  Command palette `warp`: `Warp…` on, `Effects…` on. Restore: project
+  (26,831 chars) and ui (382 chars) set to the backup; fresh
+  `index.html?b36=3` → `Riviera — FontCraft`, Build 36, project and ui
+  equal to the backup byte for byte, picked 😁 U+1F601, 195 glyphs, 0 art
+  layers, 1 shape · 32 points, sliders 80 / 60 / 24 / stripes and brush
+  30 / 70 / 20 / 0 / 0, backup keys removed (`b36.*` none left). Not
+  checked: the GeoCraft link `http://192.168.43.8/craft/geocraft/` could
+  not be reached from the VM (could not connect), so the effects were built
+  from the recorded base `storytold/vectorcraft` (`/tmp/vc`); a Warp apply
+  with target All was checked on Hack in the dev host only, not live;
+  offline `file://`; browsers other than Chromium.
 - Build 35 check (icons on the buttons and the right-click point menu; 397
   tests pass = 386 + `icons` 4 + `pointmenu` 7): `npm test` 397 pass, 0 fail.
   `test/icons.test.js` 4 new tests: every icon is a small 16 × 16 line
@@ -2537,7 +2621,8 @@ saved in the project file.
     js/curve.js             curve and path math: Curve tool, Add/Convert/Delete point, Simplify, Flip, Rotate, shape anchors (anchorOf, movePoint)
     js/brush.js             brush ribbon for the art layer (Build 32; swash ends Build 33): the Follow line of a letter as filled ribbon paths — broad nib, down/up pressure, taper, rings, dab; flare and curl tails at the open ends
     js/card.js              card behind the letter for the art layer (Build 34): frame ring with rounded corners, pattern of stripes, dots or checks cut to the frame, filled paths built from the bounds of the outlines
-    js/icons.js             button icons (Build 35): 16 x 16 line icons in FontCraftIcons.ICONS; svg(name) and apply(root) put the icon of data-ico before the button label
+    js/effects.js           distort effects (Build 36, from GeoCraft / VectorCraft): Pucker & Bloat, Roughen, Tweak, Twist, Zig Zag and Warp with 15 styles in FontCraftEffects (Warp uses the WarpNet Bezier patch)
+    js/icons.js             button icons (Build 35; undo, redo and effect icons Build 36): 16 x 16 line icons in FontCraftIcons.ICONS (50 names); svg(name) and apply(root) put the icon of data-ico before the button label
     js/pointmenu.js         the right-click menu of the canvas (Build 35): title and rows for a point, handle, anchor, outline line, shape or empty canvas (plain data, no DOM)
     js/stroke.js            center stroke line of a glyph (Build 27; pen strokes Build 28; lines trimmed where they meet Build 29; follow line Build 30): raster fill, Zhang-Suen thinning, spur prune, chain graph, crossing test for bridges, junction pairing, corners, cusp merge, follow-line direction, writing order, RDP + Chaikin, stats
     js/builtin.js           built-in default fonts catalogue and loader; data in js/builtin/hack-*.js (base64 TrueType, loaded on demand)
@@ -2582,6 +2667,7 @@ saved in the project file.
     test/model.test.js      27 tests for js/model.js (Build 31: art layer clean, round trip, bounds, export ignores it; Build 32: fill, brush style and settings; Build 33: flare and curl; Build 34: card style and its settings)
     test/brush.test.js      9 tests for js/brush.js (options, thick down / thin up / along the nib, taper and points, ring winding, flare tails, curl spirals, closed strokes and dots untouched, dab, Hack ribbons with swash ends)
     test/card.test.js       6 tests for js/card.js (options, frame ring, border 0 and pattern none, stripes / dots / checks inside the frame, rounded corners, Hack cards and bad input)
+    test/effects.test.js    9 tests for js/effects.js (defaults and clamps; pucker/bloat; twist; zig zag; roughen; tweak; warp with the 15 styles; Hack letters inside the model limits; index.html dialog and script marks)
     test/icons.test.js      4 tests for js/icons.js (icon markup, svg wrapper and unknown names, apply without a DOM and a fake root, every data-ico in index.html has an icon and the scripts load before app.js)
     test/pointmenu.test.js  7 tests for js/pointmenu.js (titles, node rows, handle rows, anchor rows and flags, curve and shape rows, empty canvas rows, every row has a known command and a label)
     test/sfnt.test.js       7 tests for js/sfnt.js (incl. extra name records and OS/2 facts)
@@ -2711,8 +2797,8 @@ stroke cache (`strokeCache`, `strokeVersion`) stay in memory.
     cd apps/fontcraft
     open index.html                  # double-click works offline
     python3 -m http.server 8000      # or open http://localhost:8000/
-    for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/builtin.js js/unicode.js js/imgfont.js js/fontlib.js js/clean.js js/snap.js js/langs.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/category.js js/collection.js js/compare.js js/pairing.js js/appfont.js js/quicklook.js js/ufo.js js/stroke.js js/brush.js js/card.js js/icons.js js/pointmenu.js js/app.js; do node --check "$f"; done
-    npm test                         # node --test: 397 tests
+    for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/builtin.js js/unicode.js js/imgfont.js js/fontlib.js js/clean.js js/snap.js js/langs.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/category.js js/collection.js js/compare.js js/pairing.js js/appfont.js js/quicklook.js js/ufo.js js/stroke.js js/brush.js js/card.js js/effects.js js/icons.js js/pointmenu.js js/app.js; do node --check "$f"; done
+    npm test                         # node --test: 406 tests
 
 Optional external check of an exported file (fontTools):
 
@@ -2820,6 +2906,10 @@ root git is a different repo: never stage or commit FontCraft there.
 | 35 | `d68f946` | Icons on the buttons and a right-click point menu on the canvas: new `js/icons.js` (`?v=1`, `FontCraftIcons`, 45th script — 47 icons, `svg(name, className)`, `apply(root)` puts the icon of every `data-ico` before the label; 86 buttons in `index.html`) and `js/pointmenu.js` (`?v=1`, `FontCraftPointMenu`, 46th script — `KINDS`, `title`, `items`, `COMMANDS` with the rows for a point, handle, anchor, outline line, shape and empty canvas); `js/app.js` (`?v=38`) adds `hoverHit`, `hoverOptions`, `hitAnchor`, `hitCurve`, `hitAt` (the outline line wins when `curve.dist × scale + 2 <` the distance to the point), `openPointMenu`, `closePointMenu`, `onCanvasMenu` (`contextmenu`), `runPointCommand`, `deleteNodeAt` (normalized place, shared with the Delete point tool), `convertNodeAt`, `addPointAt`, `deleteShapeAt`, the hover ring and the hand cursor; CSS `?v=30` (`.btn-ico`, inline-flex buttons with gap 5, `.ctx-key`, `.ctx-head`, `.ctx-sep`, `.ctx-item:disabled`); `#point-menu` in `index.html`; shortcut row for the right-click menu; tests `icons` 4 and `pointmenu` 7 (397 total); `build.json` revision 36, build 35. No storage key; no project format change. |
 
 | docs | `1402099` | Build 35 row, the Build 35 checks (Node tests, dev preview host, live check with the Riviera restore) and the docs for the icons and the point menu |
+
+| 36 | `6f06bab` | Condensed icon ribbon with hover tips and GeoCraft (VectorCraft) distort effects: `js/effects.js` (`?v=2`, `FontCraftEffects`, 47th script — `EFFECTS`, 15 `WARP_STYLES`, `PARAMETERS`, `defaults`, `cleanOptions`, `bounds`, `puckerBloat`, `roughen`, `tweak`, `twist`, `zigZag`, `warp` (WarpNet Bézier patch from VectorCraft), `warpPoint`, `apply`; curved effects flatten, densify, map, simplify and refit, whole font units); `js/icons.js` (`?v=2`) adds `undo`, `redo` and `effect` (50 names, 90 `data-ico` buttons); `index.html` ribbon is one 35 px row of 34 28 px icon-only buttons (`#effects-btn`; labels hidden by CSS), `#ribbon-tip`, `#effects-dialog` (`#fx-kind`, `#fx-target`, `#fx-fields`, `#fx-status`, `#fx-apply`, `#fx-close`), static Build 36 ×3, `js/effects.js?v=2`, `js/icons.js?v=2`, `js/app.js?v=39`; `js/app.js` (`?v=39`) adds `Effects`, `fxUi`, `fxByName`, `fxFillKinds`, `renderEffectFields`, `fxStatusText`, `openEffects`, `fxReadOptions`, `fxSummary`, `fxOverflows`, `applyEffects`, Element menu `effects`, `fx-pucker`, `fx-roughen`, `fx-tweak`, `fx-twist`, `fx-zigzag`, `fx-warp` and `runCommand` branches, `initRibbonTips()`, ribbon wheel scroll, and `paletteDisabled` reads `currentGlyph()`; CSS `?v=31` (compact ribbon, `#ribbon-tip`, `.tf-field select`, `#fx-status`); tests `effects` 9 (406 total), `icons` expects `icons.js?v=2`; `build.json` revision 37, build 36. No storage key; no project format change. |
+
+| docs | `D1` | Build 36 row, the Build 36 checks (Node tests, dev host, live check with the Riviera restore) and the docs for the condensed ribbon, hover tips and GeoCraft distort effects |
 
 ## Docs index
 

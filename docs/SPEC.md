@@ -1126,6 +1126,55 @@ Built in Builds 2–10 (marked ✓); the rest come in later builds.
     character. The art layer is never touched. No new storage key and no
     change to the project format.
 
+51. ✓ **Condensed icon ribbon, hover details and distort effects (Build 36):**
+    the ribbon is one 35 px row of 28 px icon-only buttons (the `.ribbon`
+    row): 34 buttons in six groups (History, Characters, Font,
+    Draw, Element and Export), each a 16 × 16 line icon from `js/icons.js`
+    (50 names after undo, redo and effect) with its label hidden by CSS and
+    copied into `aria-label`. The row does not wrap or show a scrollbar;
+    when it is wider than the window the wheel scrolls it sideways. Hover
+    or focus a button to open the tip (`#ribbon-tip`): the group name in
+    small capitals, the button name, its shortcut key as a badge (`Ctrl+Z`,
+    `V`, `F`…) and a line that says what it does. Esc, a click or leaving
+    the button closes the tip; while it shows, the button `title` moves to
+    `data-tip-title` and `aria-describedby` points at the tip. The **Effects**
+    button (`#effects-btn`, `data-ico="effect"`) sits in the Element group.
+    The **Effects** dialog (`#effects-dialog`: Effect, Apply to, the fields
+    of the effect, a status line, **Apply** and **Close**) runs six effects
+    of GeoCraft (VectorCraft), in `js/effects.js` (`FontCraftEffects`):
+    - **Pucker & Bloat**: Amount −200..200 %, default 40. Anchors move
+      toward the centre and handles away when the amount is positive
+      (bloat); negative is the other way (pucker).
+    - **Roughen**: Size 0..200 units (20), Detail 1..100 points per 1,000
+      units (20), Points Corner / Smooth. A fixed jitter, so the same values
+      always give the same outline.
+    - **Tweak**: Move H and Move V −300..300 units (40). Points about 60
+      units apart move by up to those values, the same way each time.
+    - **Twist**: Angle −360..360° (45). Points turn around the centre: the
+      full angle near the centre, none on the outer circle.
+    - **Zig Zag**: Size 0..200 units (30), Ridges per segment 1..20 (4),
+      Points Corner / Smooth. Ridges sit evenly along each segment and push
+      out along the normal, in and out.
+    - **Warp**: Style (Arc, Arc Lower, Arc Upper, Arch, Bulge, Shell Lower,
+      Shell Upper, Flag, Wave, Fish, Rise, Fisheye, Inflate, Squeeze,
+      Twist), Bend −100..100 % (50), Distort H and Distort V −100..100 %
+      (0), Bend across Horizontal / Vertical. Warp uses the VectorCraft
+      WarpNet Bézier patch from the bounds of the outlines.
+    Curved effects flatten the old curves, apply the effect, simplify the
+    outline and fit curves back; the result is whole font units. The target
+    is the picked glyph or every glyph that has an outline. If any result
+    goes past ±16384 units or has more than 2048 points in one outline,
+    nothing changes and the dialog says so; values that leave the outlines
+    as they are also change nothing. One apply is one Undo step and the
+    flash names the effect, the counts and the settings (`Applied Warp to
+    1 glyph (512 points): Warp Arc, bend 50%, distort 0% H and 0% V,
+    horizontal. Whole font units. Undo puts it back.`). Element › **Effects…**
+    and one item for each effect (Pucker & Bloat…, Roughen…, Tweak…,
+    Twist…, Zig Zag…, Warp…) open the dialog on that effect; the command
+    palette reaches the same items for a glyph with an outline. The art
+    layer is never touched. No new storage key and no change to the project
+    format.
+
 ## 6. Export
 
 - **UFO package (Build 22, built):** `js/ufo.js` writes the plists and
