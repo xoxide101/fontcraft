@@ -1,6 +1,6 @@
 # FontCraft — handoff and project map
 
-Last update: December 25, 2026 (Build 37).
+Last update: December 25, 2026 (Build 39).
 
 This page is the short way into the project. It says where the work lives, what
 the app does now, how to check a change, how to ship it, and what comes next.
@@ -32,13 +32,13 @@ GitHub Pages serves the same folder that holds the code. There is no build
 output and no second copy to keep in step. A push to `main` changes the live
 site. `index.html` must stay at the repo root for Pages to find it.
 
-## State of the work (Build 38)
+## State of the work (Build 39)
 
-- `build.json`: app `fontcraft`, version 1, revision 39, build 38. The bottom
-  bar reads `Build <build>` (38); the badge reads `v1 · Build 38`. `#build-rev`
-  has a static fallback (` · Build 38`), so the build number also shows on
+- `build.json`: app `fontcraft`, version 1, revision 40, build 39. The bottom
+  bar reads `Build <build>` (39); the badge reads `v1 · Build 39`. `#build-rev`
+  has a static fallback (` · Build 39`), so the build number also shows on
   `file://`; both numbers are the build number.
-- Tests: 436, all pass (`npm test` in this folder): `model` 28, `sfnt` 7,
+- Tests: 442, all pass (`npm test` in this folder): `model` 28, `sfnt` 7,
   `ttf` 14, `vector` 8, `curve` 15, `trace` 7, `woff` 9, `spacing` 12,
   `zip` 7, `starter` 5, `send` 6, `fontlib` 20, `clean` 23, `snap` 7,
   `langs` 5, `palette` 5, `specimen` 6, `style` 5, `classify` 8, `scripts` 8,
@@ -46,15 +46,15 @@ site. `index.html` must stay at the repo root for Pages to find it.
   `organize` 9, `compare` 12, `category` 9, `collection` 7, `features` 4,
   `pairing` 9, `appfont` 10, `quicklook` 11, `ufo` 11, `builtin` 6, `myfonts` 7, `view` 8,
   `unicode` 14, `imgfont` 7, `stroke` 18, `brush` 9, `card` 6, `effects` 9,
-  `icons` 4, `pointmenu` 7, `pdf` 5, `sheets` 9, `glyphsvg` 6.
+  `icons` 4, `pointmenu` 7, `pdf` 5, `sheets` 9, `glyphsvg` 6, `phrase` 6.
 - No build step, no backend, no API keys. Static HTML, CSS and classic JS.
   `AGENTS.md` at the repo root tells coding agents the layout, rules and ship
   steps.
 - The page still opens offline by double-click on `index.html` (classic
   scripts, no ES modules; no network calls on load). The first download of a
   Craft Fonts entry and the **Library…** dialog need a network link.
-- Module `?v=` marks: `js/app.js` at `?v=41`; `js/pdf.js`, `js/sheets.js`, `js/glyphsvg.js`, `js/myfonts.js` at `?v=1`; `js/effects.js`, `js/icons.js` at `?v=2`; `js/pointmenu.js` at `?v=1`; `js/stroke.js` at `?v=31`; `js/brush.js` at `?v=2`; `js/card.js` at `?v=1`;
-  `css/fontcraft.css` at `?v=33`; `js/unicode.js`, `js/imgfont.js` at `?v=24`; `js/builtin.js` at `?v=24`;
+- Module `?v=` marks: `js/app.js` at `?v=42`; `js/phrase.js`, `js/pdf.js`, `js/sheets.js`, `js/glyphsvg.js`, `js/myfonts.js` at `?v=1`; `js/effects.js`, `js/icons.js` at `?v=2`; `js/pointmenu.js` at `?v=1`; `js/stroke.js` at `?v=31`; `js/brush.js` at `?v=2`; `js/card.js` at `?v=1`;
+  `css/fontcraft.css` at `?v=34`; `js/unicode.js`, `js/imgfont.js` at `?v=24`; `js/builtin.js` at `?v=24`;
   `js/quicklook.js` at `?v=23`; `js/ufo.js`, `js/zip.js` at
   `?v=22`; `js/appfont.js` at `?v=20`; `js/compare.js`, `js/pairing.js` at
   `?v=19`; `js/category.js`, `js/collection.js` at `?v=18`; `js/fontinfo.js`,
@@ -66,7 +66,7 @@ site. `index.html` must stay at the repo root for Pages to find it.
   `js/woff.js`, `js/spacing.js`, `js/vendor/brotli-encode.js` at `?v=8`;
   `js/starter.js`, `js/send.js` at `?v=7`; `js/vector.js`, `js/sfnt.js`,
   `js/view.js` at `?v=5`; `js/trace.js` at `?v=6`; `js/model.js` at `?v=9`; the
-  rest at `?v=3`. 51 classic scripts.
+  rest at `?v=3`. 52 classic scripts.
 - Build 37 check (Vegan Style built-in font, My fonts shelf, glyph-fit view
   box; 415 tests pass = 406 + `myfonts` 7 + `builtin` 2 more): `npm test` 415
   pass, 0 fail. `test/builtin.test.js` 6: five fonts (four Hack styles and
@@ -132,6 +132,75 @@ site. `index.html` must stay at the repo root for Pages to find it.
   Spacing strip for unedited imported glyphs (existing behavior, not changed);
   the live check ran in the VM browser that holds the Riviera project, not on
   another device.
+- Build 39 check (phrase preview dialog; 442 tests pass = 436 + `phrase` 6):
+  `npm test` 442 pass, 0 fail. `test/phrase.test.js` 6: phrase clean-up
+  (spaces, line breaks, empty end lines, 200-character cap, default),
+  sizes (parse, clamp 4–255, sort, repeats, 12-row cap, fallback), limits
+  (tracking −100…300, word spacing −50…200, leading 0.8…2.5 in 0.05 steps,
+  align, kern/wrap defaults), `spacing` pixels (48 pt: tracking 50 → 2.4 px,
+  word −20 → −0.96 px, leading 1.5 → 72 px; kerning none; 255 / 4 pt
+  clamps), `plan` rows and `summary` / `defaults` text. `node --check` OK
+  on every script, `js/phrase.js` included.
+  Dev preview host (`?b39=1`, project with glyphs A, Q, R and kerning pair
+  A + Q −250 added in the Spacing dialog): File menu has `Phrase preview…`;
+  dialog lists project and five default fonts, project lane loads
+  (`Vegan Style Personal Use Regular · 3 glyphs · Kerning on · letter
+  spacing 0 · word spacing 0 · line spacing 1.25 · 8 sizes.`), rows 12, 18,
+  24, 36, 48, 72, 96, 120; 72 pt row: `FontCraftPhrase1, serif`, 72px,
+  line-height 90px, font-kerning normal, pre-wrap, left. Typed phrase
+  `AVATAR To. Wa  rving` + second line: text shows `AVATAR To. Wa rving`
+  with the double space collapsed. Kerning off → `font-kerning: none` in
+  the computed style and status `Kerning off`. Sizes `8, 24, 200, 72` →
+  labels 8, 24, 72, 200; letter spacing 50, word spacing −20, line spacing
+  1.5, Align center, Wrap off → 72 pt row `3.6px`, `-1.44px`, `108px`,
+  `center`, `pre`; switch to Vegan Style builtin → `283 glyphs`, face
+  `FontCraftPhrase2`, values kept; screenshot viewed (`b39-phrase`);
+  Reset spacing → kerning on, 0, 0, 1.25, left, wrap on, flash `Phrase
+  spacing reset: kerning on, no extra spacing, line spacing 1.25.`;
+  sizes `300, 2, 50` and letter spacing `9999` → `4, 50, 255` and `300`.
+  Reopen keeps the values. Kerning width with the project lane: `AQ AQ AQ`
+  at 120 pt → 456.25 px with kerning on, 516.25 px with kerning off
+  (kerning on again 456.25 px); screenshot viewed (`b39-kern`). Browser
+  probe: a font built with `TTF.buildTTF` (GPOS + kern, pair A + V −250)
+  measures `AV` at 96 px: `font-kerning: normal` 110.4 px, `none` 134.4 px,
+  `AA` 134.4 px in both. No page errors.
+  Live (`https://xoxide101.github.io/fontcraft/index.html?b39=1`, signed-in
+  VM browser with the Riviera project): `Riviera — FontCraft`, badge ` · Build
+  39`, bottom `Build 39`, about `FontCraft v1 · Build 39`, 52 classic
+  scripts, 0 modules, 0 page errors. File menu: `Previews & archive…`,
+  `Phrase preview…`, `Export letter as SVG…`. Dialog on the project lane:
+  `Riviera Regular · 194 glyphs · Kerning on · letter spacing 0 · word
+  spacing 0 · line spacing 1.25 · 8 sizes.`, default 8 rows, 72 pt row
+  `FontCraftPhrase1, serif` 72px, line-height 90px, kerning normal,
+  pre-wrap, left; typed `Riviera AVATAR To Wave` + second line; sizes
+  `18, 48, 120`, letter spacing 40, word spacing 25, line spacing 1.4,
+  Align right, Kerning off, Wrap off → 18 pt row `0.72px`, `0.45px`,
+  `25.2px`, `right`, `pre`, `font-kerning: none`; Kerning on → `normal`;
+  switch to Vegan Style builtin → `283 glyphs`, face `FontCraftPhrase2`,
+  values kept; screenshot viewed (`b39-live-phrase`); Reset spacing → fields
+  and flash `Phrase spacing reset: kerning on, no extra spacing, line
+  spacing 1.25.`; Close → dialog closed. Riviera has 0 kerning pairs, so
+  the width change was shown on the dev project lane, not on live.
+  Restored/verified: all 11 localStorage keys equal the backup (no drift),
+  project 26,831 chars sha256 `6b31fd70…`, ui 382 chars sha256
+  `1d598311…`, picked 😁 U+1F601 (`1 shape · 32 points`), IDB
+  `fontcraft/sources` 0 keys, `fontcraft.myfonts` 0 records; back on the
+  live app `Riviera — FontCraft`, Build 39, picked 😁, 52 scripts, 0 errors,
+  screenshot viewed (`b39-live-restored`). Live hashes: `index.html`
+  `6772a9da…`, `js/app.js` `48095dcd…`, `js/phrase.js` `a0850ff8…`,
+  `css/fontcraft.css` `33e30267…`, `build.json` `63b375f2…`; all match the
+  workspace. Live `build.json` revision 40, build 39.
+  Docs hashes (live after the docs commit, matched): `VERSION` `23ad4a17fbe3`,
+  `README.md` `20199aeef210`, `AGENTS.md` `b1f1e12b04af`, `docs/SPEC.md`
+  `9d2f8e31a62b`, `docs/API-MAP.md` `bcea0c5f2c06`.
+  Not checked: kerning width change on the live Riviera project (0 kerning
+  pairs there; shown on the dev project lane and with the browser probe);
+  source, backup and My fonts lanes in the phrase dialog (none on the live
+  origin; the picker and `laneBytes` are shared with Previews and
+  QuickLook); double-click `file://` was not re-run in this VM (classic
+  scripts only, 52 scripts, 0 modules, no network on load); other browsers
+  than Chromium; the dialog on a small screen (checked at 1280 × 900 only;
+  the 46vh paper scrolls).
 - Build 38 check (font previews and archive, SVG letters, art colour, Image
   to font resolution; 436 tests pass = 415 + `pdf` 5 + `sheets` 9 +
   `glyphsvg` 6 + one more `model` art-colour test): `npm test` 436 pass, 0
@@ -2787,6 +2856,7 @@ saved in the project file.
     js/pdf.js               preview PDF writer (Build 38): multi-page PDF 1.4, one JPEG DCTDecode picture per page at pixels x 72 / dpi
     js/sheets.js            preview page layout for any font (Build 38): sizes 4-255 pt, DPI, resolution, workSize, plan, summary
     js/glyphsvg.js          one letter as an SVG file (Build 38): vector M/L/Q/Z outlines, art layer colour, viewBox, letterName
+    js/phrase.js            phrase preview rules (Build 39): DEFAULT_PHRASE, SIZES 4-255 pt, cleanPhrase, cleanSizes, kerning on/off, letter/word/line spacing, alignment, spacing, plan, summary
     js/unicode.js           Unicode code points, codes, ranges and the block list for Add characters (Build 24)
     js/imgfont.js           picture file names to characters, plans and sheet cells for Image to font (Build 24)
     js/trace.js             Image Trace: mask, denoise, edge loops, presets, trace
@@ -2958,8 +3028,8 @@ stroke cache (`strokeCache`, `strokeVersion`) stay in memory.
     cd apps/fontcraft
     open index.html                  # double-click works offline
     python3 -m http.server 8000      # or open http://localhost:8000/
-    for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/builtin.js js/unicode.js js/imgfont.js js/fontlib.js js/clean.js js/snap.js js/langs.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/category.js js/collection.js js/compare.js js/pairing.js js/appfont.js js/quicklook.js js/ufo.js js/stroke.js js/brush.js js/card.js js/effects.js js/icons.js js/pointmenu.js js/myfonts.js js/pdf.js js/sheets.js js/glyphsvg.js js/app.js; do node --check "$f"; done
-    npm test                         # node --test: 436 tests
+    for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/builtin.js js/unicode.js js/imgfont.js js/fontlib.js js/clean.js js/snap.js js/langs.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/category.js js/collection.js js/compare.js js/pairing.js js/appfont.js js/quicklook.js js/ufo.js js/stroke.js js/brush.js js/card.js js/effects.js js/icons.js js/pointmenu.js js/myfonts.js js/pdf.js js/sheets.js js/glyphsvg.js js/phrase.js js/app.js; do node --check "$f"; done
+    npm test                         # node --test: 442 tests
 
 Optional external check of an exported file (fontTools):
 
@@ -3076,6 +3146,7 @@ root git is a different repo: never stage or commit FontCraft there.
 | docs | `ca378c0` | Build 37 row, the Build 37 checks (Node tests, dev preview host, live check with the Riviera restore) and the docs for the Vegan Style built-in font, the My fonts shelf and the glyph-fit view box |
 | 38 | `c4e273d` | Font previews and clean archives for every font, SVG letters, art colour and Image to font resolution: #previews-dialog (previews command) for project, source, backups, default fonts and My fonts with sample text, sizes 4–255 pt, DPI presets or custom 36–1200, size sheet and character map pages and a live resolution proof 4–255 px/em; new js/sheets.js (FontCraftSheets, 49th script), js/pdf.js (FontCraftPDF, 50th script), js/glyphsvg.js (FontCraftGlyphSVG, 51st script); PNG pages ZIP, PDF preview and clean archive ZIP with options TTF/OTF, WOFF, WOFF2, PNG pages, PDF preview, README.txt + fonts.css + LICENCE.txt; Image to font Resolution (%) 1–255, Ornate Initials preset and Save an SVG for each letter (ZIP, colour); art layer colour (glyph.art.color, Layers panel Art colour + Theme colour) and File › Export letter as SVG…; js/model.js `?v=9`, js/trace.js `?v=6`, js/app.js `?v=41`, CSS `?v=33`, 51 classic scripts; tests `pdf` 5, `sheets` 9, `glyphsvg` 6, `model` 28, `trace` 7 (436 total); build.json revision 39, build 38; no new storage key |
 | docs | `9b100f9` | Build 38 row, the Build 38 checks (Node tests, dev preview host, live check with the Riviera restore) and the docs for font previews and archive, SVG letters, art colour and Image to font resolution |
+| 39 | `f284360` | Phrase preview dialog: new `js/phrase.js` (`?v=1`, `FontCraftPhrase`, 52nd script — `DEFAULT_PHRASE`, `SIZES`, limits, `cleanPhrase`, `cleanSizes`, `cleanTracking`, `cleanWordSpace`, `cleanLeading`, `cleanAlign`, `clean`, `spacing`, `plan`, `summary`, `defaults`); `#phrase-dialog` (File › Phrase preview…, command `phrase`; `#ph-font`, `#ph-text`, `#ph-sizes`, `#ph-kern`, `#ph-track`, `#ph-word`, `#ph-leading`, `#ph-align`, `#ph-wrap`, `#ph-status`, `#ph-paper`, `#ph-reset`, `#ph-close`); `js/app.js` (`?v=42`) `Phrase`, `ph`, `phFillFonts`, `phLoadLane` (`fontLanes(true)`, `laneBytes`, new `FontFace` per load), `phRender` (one row per size: font-size, line-height, letter-spacing, word-spacing, font-kerning, text-align, white-space), `phCommit`, `phReset`, `openPhrase`; CSS `?v=34`; 52 classic scripts; tests `phrase` 6 (442 total); `build.json` revision 40, build 39; no new storage key, no project format change |
 
 ## Docs index
 

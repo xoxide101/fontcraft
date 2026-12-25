@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 25, 2026 (Build 38).
+Last update: December 25, 2026 (Build 39).
 
 FontCraft keeps the font project in one plain object and loads its scripts as
 classic UMD-style files: in the browser each sets a `window.FontCraft*`
@@ -21,6 +21,7 @@ global; in Node `require('./js/…')` returns the same API.
 | `js/pdf.js` | `window.FontCraftPDF` | `require('./js/pdf.js')` |
 | `js/sheets.js` | `window.FontCraftSheets` | `require('./js/sheets.js')` |
 | `js/glyphsvg.js` | `window.FontCraftGlyphSVG` | `require('./js/glyphsvg.js')` |
+| `js/phrase.js` | `window.FontCraftPhrase` | `require('./js/phrase.js')` |
 | `js/trace.js` | `window.FontCraftTrace` | `require('./js/trace.js')` |
 | `js/vendor/craft-polyclip.js` | `window.polygonClipping` | `require('./js/vendor/craft-polyclip.js')` |
 | `js/craft-fonts.js` | `window.FontCraftCatalog` | `require('./js/craft-fonts.js')` |
@@ -810,6 +811,40 @@ One letter as an SVG file (Build 38). Browser global
   `<path>` in `color`.
 - `letterName(cp)` → `'A.svg'` for `A-Z a-z 0-9`, else `'U+XXXX.svg'`;
   `'letter.svg'` without a code point.
+
+## `js/phrase.js`
+
+Phrase preview rules (Build 39). Browser global `window.FontCraftPhrase`;
+Node `require('./js/phrase.js')`. Pure, no DOM.
+
+- Constants: `DEFAULT_PHRASE` `'The quick brown fox jumps over the lazy dog.'`,
+  `SIZES` `[12, 18, 24, 36, 48, 72, 96, 120]`, `MIN_SIZE` 4, `MAX_SIZE` 255,
+  `MAX_ROWS` 12, `MAX_CHARS` 200, `MIN_TRACKING` −100, `MAX_TRACKING` 300,
+  `MIN_WORD` −50, `MAX_WORD` 200, `MIN_LEADING` 0.8, `MAX_LEADING` 2.5,
+  `DEFAULT_LEADING` 1.25, `ALIGNS` `['left', 'center', 'right']`.
+- `cleanPhrase(text)` → phrase text: CRLF / CR to LF, runs of spaces, tabs
+  and no-break spaces to one space, each line trimmed, no empty lines at the
+  ends, no two empty lines in a row, at most 200 characters; empty →
+  `DEFAULT_PHRASE`.
+- `cleanSizes(input)` → whole points 4–255 from a string (comma, space or
+  `;` between; `18 pt` → 18) or an array: clamped, sorted, no repeats, at
+  most 12; empty or bad → `SIZES`.
+- `cleanTracking(v)` → −100…300 (default 0); `cleanWordSpace(v)` → −50…200
+  (default 0); `cleanLeading(v)` → 0.8…2.5 in steps of 0.05 (default 1.25);
+  `cleanAlign(v)` → `left`, `center` or `right` (default `left`).
+- `clean(options)` → `{ phrase, sizes, kern, tracking, wordSpacing, leading,
+  align, wrap }` with the limits applied (`kern` and `wrap` are true unless
+  `false`).
+- `spacing(size, options)` → `{ size, label, fontPx, letterSpacingPx,
+  wordSpacingPx, lineHeightPx, fontKerning }` for one size: `fontPx` = size
+  (4–255), `label` `'48 pt'`, `letterSpacingPx` = tracking × size / 1000,
+  `wordSpacingPx` = wordSpacing × size / 1000, `lineHeightPx` = size ×
+  leading (2 decimals), `fontKerning` `'normal'` or `'none'`.
+- `plan(options)` → `{ options, rows }`: one `spacing` row for each size.
+- `summary(options)` → `Kerning on · letter spacing +50 · word spacing -10 ·
+  line spacing 1.25 · 4 sizes`.
+- `defaults()` → `{ kern: true, tracking: 0, wordSpacing: 0, leading: 1.25,
+  align: 'left', wrap: true }` (Reset spacing).
 
 ## `js/unicode.js`
 
@@ -1860,3 +1895,19 @@ and the art stroke tint in `drawGlyphCanvas`, `pictureCanvas(file, max,
 scalePct)` via `Sheets.workSize`, and `convertImages` resolution/SVG options
 (`<slug>-letters-svg.zip`). Tests: `pdf` 5, `sheets` 9, `glyphsvg` 6,
 `model` 28, `trace` 7.
+
+Build 39 adds no storage key and no change to the project format:
+`js/phrase.js` (`?v=1`) is the 52nd script, loaded after `js/glyphsvg.js`
+and before `js/app.js` (`?v=42`, 52 classic scripts); the CSS is `?v=34`;
+`js/model.js` and `js/trace.js` are unchanged. `index.html` adds
+`#phrase-dialog` (font picker `#ph-font`, phrase `#ph-text`, sizes
+`#ph-sizes`, kerning `#ph-kern`, letter spacing `#ph-track`, word spacing
+`#ph-word`, line spacing `#ph-leading`, align `#ph-align`, wrap `#ph-wrap`,
+status `#ph-status`, paper `#ph-paper`, buttons `#ph-reset`, `#ph-close`).
+`js/app.js`: `Phrase`; File menu item `phrase` (`Phrase preview…`), command
+`phrase` → `openPhrase`; `ph`, `phStatus`, `phFillFonts`, `phLoadLane`
+(`laneBytes` → new `FontFace` `FontCraftPhrase<N>`), `phOptions`, `phRender`
+(one `.ph-row` with `.ph-size` and `.ph-line` for each size; inline
+`fontFamily`, `fontSize`, `lineHeight`, `letterSpacing`, `wordSpacing`,
+`fontKerning`, `textAlign`, `whiteSpace`, `overflowWrap`), `phCommit`,
+`phReset`. Tests: `phrase` 6.

@@ -1252,6 +1252,38 @@ Built in Builds 2–10 (marked ✓); the rest come in later builds.
       and a project with art colours opens in older builds without the
       colour.
 
+54. ✓ **Phrase preview dialog (Build 39):**
+    - File › Phrase preview… (`#phrase-dialog`, command `phrase`) types a
+      phrase or up to a few lines (≤ 200 characters; default `The quick brown
+      fox jumps over the lazy dog.`; one space between words; each line
+      trimmed; no empty lines at the ends; no two empty lines in a row) and
+      shows it in one font at many sizes.
+    - Font picker: every lane FontCraft lists (`fontLanes(true)`): this
+      project, its source font, backups, the default fonts and My fonts, read
+      with `laneBytes`. Each open loads the lane as a new `FontFace`; the old
+      face is deleted. The project lane carries the project's own kerning
+      pairs (the built TTF has the `kern` and `GPOS` tables).
+    - Sizes: 4–255 pt, comma or space between, whole points, sorted, no
+      repeats, at most 12 rows (`12, 18, 24, 36, 48, 72, 96, 120` at start);
+      out-of-range values clamp; an empty or bad list gives the defaults.
+      One point shows as one CSS pixel, as in the Tester and the Waterfall.
+    - Kerning: on (default) or off. On sets `font-kerning: normal`; off sets
+      `font-kerning: none`. The font's kerning pairs in the loaded font do the
+      work: Kerning off removes the kerning from the width; a font with no
+      pairs shows no change.
+    - Spacing: Letter spacing −100 to 300 and Word spacing −50 to 200 (in
+      1/1000 em, shown as CSS pixels = value × size / 1000); Line spacing
+      0.8 to 2.5 in steps of 0.05 (default 1.25; line height = size × value);
+      Align left, center or right; Wrap long lines to the width of the
+      preview (off: `white-space: pre`, long lines scroll sideways). **Reset
+      spacing** returns kerning on, letter spacing 0, word spacing 0, line
+      spacing 1.25, Align left and Wrap on; the phrase and the sizes stay.
+    - Values clamp on change and write back to the fields. The dialog keeps
+      its values in the page until reload. No new storage key and no project
+      format change: the preview never changes the font or the project.
+    - Not in this build: guides, export of the phrase preview, saved presets
+      and the art layer (the art layer is never part of the font).
+
 ## 6. Export
 
 - **UFO package (Build 22, built):** `js/ufo.js` writes the plists and
